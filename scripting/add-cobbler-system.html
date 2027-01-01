@@ -28,11 +28,11 @@ This is the script to add a system into Cobbler.
 <li> You need to provide system FQDN and MAC. The code reads that script does MAC and DNS verificaiton. </li>
 <li> The script gets current Cobbler profiles and present to a user, selecting one of those profiles is must. </li>
 <li> A user can specify iSCSI LUN, for install and boot from it, 
-     more info <a href="http://etcfstab.com/oraclelinux/cobbler/ipxe/cobbler_ipxe_iscsi.html" target="_blank"> here </a>. </li>
+     more info <a href="https://etc-fstab.github.io/website/oraclelinux/cobbler/ipxe/cobbler_ipxe_iscsi.html" target="_blank"> here </a>. </li>
 <li> A user can also provide his own kickstart file. </li>
 <li> The script does DHCP reservation, see functions <i> dhcp_reservation_linux </i> and <i>dhcp_reservation_ipxe_install</i>. </li>
 <li> DHCP reservation is done by calling another tool, 
-    see <a href="http://etcfstab.com/scripting/dhcp_reservation_linux_sol_ak.html", target="_blank"> here </a>. </li> 
+    see <a href="https://etc-fstab.github.io/website/scripting/dhcp_reservation_linux_sol_ak.html", target="_blank"> here </a>. </li> 
 <li> If ks file is not provided by a user, script query DHCP, gets host's netmask/def router 
      and configure network for host in associated ks file, see function <i>create_system_ks_with_network_info </i>.
      Requirement is that DHCP subnets are exported via http, so there is URL like "http://loc_dhcp/subnets/" </li>
