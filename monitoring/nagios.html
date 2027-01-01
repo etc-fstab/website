@@ -1,0 +1,308 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="nagios, web site, monitoring, apache, cgi, unix, solaris, linux, system, administration">
+<title> Nagios  </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2> <font color=blue> Start with Nagios on Solaris10 </font></h2>
+
+<h3> What is Nagios and why I need it? </h3>
+<pre>
+It is software for monitoring systems (hosts) and services. It can monitor network services (SMTP, HTTP, NNTP, PING, etc) and host resources (disk/RAM usage, CPU load, etc)
+</pre>
+<h3> What are requirements? </h3>
+<pre>
+Of course you need C compiler and TCP/IP configured. 
+
+And yes, you want to use CGI (included in Nagios) for handling dynamic web pages. So you need Apache web server. 
+
+In Apache root directory there is cgi-bin subdirectory (web servers knows that files here has to be executed). Files in cgi-bin can be executable ones or say Perl script.
+ 
+Also you need Boutell's <b> gd </b> graphic library (this dynamically creates images, like JPEG ones and is used for creating charts and graphic).
+</pre>
+<h3> How to monitor remote devices, tell me very shortly (for now) </h3>
+<pre>
+Monitoring remote Unix machine:  
+
+1. One way (I don't use) is using SSH to execute plug-in on remote machine. This results in high load on Nagios server
+2. Using NRPE addon (run this on remote machine, it will run Nagios plug-in and send results back to Nagios server)
+
+Monitoring routers and switches: you can simply ping them or if they support SNMP use check_snmp plug-in. 
+</pre>
+<h3> What are Public and Private services </h3> 
+<pre>
+Public services are accessible from network and can be monitored without special requirements. They are HTTP, FTP, SSH, POP3, IMAP and others. 
+
+Private services are CPU load, RAM or disk usage and to access them you need agent on remote machine (I already mentioned NRPE and SNMP).
+
+Basically NRPE will use Nagios plug-in (installed on remote host) to collect information about private service. Check great source of plug-ins on <a href="http://www.monitoringexchange.org" target="_blank"> Monitoring Exchange </a>
+</pre>
+<h3> About Configuration files </h3> 
+<pre>
+The most important are:
+
+1. Main config file - read by Nagios daemon and CGIs. 
+2. Resource File(s) - defines macros, like $USER1$ is defining location of plug-ins. 
+3. Object definition files - define hosts, services, hostgroups, contacts, contactgroups, commands, notifications, etc. In Main config file they are defined with "cfg_file". Also define their directories with "cfg_dir".
+4. CGI config file - define operation of CGIs and has reference to Main config file. 
+</pre>
+<h3>Installation</h3>
+<pre>
+Probably the easiest way to install Nagios (and Nagios plug-in and NRPE) is using <b>pkg-get</b> command. 
+
+Run <b>pkg-get -i nagios</b> (I am taking files from blastwave.org and they offer version 2.10 which is old one but okay for writing this document) and this will install all dependencies: 
+CSWapache, CSWcommon, CSWcommon, CSWfreetype, CSWgd, CSWjpeg, CSWiconv, CSWiconv, CSWiconv, CSWlibtool, CSWlibtool, CSWlibtool, CSWmodperl, CSWosslrt, CSWosslrt, CSWperl, CSWperl, CSWpng, CSWpng and CSWzlib
+
+The good thing here is that Nagios is integrated in SMF. 
+See how installation should finish (I already had installed NRPE and Nagios plug-in).
+<table bgcolor=cccccc><tr><td><pre>
+## Executing postinstall script.
+<font color=red>Configuring service in SMF</font>
+nagios is using Service Management Facility.  The FMRI is:
+  svc:/application/cswnagios:default
+## Not starting nagios - configuration file not found
+The Nagios system has been installed but you must update the files in
+/opt/csw/nagios/etc/ to reflect your monitoring setup.
+
+Additionally you must make Nagios accessible from your Apache webserver.
+The file /opt/csw/apache/conf/httpd-nagios.conf lists the exact configuration
+directives required.
+Add those lines into your httpd.conf and restart your Apache server.
+
+<font color=red>Installation of < CSWnagios > was successful.</font>
+</pre></td></tr></table>
+</pre>
+
+<table border=1> 
+<tr bgcolor=cccccc>
+	<td>
+	Nagios/NREP integration in SMF
+	</td>
+	<td>
+	Manifest (defines services properties)
+	</td>
+	<td>
+	Method (defined how service restarted interacts with service)
+	</td>
+</tr>
+<tr>
+	<td>
+	nagios
+	</td>
+	<td>
+	/opt/csw/var/svc/manifest/application/nagios.xml
+	</td>
+	<td>
+	/opt/csw/lib/svc/method/svc-nagios
+	</td>
+</tr>
+<tr>
+	<td>
+	nrpe
+	</td>
+	<td>
+	/opt/csw/var/svc/manifest/network/nrpe.xml
+	</td>
+	<td>
+	/opt/csw/lib/svc/method/svc-nrpe
+	</td>
+</tr>
+</table>
+
+For example: see nagios (actually cswnagios) services properties: 
+<table bgcolor=cccccc><tr><td><pre>
+# /opt/csw/var/svc/manifest/application> <b>svccfg</b>
+svc:> <b>select cswnagios</b>
+svc:/application/cswnagios> <b>listprop</b>
+general                          framework
+general/single_instance          boolean  true
+filesystem                       dependency
+filesystem/entities              fmri     svc:/system/filesystem/local
+filesystem/grouping              astring  require_all
+filesystem/restart_on            astring  none
+filesystem/type                  astring  service
+config-file                      dependency
+config-file/entities             fmri     file://localhost/opt/csw/nagios/etc/nagios.cfg
+config-file/grouping             astring  require_any
+config-file/restart_on           astring  refresh
+config-file/type                 astring  path
+... show other dependencies ....
+start                            method
+start/exec                       astring  "/opt/csw/lib/svc/method/svc-nagios start"
+start/timeout_seconds            count    30
+start/type                       astring  method
+... show other methods ...
+svc:/application/cswnagios> <b>exit</b>
+</pre></td></tr></table>
+<h3>Nagios Plugins</h3> 
+<pre>
+These are compiled executables or scripts (Perl, shell) that can be run from CLI to check status of host/service. 
+Actually they return the code which Nagios use to examine host/service state. 
+This means that Nagios has no idea what are Plugins monitoring. 
+
+Basically, you can see how to use plugin with (example):
+/opt/csw/libexec/nagios-plugins> ./check_oracle --help
+
+If you want to write own Plugins this table will help you:
+<table border=1>
+<tr bgcolor=cccccc>
+<td> Plugin return code </td> <td> Service state </td> <td> Host state </td>
+</tr>
+<tr>
+<td> 0 </td> <td> OK </td> <td> Up </td>
+</tr>
+<tr>
+<td> 1 </td> <td> Warning </td> <td> Up or Down/Unreachable (if use_aggresive_host_checking is enabled - takes more time but result is more reliable)</td>
+</tr>
+<tr>
+<td> 2 </td> <td> Critical </td> <td> Down/Unreachable (define parent/child relationship so Nagios can determine which one of these two) </td>
+</tr>
+<tr>
+<td> 3 </td> <td> Unknows </td> <td> Down/Unreachable </td>
+</tr>
+</table>
+Blastwave.org offers collection of plugins as package CSWnagiosp (version 1.4). 
+After installation they are located in directory <b>/opt/csw/libexec/nagios-plugins/</b>
+</pre>
+<h3>Apache adjustment</h3>
+<pre>
+As "End of Nagios installation" message suggests, Nagios has to be accessible from Apache. 
+
+Do this by adding lines from file <b>/opt/csw/nagios/etc/httpd-nagios.conf</b> to the end of the file <b>/opt/csw/apache/conf/httpd.conf</b>
+Restart Apache: 
+<table bgcolor=cccccc><tr><td>
+/etc/init.d> ./cswapache restart
+</td></tr></table>
+Note: Apache is run by user/group = webservd/webservd. 
+
+Nagios default page is using HTML frames and in case you want to add your company name/image or something similar go to directory <b>/opt/csw/nagios/share/</b> and see files like <i>[index|main|side].html</i>
+</pre>
+<h3>And finally Nagios Configuration</h3>
+<pre>
+Check the directory <b>/opt/csw/nagios/etc/</b> for sample files. 
+
+Start with coping sample file to ones you want to edit and use for your system. 
+So you will now work with files: cgi.cfg, commands.cfg, localhost.cfg, nagios.cfg and resource.cfg (they are commented well, so read the comments). 
+
+Before you enable Nagios service, edit mentioned files. 
+You will do detailed configuration later, for now you just want to check user/group for running Nagios (in nagios.cfg) and set yourself as contact person (in localhost.cfg). 
+Default configuration will monitor only local machine. 
+
+Check that there is no any error in configuration files. 
+<table bgcolor=cccccc><tr><td><pre>
+/opt/csw/nagios/bin> <b>./nagios -v ../etc/nagios.cfg</b>
+...... some lines .....
+Total Warnings: 0 <font color=blue>(you can ignore warnings and start/reset Nagios)</font>
+Total Errors:   0 <font color=blue>(if you have any, better correct them)</font>
+Things look okay - No serious problems were detected during the pre-flight check
+</pre></td></tr></table>
+Enable Nagios:
+# <b>svcadm -v enable -r cswnagios</b>
+
+You can monitor log file to quickly see errors if they happens and to troubleshoot them easily. 
+# <b>tail -f application-cswnagios:default.log</b>
+
+Note: after changing config files, always verify changes with <i>nagios -v configuration-file</i> (as above), and then run <i>"svcadm –v restart cswnagios"</i>.
+</pre>
+Check Nagios statistics with: 
+<table bgcolor=cccccc><tr><td><pre>
+/opt/csw/nagios/bin> ./<b>nagiostats</b>
+
+Nagios Stats 2.10
+Copyright (c) 2003-2007 Ethan Galstad (www.nagios.org)
+Last Modified: 10-21-2007
+License: GPL
+
+CURRENT STATUS DATA
+----------------------------------------------------
+Status File:                          /opt/csw/nagios/var/status.dat
+Status File Age:                      0d 0h 0m 13s
+Status File Version:                  2.10
+
+Program Running Time:                 0d 0h 30m 58s
+Nagios PID:                           9660
+Used/High/Total Command Buffers:      0 / 0 / 4096
+Used/High/Total Check Result Buffers: 0 / 1 / 4096
+
+Total Services:                       5
+- some data -
+
+Total Hosts:                          1
+- some data - 
+</pre></td></tr></table>
+<h3>I don't want everyone to see my Nagios - only Mona Lisa</h3>
+<pre>
+Okay, let's do quick Basic authentication (somewhere else I can talk more about other Apache authentications). 
+ 
+Create password file and add first user. 
+<table bgcolor=cccccc><tr><td><pre>
+/opt/csw/apache/bin> <b>./htpasswd -c /opt/csw/apache/password/apache-password monalisa</b>
+New password: <font color=blue> this password will travel in clear text over network </font>
+Re-type new password: <font color=blue> type password again </font>
+Adding password for user monalisa
+</pre></td></tr></table>
+<b>-c</b> = create file
+When adding additional used do not use -c since it will overwrite existing file
+
+Set ownership and permissions (only root can write and group that run Apache can read)
+<table bgcolor=cccccc><tr><td><pre>
+/opt/csw/apache/password> ls
+-rw-r-----   1 root     webservd      21 Aug 17 15:25 apache-password
+</pre></td></tr></table>
+Note: in this file password is stored in encrypted form (example: <i>monalisa:cqwsnwCuEAG0k</i>) but travels over network as clear text. 
+
+You "Basic authentication" Nagios directives in /opt/csw/apache/conf/httpd.conf are (<font color=red>red ones</font>) 
+<table bgcolor=cccccc><tr><td><pre>
+    &lt;Directory "/opt/csw/nagios/sbin/">
+	AllowOverride AuthConfig
+        Options ExecCGI
+        Order allow,deny
+        Allow from all
+        <font color=red>AuthType Basic
+        # realm (AuthName) associated with cashed username/passwd
+        AuthName "LOGIN TO COMPANY'S NAGIOS 2.1"
+        AuthUserFile /opt/csw/apache/password/apache-password
+        Require valid-user</font>
+    &lt;/Directory>
+</pre></td></tr></table>
+Verify Apache configuration
+
+/opt/csw/apache/bin> <b>./apachectl configtest</b>
+
+Reset Apache:
+
+# <b> /etc/init.d/cswapache restart </b> 
+
+or
+
+/opt/csw/apache/bin> <b> ./apachectl restart</b>
+
+<u>Postscript</u>
+You also need to add user (monalisa in this case) to be authorized user for accessing different pages controlled by CGI. 
+
+Check this:
+
+/opt/csw/nagios/etc> grep monalisa cgi.cfg
+
+authorized_for_system_information=monalisa
+authorized_for_configuration_information=monalisa
+authorized_for_system_commands=monalisa
+authorized_for_all_services=monalisa
+authorized_for_all_hosts=monalisa
+authorized_for_all_service_commands=monalisa
+authorized_for_all_host_commands=monalisa
+</pre>
+<a href="/index.htm"> Back to the main page </a><br>
+
+
+
+</body>
+</html>

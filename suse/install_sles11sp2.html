@@ -1,0 +1,105 @@
+<html>
+
+
+<head>
+<meta name="description" content="unix solaris linux ">
+<meta name="keywords" content="suse, sles11 sp2, linux, system, administration ">
+<title> Install SLES 11 SP2 via Oracle System Assistant  </title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2> Install SLES (SUSE Linux Enterprise Server) 11 SP2 via Oracle System Assistant  </h2>
+
+Oracle System Assistant is a tool that helps you easily deploy and configure Oracle's Sun x86 servers. 
+OSA bundles the latest essential drivers and firmware into a single package that is embedded on-board with every new Oracle Sun x86 server. 
+OSA provides a graphical interface that simplifies server management and is good tool for single server provisioning and configuration.
+<br><br>
+Here is example of installing SLES 11 SP2 on Sun Server X4-2. 
+
+<br><br>
+<img src="001-oraclesystemassistant.JPG"><br><br>
+<img src="002-updatefirmware.JPG"><br><br>
+<img src="003-updatefirmware.JPG"><br><br>
+<img src="004-network.JPG"><br><br>
+<img src="005-raid.JPG"><br><br>
+<img src="006-attachdvd.JPG"><br><br>
+<img src="007-startinstall.JPG"><br><br>
+<img src="008-install.JPG"><br><br>
+<img src="009-install.JPG"><br><br>
+<img src="010-install.JPG"><br><br>
+<img src="011-install.JPG"><br><br>
+<img src="012-install.JPG"><br><br>
+<img src="013-install.JPG"><br><br>
+<img src="014-install.JPG"><br><br>
+<img src="015-install.JPG"><br><br>
+<img src="016-install.JPG"><br><br>
+<img src="017-install.JPG"><br><br>
+<img src="018-install.JPG"><br><br>
+<img src="019-install.JPG"><br><br>
+<img src="020-install.JPG"><br><br>
+<img src="021-install.JPG"><br><br>
+<img src="022-install.JPG"><br><br>
+<img src="023-install.JPG"><br><br>
+<img src="024-install.JPG"><br><br>
+<img src="025-install.JPG"><br><br>
+
+And here are some verification commands after installation. <br>
+
+<table bgcolor=cccccc><tr><td><pre>
+zarko@host:/etc&gt; <b> cat SuSE-release </b>
+SUSE Linux Enterprise Server 11 (x86_64)
+VERSION = 11
+PATCHLEVEL = 2
+
+zarko@host:/etc&gt; <b>rpm -qi kernel-default</b>
+Name        : kernel-default               Relocations: (not relocatable)
+Version     : 3.0.13                            Vendor: SUSE LINUX Products GmbH, Nuernberg, Germany
+Release     : 0.27.1                        Build Date: Wed 15 Feb 2012 09:21:18 AM PST
+Install Date: Tue 26 Jan 2016 05:10:07 PM PST      Build Host: albinoni
+Group       : System/Kernel                 Source RPM: kernel-default-3.0.13-0.27.1.nosrc.rpm
+Size        : 80978760                         License: GPL v2 only
+Signature   : RSA/8, Wed 15 Feb 2012 10:03:56 AM PST, Key ID e3a5c360307e3d54
+Packager    : http://bugs.opensuse.org
+URL         : http://www.kernel.org/
+Summary     : The Standard Kernel
+Description :
+The standard kernel for both uniprocessor and multiprocessor systems.
+Source Timestamp: 2012-02-15 14:33:49 +0100
+GIT Revision: d73692b0519ab7dfc2b1f3cb10f51e3af7a1825c
+GIT Branch: SLE11-SP2-gm-fixes
+Distribution: SUSE Linux Enterprise 11
+
+zarko@host:/etc&gt; <b>df -h </b>
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sdb2       549G  3.2G  544G   1% /
+devtmpfs         63G  208K   63G   1% /dev
+tmpfs            63G   88K   63G   1% /dev/shm
+
+host:/boot/grub # <b>cat /boot/grub/menu.lst </b>
+# Modified by YaST2. Last modification on Tue Jan 26 12:14:29 PST 2016
+default 0
+timeout 8
+gfxmenu (hd1,1)/boot/message
+
+###Don't change this comment - YaST2 identifier: Original name: linux###
+title SUSE Linux Enterprise Server 11 SP2 - 3.0.13-0.27
+    root (hd1,1)
+    kernel /boot/vmlinuz-3.0.13-0.27-default root=/dev/disk/by-id/scsi-35000cca056501858-part2 resume=/dev/disk/by-id/scsi-35000cca056501858-part1 splash=silent crashkernel=256M-:128M showopts vga=0x314
+    initrd /boot/initrd-3.0.13-0.27-default
+
+###Don't change this comment - YaST2 identifier: Original name: failsafe###
+title Failsafe -- SUSE Linux Enterprise Server 11 SP2 - 3.0.13-0.27
+    root (hd1,1)
+    kernel /boot/vmlinuz-3.0.13-0.27-default root=/dev/disk/by-id/scsi-35000cca056501858-part2 showopts ide=nodma apm=off noresume edd=off powersaved=off nohz=off highres=off processor.max_cstate=1 nomodeset x11failsafe vga=0x314
+    initrd /boot/initrd-3.0.13-0.27-default
+</pre></td></tr></table>
+
+
+<br>
+
+<a href="/index.htm"> Back to the main page </a><br>
+</body>
+</html>

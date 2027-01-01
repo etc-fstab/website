@@ -1,0 +1,81 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="observium, network monitoring, snmp, mysql, php, linux, system, administration">
+<title> Installing Observium Unix agent  </title>
+</head>
+
+<body>
+
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> Installing Observium Unix agent and adding Linux system to Observium   </font></h2>
+<pre>
+If you want to add Linux system to Observium then Linux system needs Linux agent running on it.
+Linux Agent is a script which return statistical data for a Linux host. 
+</pre>
+<pre>
+The SNMP is still required on a Linux box with the agent, the agent simply provides additional data which can't be accessed via SNMP.
+So have these installed on Linux system:
+</pre>
+
+<table bgcolor=cccccc><tr><td><pre>
+net-snmp-5.5-44.0.1.el6_4.4.x86_64
+net-snmp-utils-5.5-44.0.1.el6_4.4.x86_64
+net-snmp-libs-5.5-44.0.1.el6_4.4.x86_64
+</pre></td></tr></table>
+
+<pre>
+Have the SNMP config file like this:
+</pre>
+
+<table bgcolor=cccccc><tr><td><pre>
+# cat /etc/snmp/snmpd.conf
+# from:
+# http://www.observium.org/wiki/NetSNMPd_Client_Configuration
+
+com2sec readonly  default         etcfstab-public
+group MyROGroup v1         readonly
+group MyROGroup v2c        readonly
+group MyROGroup usm        readonly
+view all    included  .1                               80
+access MyROGroup ""      any       noauth    exact  all    none   none
+syslocation server_room_300
+syscontact myadmin@etcfstab.com
+#This line allows Observium to detect the host OS if the distro script is installed
+extend .1.3.6.1.4.1.2021.7890.1 distro /usr/bin/distro
+</pre></td></tr></table>
+
+<pre> Start snmp service. </pre>
+
+<table bgcolor=cccccc><tr><td><pre>
+# service snmpd start
+Starting snmpd:                         [  OK  ]
+
+# service snmpd status
+snmpd (pid  11760) is running...
+
+# chkconfig snmpd on
+# chkconfig --list snmpd
+snmpd   0:off   1:off   2:on    3:on    4:on    5:on    6:off
+</pre></td></tr></table>
+
+<pre>
+From Observium server, copy the file /opt/observium/scripts/distro to your Linux server in /usr/bin/distro 
+
+Restart snmpd
+
+# service snmpd restart  
+
+And add Linux system to Observium via web interface. 
+</pre>
+
+<img src="observium-linux.jpg"><br><br>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+</body>
+</html>

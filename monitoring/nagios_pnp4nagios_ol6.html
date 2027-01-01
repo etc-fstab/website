@@ -1,0 +1,169 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux nagios samba check server storages jbod development">
+<meta name="keywords" content="nagios plugin, nagios, pnp4nagios, oracle linux 6 ">
+<title> Install and configure Nagios and Pnp4nagios on Oracle Linux 6 </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h3> <font color=blue>  Install and configure Nagios and Pnp4nagios on Oracle Linux 6 </font> </h3>
+
+<h3> <font color=purple> Installation </font></h3>
+
+<ul>
+<li> Have the rpmforge.repo as yum repository</li>
+<li> Use "yum install nagios" to install Nagios (version 3.2.3) and all dependencies
+<li> It's nice, not must to have graphing tool, there are many available ones like NagiosGrapher, pnp4nagios, etc. </li>
+<li> Let's install pnp4nagios, first download source from http://sourceforge.net/projects/pnp4nagios/ </li>
+<li> I like doing installation from rpm, so let's build rpm for pnp4nagios </li>
+<li> Place tar.gz file in <b> /usr/src/redhat/SOURCES/ </b> (or <b> /root/rpmbuild/SOURCES/ </b>) </li>
+<li> Get pnp4nagios.spec file from tar.gz and place it in <b> /usr/src/redhat/SPECS/ </b> (or <b> /root/rpmbuild/SPECS/ </b> ) </li>
+<li> Verify dependencies with : <i> rpmbuild -bl pnp4nagios.spec </i></li>
+<li> Install needed s/w using yum  </li>
+<li> Another verification can be : <i> rpmbuild -ba --nobuild pnp4nagios.spec </i> </li>
+<li> If all is well, build rpm with: <i> rpmbuild -ba pnp4nagios.spec </i> </li>
+<li> RPM will most likely be written in <b> /usr/src/redhat/RPMS/i386/ </b> (or <b>/root/rpmbuild/RPMS/[x86_64|noarch]/</b> for example)</li>
+<li> Finally run: yum localinstall pnp4nagios-0.6.25-1.i386.rpm </li>
+</ul>
+
+<h3> <font color=purple> Configuration </font></h3>
+
+<h4> Apache </h4>
+<p>
+Apache (ver.2) main index page is /var/www/html/index.html
+<br>
+Go to http://&lt;your_hostname&gt;  to see it. 
+<br>
+Main Apache configuration file is /etc/httpd/conf 
+<br>
+It has directive "Include conf.d/*.conf" which means that directory /etc/httpd/conf.d/ contains web configs for nagios, mrtg, pnp4nagios. 
+</p>
+
+<h4> MRTG </h4>
+<p>
+MRTG is used to graph Nagios performance. The config file to check Nagios performance is /etc/mrtg/mrtg.cfg
+<br>
+Checks run every 5 min via cronjob, see the file /etc/crontab
+<br>
+It has the line: 
+<br>
+*/5 * * * * root LANG=C LC_ALL=C /usr/bin/mrtg /etc/mrtg/mrtg.cfg --lock-file /var/lock/mrtg/mrtg_l --confcache-file /var/lib/mrtg/mrtg.ok
+<br>
+To see graphs, visit URL and click on links: http://&lt;hostname&gt;/mrtg/nagios-stats.html
+</p>
+
+<h4> Nagios </h4>
+<p>
+The directory /etc/nagios/ is where Nagios is configured. Main configuration file is nagios.cfg
+<br>
+Use resource.cfg to define $USERx$ macros.
+After doing any change to Nagios configuration, including adding/removing host/service, first check configuration before commit change. Warnings can be ignored, but errors must be fixed (do not restart/reload nagios with errors).
+<br>
+<table bgcolor=cccccc><tr><td><pre>
+[root@hostname]# service nagios configtest
+Checking config for nagios: [ OK ]
+
+[root@hostname]# service nagios reload
+nagios (pid 888) is running...
+Reloading nagios: [ OK ]
+</pre></td></tr></table>
+<br>
+Manual check of Nagios configuration can be done with command: <b> nagios -v /etc/nagios/nagios.cfg </b>
+</p>
+
+
+<h4> Pnp4nagios </h4>
+<p>
+This is Nagios graphing tool. There are several modes to process performance data, this is example with Bulk Mode with NPCD.
+<br><br>
+Bulk mode with NPCD reduces the load on the server because data collector process_perfdata.pl is not invoked for every host/service check. Nagios writes data to a temporary file in defined format. The file is processed by process_perfdata.pl at certain intervals, this is done by Nagios engine. 
+<br><br>
+The NPCD daemon (Nagios Performance C Daemon) will monitor the directory for new files and will pass the names to /usr/libexec/process_perfdata.pl. Processing of performance data is decoupled completely from nagios. NPCD itself is able to start multiple thread for processing the data.
+</p>
+
+Configuration (example, may be different for others):
+<ul>
+<li> Configuration directory: /etc/pnp4nagios/ </li>
+<li> NPCD (Nagios-Perfdata-C-Daemon) config file : /etc/pnp4nagios/npcd.cfg </li>
+<li> Enable performance data in /etc/nagios/nagios.cfg </li>
+<ul><li>
+process_performance_data=1 <br>
+host_perfdata_file=/var/log/nagios/host-perfdata  # this temp file contains performance data <br>
+service_perfdata_file=/var/log/nagios/service-perfdata <br>
+host_perfdata_file_template=DATATYPE::HOSTPERFDATA\tTIMET::$TIMET$\tHOSTNAME::$HOSTNAME$\tHOSTPERFDATA::$HOSTPERFDATA$\tHOSTCHECKCOMMAND::$HOSTCHECKCOMMAND$\tHOSTSTATE::$HOSTSTATE$\tHOSTSTATETYPE::$HOSTSTATETYPE$ <br>
+service_perfdata_file_template=DATATYPE::SERVICEPERFDATA\tTIMET::$TIMET$\tHOSTNAME::$HOSTNAME$\tSERVICEDESC::$SERVICEDESC$\tSERVICEPERFDATA::$SERVICEPERFDATA$\tSERVICECHECKCOMMAND::$SERVICECHECKCOMMAND$\tHOSTSTATE::$HOSTSTATE$\tHOSTSTATETYPE::$HOSTSTATETYPE$\tSERVICESTATE::$SERVICESTATE$\tSERVICESTATETYPE::$SERVICESTATETYPE$ <br>
+host_perfdata_file_mode=a <br>
+service_perfdata_file_mode=a  # append data to a file <br>
+host_perfdata_file_processing_interval=15 <br>
+service_perfdata_file_processing_interval=15 # 15 sec interval <br>
+host_perfdata_file_processing_command=process-host-perfdata-file # command called during interval <br>
+service_perfdata_file_processing_command=process-service-perfdata-file <br>
+</li></ul>
+<li>Command are defined in /etc/nagios/objects/commands.cfg </li>
+<ul><li>
+define command{ <br>
+       command_name    process-service-perfdata-file <br>
+       command_line    /bin/mv /var/log/nagios/service-perfdata /var/spool/pnp4nagios/service-perfdata.$TIMET$ <br>
+} <br>
+define command{ <br>
+       command_name    process-host-perfdata-file <br>
+       command_line    /bin/mv /var/log/nagios/host-perfdata /var/spool/pnp4nagios/host-perfdata.$TIMET$ <br>
+} <br>
+</li></ul>
+<li>Location of RRD and xml (metadata) files </li>
+<ul><li>
+/var/lib/pnp4nagios/<host_name>
+<br>
+/var/lib/pnp4nagios/ is symbolic link to /etc/nagios/pnp4nagios/perfdata (just in case data outgrow /var )
+</li></ul>
+</ul>
+
+</ul>
+<br>
+How it works:
+<ul>
+<li>    Nagios runs a plugin </li>
+<li>    Returned performance data is stored in the spool file </li>
+<li>    Spool file is moved to spool directory (for example /var/spool/pnp4nagios/) </li>
+<li>    Service npcd (Nagios-Perfdata-C-Daemon) scans spool directory (default every 15 sec) </li>
+<li>    Service npcd runs process_perfdata.pl ( example /usr/libexec/pnp4nagios/process_perfdata.pl ) </li>
+<li>    RRD database is updated </li>
+<li>    XML meta data file is updated </li>
+</ul>
+
+<table bgcolor=cccccc><tr><td><pre>
+[root@hostname]# chkconfig --list npcd
+npcd 0:off 1:off 2:on 3:on 4:on 5:on 6:off
+
+[root@hostname]# service npcd status
+npcd (pid 919) is running...
+
+[root@hostname]# ps -ef | grep npcd
+nagios 919 1 0 09:53 ? 00:00:00 /usr/bin/npcd -d -f /etc/pnp4nagios/npcd.cfg
+</pre></td></tr></table>
+<br>
+NPCD log file is /var/log/nagios/npcd.log
+<br><br>
+<img src="pnp4nagios_bulk_npcd_mode.jpg"> <br><br>
+
+The pnp4nagios uses templates to create graphs, default ones (extension .php) are located in directory /usr/share/pnp4nagios/templates.dist/
+<br>
+Sometimes when you create new custom Nagios plugin, it may be problem to get desired graph. 
+In this case you can copy default template to directory <b> /usr/share/pnp4nagios/templates </b> and name template as service name.
+<br><br>
+Example: There is plugin to check usage of disk/share on ZFS storage, so default graph for disk check (/usr/share/pnp4nagios/templates.dist/check_disk.php) is copied to /usr/share/pnp4nagios/templates/check_zfsappliance_share_usage.php
+<br><br>
+And to verify pnp4nagios configuration, use the perl scrpt verify_pnp_config.
+<br> The example: perl verify_pnp_config -m bulk+npcd -c /etc/nagios/nagios.cfg -p /etc/pnp4nagios
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br>
+
+</body>
+</html>

@@ -1,0 +1,142 @@
+<html>
+
+
+<head>
+<meta name="description" content="unix solaris linux ">
+<meta name="keywords" content="debian, linux, vlan, switch, default gateway">
+<title> Debian + vlan  </title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2> Using VLAN in Debian (and its clones)  </h2>
+
+<p> 
+One of projects many face can be IP change and here is example of setting a Linux box that's on more then one VLAN,
+so if you lose connection while changing IP of a device, you can easily access that device over different VLAN. 
+Note here that VLAN ID stays same but subnet is changing and there are 2 VLANs in this example. 
+And Linux box is Linux Mint. </p>
+
+<table bgcolor=cccccc><tr><td><pre>
+# cat /etc/os-release
+NAME="Ubuntu"
+VERSION="12.04.5 LTS, Precise Pangolin"
+ID=ubuntu
+ID_LIKE=debian
+PRETTY_NAME="Ubuntu precise (12.04.5 LTS)"
+VERSION_ID="12.04"
+</pre></td></tr></table>
+
+<br>
+First, make sure 'vlan' package is installed.
+<table bgcolor=cccccc><tr><td><pre>
+# apt-get install vlan
+</pre></td></tr></table>
+
+<br>Make sure module 8021q is loaded after system reboots.
+
+<table bgcolor=cccccc><tr><td><pre>
+# cat /etc/modules | grep 8021q
+8021q
+
+# modinfo 8021q
+filename:       /lib/modules/3.2.0-32-generic/kernel/net/8021q/8021q.ko
+version:        1.8
+license:        GPL
+alias:          rtnl-link-vlan
+srcversion:     367A727F863FF42633B5097
+depends:        garp
+intree:         Y
+vermagic:       3.2.0-32-generic SMP mod_unload modversions 686
+</pre></td></tr></table>
+
+<br>The interface configuration is:
+
+<table bgcolor=cccccc><tr><td><pre>
+# cat /etc/network/interfaces
+auto lo
+iface lo inet loopback
+
+# vlan322
+auto eth0
+allow-hotplug eth0
+iface eth0 inet static
+    address 10.aa.bb.136
+    netmask 255.255.252.0
+    broadcast 10.aa.bb.255
+    gateway 10.aa.bb.1
+
+auto eth0:0
+allow-hotplug eth0:0
+iface eth0:0 inet static
+    address 144.aa.bb.136
+    netmask 255.255.252.0
+    broadcast 144.aa.bb.255
+    gateway 144.aa.bb.1
+
+# vlan 321
+auto eth0.321
+allow-hotplug eth0.321
+iface eth0.321 inet static
+    address 144.aa.cc.34
+    netmask 255.255.254.0
+    broadcast 144.aa.cc.255
+    gateway 144.aa.cc.1
+    vlan-raw-device eth0
+
+auto eth0.321:0
+allow-hotplug eth0.321:0
+iface eth0.321:0 inet static
+    address 10.aa.cc.34
+    netmask 255.255.254.0
+    broadcast 10.aa.cc.255
+    gateway 10.aa.cc.1
+</pre></td></tr></table>
+
+<br>The routing table is:
+
+<table bgcolor=cccccc><tr><td><pre>
+# netstat -rn
+Kernel IP routing table
+Destination     Gateway         Genmask         Flags   MSS Window  irtt Iface
+0.0.0.0         10.aa.bb.1      0.0.0.0         UG        0 0          0 eth0
+10.aa.bb.0      0.0.0.0         255.255.252.0   U         0 0          0 eth0
+10.aa.cc.0      0.0.0.0         255.255.254.0   U         0 0          0 eth0.321
+144.aa.cc.0     0.0.0.0         255.255.254.0   U         0 0          0 eth0.321
+144.aa.bb.0     0.0.0.0         255.255.252.0   U         0 0          0 eth0
+169.254.0.0     0.0.0.0         255.255.0.0     U         0 0          0 eth0
+</pre></td></tr></table>
+
+
+<br>The Cisco switch port is trunked and configuration is
+
+<table bgcolor=cccccc><tr><td><pre>
+interface Ethernet1/42
+  description Desktop_datacentre
+  switchport mode trunk
+  switchport trunk native vlan 322
+  switchport trunk allowed vlan 321-322
+  spanning-tree port type edge trunk
+  no shutdown
+</pre></td></tr></table>
+
+<br> <a href="../monitoring/observiuminstall.html" target=_blank"> Observium </a> sees this trunked port like on this image
+
+<br><br><img src="swi-trunk-debian.jpg">
+
+<br><br>Test by pinging all 4 gateways:
+
+<table bgcolor=cccccc><tr><td><pre>
+# fping 10.aa.bb.1 10.aa.cc.1 144.aa.bb.1 144.aa.cc.1
+10.aa.bb.1 is alive
+10.aa.cc.1 is alive
+144.aa.bb.1 is alive
+144.aa.cc.1 is alive
+</pre></td></tr></table>
+<br>
+
+<a href="/index.htm"> Back to the main page </a><br>
+</body>
+</html>

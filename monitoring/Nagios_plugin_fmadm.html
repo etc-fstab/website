@@ -1,0 +1,115 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux server storages jbod development">
+<meta name="keywords" content="Nagios, plug-ing, nrpe, cswnrpe, unix, solaris, linux, system, administration, monitoring">
+<title> Nagios plug-in : Solaris Fault Manager </title>
+</head>
+
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+<h2> <font color=blue> Nagios plug-in : Solaris Fault Manager </font></h2>
+
+<p>With Nagios you can monitor almost everything and philosophy is simple. </p>
+
+<p>Nagios uses plug-ins, say Perl/shell script and check its returning value and according to that determines host/service state. 
+So Nagios doesn't know and it's not interested to know what plug-in is monitoring. 
+</p>
+
+<p>Here is the plug-in that monitors/reports if anything interesting is found by Solaris Fault Manager. </p>
+
+
+<table bgcolor=cccccc><tr><td><pre>
+#!/usr/bin/sh
+#set -x
+
+# Nagios plugin return values
+STATE_OK=0
+STATE_WARNING=1
+STATE_CRITICAL=2
+STATE_UNKNOWN=3
+STATE_DEPENDENT=4
+
+FMADM=/usr/sbin/fmadm
+AWK=/usr/bin/awk
+SUDO=/opt/csw/bin/sudo
+
+# Function: end script with output
+endscript () {
+        echo ${RESULT}
+        exit ${EXIT_STATUS}
+}
+
+# Check if fmdump exists
+if [ ! -f ${FMADM} ]
+then
+        RESULT="Cannot find ${FMADM}"
+        EXIT_STATUS=${STATE_WARNING}
+        endscript
+fi
+
+# check if service 'fmd' is enabled
+if [ `svcs -H fmd | awk '{print $1}'` != online ]
+then
+        RESULT="The fmd service is not online!"
+        EXIT_STATUS=${STATE_WARNING}
+        endscript
+fi
+
+# Run fmdump
+# -r = Show Fault Management Resource with their Identifier (FMRI) and state
+UUID=`${SUDO} ${FMADM} faulty -r | ${AWK} '$0 !~ /TIME/ &amp;&amp; $0 !~ /STATE/ &amp;&amp; $0 !~ /^----/ {print $0}'`
+
+if [ -n "${UUID}" ]
+then
+        RESULT="${UUID}"
+        EXIT_STATUS=${STATE_CRITICAL}
+else
+        RESULT="The Fault Manager does not report any hardware problem."
+        EXIT_STATUS=${STATE_OK}
+fi
+
+endscript
+</pre></td></tr></table>
+
+<p>This executable shell script is located in the directory /opt/csw/libexec/nagios-plugins on machine to be monitored. </p>
+
+<p>This article is not about NRPE, but I have to write this:</p>
+
+<ul>
+<li>Machine that runs Nagios, also runs check_nrpe plugin. </li>
+<li>On Solaris, the NRPE service is running on remote machine (the one from Blastwave.org is cswnrpe) </li>
+<li>The NRPE service (on remote machine) runs specific plug-in in order to determine status of local resource, 
+    like CPU load or Solaris Fault Manager messages (script in this article). </li>
+<li>Then NRPE service sends plug-in result back to check_nrpe (from step 1) </li>
+</ul>
+
+
+<p>And now Nagios knows the state or recourse, like OK or Critical. And Nagios doesn't care what resource is. </p>
+
+<p>Saying this, you need this line in your <b> nrpe.cfg </b>(configuration file for cswnrpe service) file on machine whose FM messages you want to know. </p>
+
+<table bgcolor=cccccc><tr><td>
+command[check_fmd_output]=/opt/csw/libexec/nagios-plugins/check_fmd_output.sh
+</td></tr></table>
+
+<p>Your Nagios machine needs defined service, something like:</p>
+
+<table bgcolor=cccccc><tr><td><pre>
+define service{
+        use                             gen-service         ; Name of service template to use
+        hostgroup_name                  SUN
+        service_description             Solaris Fault Manager
+        servicegroups                   Solaris_Fault_Manager
+        check_command                   check-nrpe!check_fmd_output
+        }
+</pre></td></tr></table>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>
