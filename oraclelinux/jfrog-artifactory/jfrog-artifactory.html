@@ -1,0 +1,96 @@
+<html>
+          
+<head>
+<meta name="description" content="jfrog artifactory devops linux ci/cd shell python docker">
+<meta name="keywords" content="jfrog artifactory devops linux ci/cd shell python docker">
+<title> JFrog Artifactory </title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h1> JFrog Artifactory </h1>
+
+<ul>
+  <li><a href='#intro'>Intro </a></li>
+  <li><a href='#installation'>Installation</a></li>
+  <li><a href='#setup'>Setup</a></li>
+  <li><a href='#deploy'>Deploy</a></li>
+</ul>
+
+<h2 id="intro"> Intro </h2>
+
+Company Jfrog developed the artifactory application. 
+<br>
+Artifactory is tool to host artifacts (mostly binary files) for a factory (software developemnt). 
+It's one of central places for DevOps processes. 
+<br>All artifacts (rpm, iso, images, etc) usually are put into and pulled from Artifactory.
+
+<h2 id="installation">Installation</h2>
+
+It's great when a vendor provides Docker image of an application. 
+<br>Artifactory 6.x CE Docker images can be pulled from Bintray and run as a Docker container.
+
+<br><br><table bgcolor=cccccc><tr><td><pre>
+$ <b>docker pull docker.bintray.io/jfrog/artifactory-cpp-ce</b>
+
+$ docker images
+REPOSITORY                                   TAG       IMAGE ID       CREATED       SIZE
+docker.bintray.io/jfrog/artifactory-cpp-ce   latest    82ca33a84e75   8 days ago    1.55GB
+</pre></td></tr></table><br>
+
+Run the container. 
+
+<br><br><table bgcolor=cccccc><tr><td><pre>
+$ <b>docker run --name artifactory -d -p 8082:8082 docker.bintray.io/jfrog/artifactory-cpp-ce:latest</b>
+
+$ docker ps
+CON ID IMAGE                                             COMMAND           PORTS                            NAME                   
+268b0e docker.bintray.io/jfrog/artifactory-cpp-ce:latest "/entrypoint-art" 8081/tcp, 0.0.0.0:8082->8082/tcp artifactory
+</pre></td></tr></table><br>
+
+The access URL is: 
+<table bgcolor=cccccc><tr><td><pre>
+http://&lt;your-docker-engine&gt;:8082/artifactory
+</pre></td></tr></table>
+
+<h2 id="setup">Setup</h2>
+
+Default login credentials are <i>root / password</i>. 
+
+<br><br>
+<img style="border:5px solid green;" src="artifactory-login.jpg">
+
+<br><br>
+Once you login, the app asks you to chnage password. 
+
+<br><br>Additionally, provide base URL, like http://&lt;your-docker-engine&gt;:8082
+
+<br><br>Next is to create repository for artifacts. 
+
+<br><br> Create users, and groups of users who can access the repo. 
+
+<br><br> Provide permissions, this concludes the setup. 
+
+<h2 id="deploy">Deploy</h2>
+
+Now we can deploy artifacts, like ISO and rpm files.
+
+<br><br>
+<img style="border:5px solid green;" src="artifactory-repo.jpg">
+
+<br><br>
+And a URL to the repo from where files are downloaded are like: 
+<br><br><table bgcolor=cccccc><tr><td><pre>
+http://&lt;your-docker-engine&gt;:8082/artifactory/myrepo/
+</pre></td></tr></table><br>
+
+<img style="border:5px solid green;" src="artifactory-url-file.jpg">
+
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+</body>
+</html>
+

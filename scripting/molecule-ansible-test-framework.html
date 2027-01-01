@@ -1,0 +1,120 @@
+<html>
+          
+<head>
+<meta name="description" content="oracle cloud unix linux ansible oci molecule">
+<meta name="keywords" content="racle cloud unix linux ansible oci molecule">
+<title> Molecule Test Framework for Ansible </title>
+</head>
+
+<body>
+
+<h1> Molecule Test Framework for Ansible </h1>
+<ul>
+<li><a href='#intro'> Intro </a></li>
+<li><a href='#setup'> Setup GitLab Runner </a></li>
+<li><a href='#coll'> Ansible Collections </a></li>
+<li><a href='#reg'> Register GitLab runner </a></li>
+<li><a href='#run'> Run the pipe line </a></li>
+<li><a href='#how'> Molecule CI, how the test works </a></li>
+</ul>
+
+<h2 id='intro'> Intro </h2> 
+
+Molecule is the testing framework for Ansible roles. A git push to a branch other than main or master triggers the GitLab pipeline. On the GitLab runner, Molecule starts a Podman container running Oracle Linux 6 through 10. and tests the role specified by a command-line option.
+<br><br>
+I use GitLab Runner OL 10.3. The Podman gets OL images from container-registry.oracle.com
+<br>The CI code is on https://github.com/etc-fstab/molecule-testing-framework
+
+<h2 id='setup'> Setup GitLab Runner </h2> 
+
+On GirtLab Runner, install podman and gitlab-runner packages. Continue below work as gitlab-runner user.
+<br><br>
+We'll setup Python and Ansible virtual environments, ansible-core 2.12 (for legacy OL 6-7) and 2.21 (for OL 8 - 10)
+
+<h3> Installed Python 3.10.22, and dreate virtual environment with seed packages ansible-2.12 </h3>
+
+<pre style="border:1px solid #999; padding:8px; background:#f5f5f5;"><code>
+uv python install 3.10
+
+uv venv --seed --python 3.10 "$HOME/ansible-2.12"
+
+uv pip install --python "$HOME/ansible-2.12/bin/python" 'ansible-core==2.12.10' 'ansible-compat==3.0.2' 'molecule==4.0.4' 'molecule-plugins==23.0.0'
+
+export PATH="$HOME/ansible-2.12/bin:$PATH"
+
+uv pip check --python "$HOME/ansible-2.12/bin/python"
+
+ansible --version ; molecule --version
+</code></pre>
+
+<h3> Installed Python 3.12.13, and dreate virtual environment with seed packages ansible-2.21 </h3>
+
+<pre style="border:1px solid #999; padding:8px; background:#f5f5f5;"><code>
+uv python install 3.12.13
+
+uv venv --seed --python 3.12.13 "$HOME/ansible-2.21"
+
+uv pip install --python "$HOME/ansible-2.21/bin/python" 'ansible-core==2.21.5' 'ansible-compat==26.10.0' 'molecule==26.10.0' 'molecule-plugins[podman]==26.10.12' 'ansible-lint==26.10.1' 'yamllint==1.38.0'
+
+export PATH="$HOME/ansible-2.21/bin:$PATH"
+
+uv pip check --python "$HOME/ansible-2.21/bin/python"
+
+ANSIBLE_COLLECTIONS_PATHS="$HOME/ansible-2.12/collections:$HOME/.ansible/collections" "$HOME/ansible-2.12/bin/ansible-galaxy" collection list
+
+podman info --format '{{.Host.Security.Rootless}}'
+</code></pre>
+
+<h2 id='coll'> Ansible Collections </h2> 
+
+If a collection is needed, install it in the both virt environments. Install as gitlab-runner user. The example of installing community.general collection.
+
+<pre style="border:1px solid #999; padding:8px; background:#f5f5f5;"><code>
+"$HOME/ansible-2.12/bin/ansible-galaxy" collection install 'community.general:==7.5.0' -p "$HOME/ansible-2.12/collections"
+
+"$HOME/ansible-2.21/bin/ansible-galaxy" collection install 'community.general:==14.0.1' -p "$HOME/.ansible/collections"
+</code></pre>
+
+<h2 id='reg'>  Register GitLab Runner </h2> 
+
+<pre style="border:1px solid #999; padding:8px; background:#f5f5f5;"><code>
+sudo gitlab-runner register
+</code></pre>
+
+<h2 id='run'>  Run the pipe line </h2> 
+
+The GitLab pipeline starts only when you push to a branch other than main or master and specify the Ansible role to test as a command-line option.
+
+<pre style="border:1px solid #999; padding:8px; background:#f5f5f5;"><code>
+git push origin <branch-name> -o ci.variable=TEST_ROLE=<role-name>
+</code></pre>
+
+<h2 id='how'>   Molecule CI, how the test works </h2> 
+
+The pipeline tests one Ansible role named by TEST_ROLE. It runs only for a push or manual web run on a branch other than main or master.
+
+Each Molecule scenario describes its test targets. The 'default' uses OL8-10 containers with Ansible 2.21. The 'legacy' uses OL6-7 containers with Ansible 2.12.
+
+In each scenario, platforms name the targets, the Podman driver the creates the containers, and the Ansible provisioner runs playbooks against them.
+
+Both scenarios use the same converge.yml playbook. 'Converge' means applying the role's desired configuration. The playbook reads TEST_ROLE and runs that role. Legacy explicitly points to the playbook in default.
+
+The test sequence is:
+
+<ul>
+<li>destroy: remove a container left by an interrupted earlier test.</li>
+<li>syntax: check the converge playbook without running it.</li>
+<li>create: start the selected container.</li>
+<li>prepare: install Python on OL8; legacy does not need this step.</li>
+<li>converge: run the selected role.</li>
+<li>destroy: remove the test container.</li>
+</ul>
+
+A passing converge means the role completed without an Ansible error. This sequence does not separately verify the resulting configuration. OL7 also lacks working systemd in our current container setup, so service tasks may fail for that reason. Other Linux images, such as Debian, could be platforms if the roles support them. Solaris would need a separate scenario that connects to a Solaris VM over SSH.
+
+
+
+<br><br>
+
+</body>
+</html>

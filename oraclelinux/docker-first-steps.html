@@ -1,0 +1,739 @@
+<html>
+<head>
+<title> Docker, first steps on OL8.2 </title>
+<meta name="viewport" content="width=1200,user-scalable=no" />
+<meta http-equiv="content-type" content="text/html; charset=utf-8" />
+<meta name="description" content="docker, containers, linux, Oracle" />
+<meta name="keywords" content="docker, containers, linux, Oracle" />
+</head>
+
+<body>
+
+<br><a href="/index.htm"> Back to the main page </a><br>
+
+<h1> Docker, first steps on OL8.2  </h1>
+
+<ul>
+<li><a href='#intro'> Intro </a></li>
+<li><a href='#simplestart'> Simple start, with busybox  </a></li>
+<li><a href='#ubuntuinteractive'> Interactive Ubuntu container  </a></li>
+<li><a href='#noninteractive'> Non-interactive container  </a></li>
+<li><a href='#images'> Images </a></li>
+  <ul class='toc-indentation'>
+    <li><a href='#newcont'> Create new container from image  </a></li>
+    <li><a href='#dockerfile'> Build image with Dockerfile (plus CMD, ENTRYPOINT) </a></li>
+    <li><a href='#copy'> Build image with Dockerfile (using COPY) </a></li>
+  </ul>
+<li><a href='#web'> Web server and ports </a></li>
+<li><a href='#net'> Networks </a></li>
+<li><a href='#volumes'> Volumes </a></li>
+</ul>
+
+<h2 id="intro"> Intro </h2>
+
+
+This work is on OL8.2. To install Docker, add Docker repo. 
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+$ dnf config-manager --add-repo=https://download.docker.com/linux/centos/docker-ce.repo
+</pre></td></tr></tbody></table>
+
+Use these commands to list repos. 
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+$ dnf list docker-ce
+$ dnf list docker-ce --showduplicates
+</pre></td></tr></tbody></table>
+
+The latest version of Docker install fails (RedHat now has buildah), so install next available version and start/enable service. 
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+$ dnf install docker-ce --nobest
+$ systemctl start docker
+$ systemctl enable  docker
+
+$ docker version
+Client: Docker Engine - Community
+ Version:           19.03.8
+ API version:       1.39 (downgraded from 1.40)
+ Go version:        go1.12.17
+ Git commit:        afacb8b
+ Built:             Wed Mar 11 01:27:04 2020
+ OS/Arch:           linux/amd64
+ Experimental:      false
+
+Server: Docker Engine - Community
+ Engine:
+  Version:          18.09.1
+  API version:      1.39 (minimum version 1.12)
+  Go version:       go1.10.6
+  Git commit:       4c52b90
+  Built:            Wed Jan  9 19:06:30 2019
+  OS/Arch:          linux/amd64
+  Experimental:     false
+</pre></td></tr></tbody></table>
+
+Big picture
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+Dickerfile                                                                              <-- search ----  
+in source code repo, ----- build --->  Host - Container --- push ---->  Docker registry -- pull/run --->  Host
+like GitLab
+</pre></td></tr></tbody></table>
+
+Docker proxy : it may happen that Docker doesn't honer system's http_proxy/https_proxy environment, 
+hence it can't pull images from the Internet, like Docker Hub.
+<br>The resolution is to setup Docker environment for proxy, example:
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+Vi the file <i> /usr/lib/systemd/system/docker.service </i>
+Under section [Service] add the line : <i> Environment="https_proxy=http://proxy-fqdn:80" </i>
+Reload systemd manager configuration with the command: <i> systemctl daemon-reload </i>
+Restart Docker service: <i> systemctl restart docker </i>
+Verify change with the command: <i> systemctl show --property=Environment docker </i>
+Expect to see: <i> Environment=https_proxy=http://proxy-fqdn:80  </i>
+</pre></td></tr></tbody></table>
+
+<h2 id="simplestart"> Simple start, with busybox (collection of basic linux tools) </h2>  
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+[root@host ~]# <b> docker run busybox echo hi zarko </b>
+Unable to find image 'busybox:latest' locally 
+latest: Pulling from library/busybox
+e2334dd9fee4: Pull complete
+Digest: sha256:a8cf7ff6367c2afa2a90acd081b484cbded349a7076e7bdf37a05279f276bc12
+Status: Downloaded newer image for busybox:latest
+hi zarko
+
+[root@host ~]# docker ps
+CONTAINER ID        IMAGE               COMMAND             CREATED             STATUS              PORTS  NAMES
+
+[root@host ~]# docker ps -a
+CONTAINER ID        IMAGE               COMMAND             CREATED             STATUS              PORTS  NAMES
+00dae245f506        busybox             "echo hi zarko"     10 seconds ago      Exited (0) 8s ago          wonderful_stonebraker
+
+[root@host ~]# docker images
+REPOSITORY          TAG                 IMAGE ID            CREATED             SIZE
+busybox             latest              be5888e67be6        3 weeks ago         1.22MB
+</pre></td></tr></tbody></table>
+
+<h2 id="ubuntuinteractive"> Ubuntu interactive container </h2>
+
+Run image ubuntu in container, <b>-i</b> = connect to container's stdin, <b>-t</b> = start pseudo terminal
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+[root@host ~]# <b> docker run -it ubuntu bash </b>
+Unable to find image 'ubuntu:latest' locally
+latest: Pulling from library/ubuntu
+d51af753c3d3: Pull complete
+fc878cd0a91c: Pull complete
+6154df8ff988: Pull complete
+fee5db0ff82f: Pull complete
+Digest: sha256:747d2dbbaaee995098c9792d99bd333c6783ce56150d1b11e333bbceed5c54d7
+Status: Downloaded newer image for ubuntu:latest
+
+root@15647ff74996:/#  <font color=red> {note, we are in Ubuntu now } </font>
+
+root@15647ff74996:/# cat /etc/debian_version
+bullseye/sid
+</pre></td></tr></tbody></table>
+
+From host we see container is running. 
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+[root@chost ~]# docker ps
+CONTAINER ID        IMAGE               COMMAND             CREATED             STATUS        PORTS  NAMES
+15647ff74996        ubuntu              "bash"              8 minutes ago       Up 8 minutes         elastic_murdock
+</pre></td></tr></tbody></table>
+
+I run 'sleep' in container and PID is 15, but on the host, the PID is 30824.
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+root@50615ff83b68:/# sleep 120 &
+[1] 15
+root@50615ff83b68:/# pgrep sleep
+15
+
+[root@host ~]# pgrep sleep
+30824
+</pre></td></tr></tbody></table>
+
+<ul>
+ <li> Run container and give a hostname </li>
+ <li> Make some change, like copy a file </li>
+ <li> See what's changed/different in running container </li>
+ <li> See logs, all that happens inside container. Use --follow, like shell's -f. </li>
+</ul>
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+# <b> docker run -h MYCONT -ti ubuntu bash </b>
+root@<b>MYCONT</b>:/# ls -la /root
+total 8
+drwx------ 2 root root   37 Apr 23 11:09 .
+drwxr-xr-x 1 root root    6 May 11 16:13 ..
+-rw-r--r-- 1 root root 3106 Dec  5 14:39 .bashrc
+-rw-r--r-- 1 root root  161 Dec  5 14:39 .profile
+
+root@ZZ:/etc# cp resolv.conf resolv.conf~
+
+[root@host ~]# <b> docker diff 8f5f913b9f62 </b>
+C /etc
+A /etc/resolv.conf~
+
+[root@host ~]# <b>docker logs 8f5f913b9f62 --follow</b>
+</pre></td></tr></tbody></table>
+
+<h2 id="noninteractive"> Non-interactive container </h2> 
+
+<ul> 
+ <li> Start container with -it </li>
+ <li> Detach from container, using Ctrl p and Ctrl q, or kill Docker client </li>
+ <li> Attach to contianer </li>
+ <li> Inspect container, format result to show only for IP </li>
+</ul>
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+[root@host ~]# <b>docker run -h MyCont -it ubuntu bash</b>
+
+root@MyCont:/# read escape sequence  <font color=red>{{Detach with ctrl P + ctrl Q}} </font>
+[root@host ~]#
+
+[root@host ~]# <b> docker attach wizardly_gagarin </b>
+root@MyCont:/#   <font color=red>{{back to container}} </font>
+
+[root@host ~]# <b> docker inspect wizardly_gagarin --format {{.NetworkSettings.IPAddress}} </b>
+172.17.0.2
+</pre></td></tr></tbody></table>
+
+<h2 id="images"> Images </h2> 
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+[root@host ~] # docker images
+REPOSITORY          TAG                 IMAGE ID            CREATED             SIZE
+ubuntu              latest              1d622ef86b13        2 weeks ago         73.9MB
+busybox             latest              be5888e67be6        3 weeks ago         1.22MB
+</pre></td></tr></tbody></table>
+
+<h3 id="newcont"> Create new container from image </h3>
+
+<ul>
+ <li> Start container from basic Ubuntu image <//li>
+ <li> In container, add http proxy and install nano </li>
+ <li> Inspect changes [diff between image (which is RO) and container] </li>
+ <li> Commit changes into new image, giving name/tag ubuntu_nano </li>
+ <li> See history of an image </li>
+</ul>
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+root@MyCont:# echo  "Acquire::http::Proxy \"http://proxy-fqdn:80\";" > /etc/apt/apt.conf.d/proxy.conf
+root@MyCont:# cat /etc/apt/apt.conf.d/proxy.conf
+Acquire::http::Proxy "http://www-proxy.comp.com:80";
+
+root@MyCont:# apt-get update
+Get:1 http://security.ubuntu.com/ubuntu focal-security InRelease [107 kB]
+... shortened..
+Fetched 13.6 MB in 21s (649 kB/s)
+Reading package lists... Done
+
+root@MyCont:# apt-get install nano
+root@MyCont:# which nano
+/usr/bin/nano
+
+[root@host~]# docker diff wizardly_gagarin
+C /root
+... shortend ..
+A /usr/bin/rnano
+
+[root@host~]# <b> docker commit wizardly_gagarin ubuntu_nano </b>
+sha256:3e71536eccec4f482c55cc08f7eb22813ffde3de844e57a8f953286c8df86dff
+
+[root@host ~]# docker images
+REPOSITORY   TAG      IMAGE ID        CREATED          SIZE
+ubuntu_nano  latest   3e71536eccec    4 minutes ago    96MB <font color=red> {bigger size then basic ubuntu image</font>
+ubuntu       latest   1d622ef86b13    2 weeks ago      73.9MB
+
+[root@host ~]# <b> docker history -H ubuntu_nano </b>
+[root@host ~]# <b> docker run -it 3e71536eccec </b>
+
+root@b4aa90ca0c6a:/# which nano
+/usr/bin/nano  <font color=red> {yes, new image is Ubuntu + nano} </font>
+</pre></td></tr></tbody></table>
+
+<h3 id="dockerfile"> Build image with Dockerfile (plus CMD, ENTRYPOINT) </h3>
+
+We want to:
+<ul> 
+ <li> build image from Ubunt base one (in directory where Dockerfile is) </li>
+ <li> use RUN to install 'figlet', it <u>commits</u> changes during build time (add new layer on top of base RO image) </li>
+ <li> define default command 'figlet Hi You' </li>
+ <li> run container from new image and see how filget works </li>
+ <li> then show how to overwrite default 'figlet' command with command 'hostname' from CLI </li>
+ <li> in some project directory, create Dockerfile that reads: 
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+# build from this base image
+FROM ubuntu
+
+# LABEL is key-value pair.
+LABEL description="This is test"
+
+# RUN run command and commit result, during build time
+# Use RUN to build your image by adding layers on top of initial RO image
+RUN echo  "Acquire::http::Proxy \"http://proxy-fqdn:80\";" > /etc/apt/apt.conf.d/proxy.conf
+RUN apt-get update
+RUN apt-get install figlet
+
+# Only one CMD in Dockerfile. If more, only last CMD takes effect.
+# CMD defines default command and/or arguments, they are overwritten if 'docker run' is used with other arguments
+CMD figlet Hi You
+</pre></td></tr></tbody></table>
+
+  </li>
+</ul>
+
+Build an image (run command where Dockerfile is), tag as ubuntu_figlet: 
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+[root@host~]# <b> docker build -t ubuntu_figlet . </b>
+Sending build context to Docker daemon  3.584kB
+Step 1/6 : FROM ubuntu
+ ---> 1d622ef86b13
+-- shortened --
+Step 6/6 : CMD figlet Hi You
+ ---> Using cache
+ ---> 9674d8f662e8
+Successfully built 9674d8f662e8
+Successfully tagged uguntu_figlet:latest
+
+[root@host~]# <b> docker images </b>
+REPOSITORY          TAG         IMAGE ID            CREATED             SIZE
+uguntu_figlet       latest      9674d8f662e8        30 minutes ago      96.3MB
+
+[root@host ~]# <b>docker run ubuntu_figlet</b>
+ _   _ _  __   __
+| | | (_) \ \ / /__  _   _
+| |_| | |  \ V / _ \| | | |
+|  _  | |   | | (_) | |_| |
+|_| |_|_|   |_|\___/ \__,_|
+
+[root@host ~]# <b>docker run ubuntu_figlet hostname</b>
+dd5db05d4665   <font color=red> {{ so 'figlet' default command is overwritten with hostname of container}} </font>
+</pre></td></tr></tbody></table>
+
+<ul>
+ <li> Now CMD is argument "/var" </li>
+ <li> ENTRYPOINT will use it, beside "etc". ENTRYPOINT can also use some executable script, and CMD can provide argument for it. </li>
+ <li> Dockerfile now reads: </li>
+ <li> If we run container with argument like "/dev" it will overwrite CMD=/var </li>
+</ul>
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+# build from this base image
+FROM ubuntu
+
+# LABEL is key-value pair.
+LABEL description="This is test"
+
+# RUN run command and commit result, during build time
+# Use RUN to build your image by adding layers on top of initial RO image
+RUN echo "Acquire::http::Proxy \"http://proxy-fqdn:80\";" > /etc/apt/apt.conf.d/proxy.conf \
+    && apt-get update && apt-get install figlet
+
+# Only one CMD in Dockerfile. If more, only last CMD takes effect.
+# CMD defines default command and/or arguments, they are overwritten if 'docker run' is used with other arguments
+CMD /var
+
+# Use ENTRYPOINT to define container with specific executable.
+ENTRYPOINT ["ls", "/etc"]
+</pre></td></tr></tbody></table>
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+[root@host docker-project]# <b> docker build -t entrypoint-test . </b>
+
+# cd /tmp
+[root@host tmp]# <b> docker run -it entrypoint-test </b>
+/bin/sh
+/etc:  <font color=red>{from ENTRYPOINT} </font>
+hostname      logrotate.d  skel           libaudit.conf  host.conf
+..
+kernel        security     profile        group          adduser.conf
+ld.so.conf.d  selinux      rmt            gshadow
+
+/var: <font color=red>{from CMD} </font>
+lib  log  cache  backups  local  mail  opt  spool  tmp  run  lock
+
+[root@host tmp]# <b> docker run -it entrypoint-test /dev </b>
+/dev:  <font color=red>{overwritten by CLI argument} </font>
+console  fd    mqueue  ptmx  random  stderr  stdout  urandom
+core     full  null    pts   shm     stdin   tty     zero
+
+/etc:  <font color=red>{from ENTRYPOINT is still present}</font>
+adduser.conf            environment  ld.so.conf.d   pam.d        security
+..
+emacs                   ld.so.conf   pam.conf       rmt
+</pre></td></tr></tbody></table>
+
+<h3 id="copy"> Build image with Dockerfile (using COPY) </h3>
+
+<ul>
+ <li> Use COPY to place a file into container </li>
+ <li> File is welcome.txt, in same location as Dockerfile. Will copy it into /etc/motd </li>
+ <li> Also include MAINTAINER. </li>
+ <li> Build container, inspect it for its author. </li>
+ <li> Docker file is: 
+ <pre> FROM ubuntu
+ MAINTAINER ZD, z.d@comp.ca
+ COPY welcome.txt /etc/motd
+ ENTRYPOINT cat /etc/motd </pre>
+ </li>
+</ul>
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+[root@host docker-project]# <b> docker build -t cont-1 . </b>
+
+[root@home docker-project]# <b> docker inspect cont-1 --format {{.Author}} </b>
+ZD, z.d@comp.ca
+
+[root@host docker-project]# <b> docker run cont-1 </b>
+==============================
+Hallo to test Docker container.
+==============================
+</pre></td></tr></tbody></table>
+
+<h2 id="web"> Web server and ports </h2>
+
+<ul>
+ <li> Use ngnix image and run new container, in background (-d), it's reachable from other machines (-P/--publish-all) </li>
+ <li> Find mapping between host [32769] and container [80] port {ex. 0.0.0.0:32769->80/tcp }</li>
+ <li> Check web page via browser or curl {curl http://host:32769} </li>
+ <li> Use 'docker port' to find what port is on container </li>
+ <li> Another example how to manually select port on host (ex. 9999) {syntax. "-p host-port:container:port" ; ex. "-p 9999:80"} </li>
+</ul>
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+[root@host ~]# <b> docker run -d --publish-all nginx </b>
+6e97b619b0f953de417bf05e3451972e7ea3de596af43477d1e7a926955b2dc4
+
+[root@host ~]# <b> docker ps -l </b>
+CONTAINER ID   IMAGE  COMMAND                  CREATED     STATUS    PORTS                 NAMES
+6e97b619b0f9   nginx  "nginx -g 'daemon of…"   50sec ago   Up 50sec  0.0.0.0:32769->80/tcp  determined_davinci
+
+[root@some-other-host] <b> curl http://host:32769 </b>
+<i>&lt;!DOCTYPE html&gt;
+&lt;html&gt;
+&lt;head&gt;
+&lt;title&gt;Welcome to nginx!&lt;/title&gt;
+~~ shortened ~~
+&lt;/html&gt; </i>
+
+[root@host ~]# <b> docker port determined_davinci 80 </b>
+0.0.0.0:32769
+
+[root@host ~]# <b> docker run -d -p 9999:80 nginx </b>
+ea25e2ff49f135e61a67de489aa9962e4916b2cdc6c62ae72a9f214c1324cab6
+
+[root@host ~]# <b>docker ps -l </b>
+CONTAINER ID        IMAGE     COMMAND                  CREATED    STATUS    PORTS                 NAMES
+ea25e2ff49f1        nginx     "nginx -g 'daemon of…"   4 sec ago  Up 3 sec  0.0.0.0:9999->80/tcp  serene_meitner
+[root@host ~]# <b>docker port serene_meitner 80 </b>
+0.0.0.0:9999
+</pre></td></tr></tbody></table>
+
+<h2 id="net"> Networks </h2>
+
+<ul>
+ <li> Network drives for container are: <b>bridge</b> [default], <b>none</b>, <b>host</b> [native performance] </li>
+ <li> Host interface docker0 is part of default "bridge" </li>
+ <li> Inspect container IP, it's on same bridge. Host can ping it.  </li>
+</ul>
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+# <b> docker run -d -P nginx </b>
+0a5daec65fbc44485c78c6dafd8a86b1a4088333b4c77e8fd0f5af61686a0ccf
+
+# docker ps
+CONTAINER ID        IMAGE      COMMAND                  CREATED     STATUS         PORTS                   NAMES
+0a5daec65fbc        nginx      "nginx -g 'daemon of…"   3 sec ago   Up 3 seconds   0.0.0.0:32770->80/tcp   sharp_mendeleev
+
+# <b> ip addr s docker0 </b>
+3: docker0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default
+    link/ether 02:42:0a:2e:ff:4c brd ff:ff:ff:ff:ff:ff
+    inet 172.17.0.1/16 brd 172.17.255.255 scope global docker0
+       valid_lft forever preferred_lft forever
+    inet6 fe80::42:aff:fe2e:ff4c/64 scope link
+       valid_lft forever preferred_lft forever
+
+# <b> docker inspect sharp_mendeleev --format {{.NetworkSettings.IPAddress}} </b>
+172.17.0.2
+
+# ping 172.17.0.2 -c 3
+PING 172.17.0.2 (172.17.0.2) 56(84) bytes of data.
+64 bytes from 172.17.0.2: icmp_seq=1 ttl=64 time=0.066 ms
+64 bytes from 172.17.0.2: icmp_seq=2 ttl=64 time=0.036 ms
+64 bytes from 172.17.0.2: icmp_seq=3 ttl=64 time=0.033 ms
+</pre></td></tr></tbody></table>
+
+<ul>
+ <li> Run another container with network "none", and it doesn't have IP  </li>
+</ul>
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+# <b> docker run -d -P --net none nginx </b>
+58595db01a81e78713301f4ece6fa52bb377fd22a77f2991e8401493052e0fc7
+
+# docker inspect  58595db01a81 --format {{.NetworkSettings.IPAddress}}
+<font color=red>{no output, no IP} </font>
+</pre></td></tr></tbody></table>
+
+<ul>
+ <li> Run another container with network "host", container can see host's interface eth0</li>
+</ul> 
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+[root@host ~]# <b> docker run -it --net host oraclelinux </b>
+
+#  cat /etc/oracle-release
+Oracle Linux Server release 7.8  <font color=red>{we're in container ol7.8, since host is ol8.2} </font>
+
+# ip addr s eth0  <font color=red>{container can see host's eth0} </font>
+2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP group default qlen 1000
+    link/ether 00:21:f6:11:11:b6 brd ff:ff:ff:ff:ff:ff
+    inet 10.147.24.49/22 brd 10.147.27.255 scope global noprefixroute eth0
+       valid_lft forever preferred_lft forever
+    inet6 fe80::221:f6ff:fe11:11b6/64 scope link noprefixroute
+       valid_lft forever preferred_lft forever
+
+
+[root@host ~] # <b> docker inspect 3ba3ff4301be --format {{.HostConfig.NetworkMode}} </b>
+host
+</pre></td></tr></tbody></table>
+
+<ul>
+ <li> Create new (type/driver bridge) network (it's like virtual switch)</li>
+ <li> List all networks </li>
+ <li> Inpsect qa_lab network (don't use "-") </li>
+ <li> Containers in same network can ping each other, we create (in net <font color=red>qa_lab</font>) ol and fedora, and ping works.  </li>
+ <li> Container's /etc/hosts has IP address </li>
+ <li> Container (example "ol") can be connected to another network (ex. <font color=blue>bridge</font>), and it gets IP from there </li>
+</ul> 
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+[root@host ~]# <b> docker network create qa_lab </b>
+2489c60363dcfa20f81880b84d38c098dd808e9db7f9d89a85b060aed54eba07
+
+[root@host ~]# <b> docker network list </b>
+NETWORK ID          NAME                DRIVER              SCOPE
+<font color=blue>1bb1acc8d5a7        bridge              bridge              local</font>
+6b93f7024a35        host                host                local
+44629a77b0c7        none                null                local
+<font color=red>2489c60363dc        qa_lab              bridge              local</font>
+
+[root@host ~]# <b> docker network inspect qa_lab </b>
+[
+    {
+        "Name": "qa_lab",
+        "Id": "2489c60363dcfa20f81880b84d38c098dd808e9db7f9d89a85b060aed54eba07",
+        "Created": "2020-05-16T19:44:29.560249937-07:00",
+        "Scope": "local",
+        "Driver": "bridge",
+        "EnableIPv6": false,
+        "IPAM": {
+            "Driver": "default",
+            "Options": {},
+            "Config": [
+                {
+                    "Subnet": "172.22.0.0/16",
+                    "Gateway": "172.22.0.1"
+                }
+ ~ shortened 
+]
+
+[root@host ~]# <b> docker run -dit --net qa_lab --name ol oraclelinux </b>
+1d54750260996947d22fcb9fa43fd31569bd916aa4cad11baad410c932bc6a0a
+
+[root@host ~]# <b> docker run -dit --net qa_lab --name fedora fedora </b>
+3d1bb06d612d2361444ce57f2660ec4a64f3ec962f48d83724e36562afcd281a
+
+[root@host ~]# <b> docker attach fedora </b>
+
+[root@3d1bb06d612d /]# cat /etc/hosts
+127.0.0.1       localhost
+172.22.0.3      3d1bb06d612d
+
+[root@host ~]# <b> docker attach ol </b>
+
+[root@1d5475026099 /]# cat /etc/hosts
+127.0.0.1       localhost
+172.22.0.2      1d5475026099
+
+[root@1d5475026099 /]# ping 172.22.0.3
+PING 172.22.0.3 (172.22.0.3) 56(84) bytes of data.
+64 bytes from 172.22.0.3: icmp_seq=1 ttl=64 time=0.090 ms
+64 bytes from 172.22.0.3: icmp_seq=2 ttl=64 time=0.060 ms
+
+[root@host ~]# <b>docker inspect fedora --format {{.NetworkSettings.Networks.<font color=red>qa_lab</font>.IPAddress}} </b>
+<font color=red>172.22.0.3</font>
+[root@host ~]# <b>docker inspect ol --format {{.NetworkSettings.Networks.<font color=red>qa_lab</font>.IPAddress}} </b>
+<font color=red>172.22.0.2</font>
+
+[root@host ~]# <b>docker network connect bridge ol</b>
+
+[root@host ~]# <b> docker attach ol </b>
+
+[root@1d5475026099 /]# cat /etc/hosts
+127.0.0.1       localhost
+<font color=red>172.22.0.2</font>      1d5475026099
+<font color=blue>172.17.0.2</font>      1d5475026099
+
+[root@host ~]# <b>docker inspect ol --format {{.NetworkSettings.Networks.<font color=red>qa_lab</font>.IPAddress}}</b>
+<font color=red>172.22.0.2</font> 
+[root@host ~]# <b>docker inspect ol --format {{.NetworkSettings.Networks.<font color=blue>bridge</font>.IPAddress}}</b>
+<font color=blue>172.17.0.2</font> 
+</pre></td></tr></tbody></table>
+
+<h2 id="volumes"> Volumes </h2>
+
+Volume is directory/file that's not part of container (its Union File System), it can be defined in three ways. <br>
+Examples are using httpd (Apache) image, index.html file is in container's /usr/local/apache2/htdocs directory. 
+
+<ul>
+ <li> [1] Declare it at runtime via -v flag, inspect container, Docker hides it inside /var/lib/docker/volumes/:
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+# docker run -d -v /usr/local/apache2/htdocs -p 7070:80 httpd
+# docker ps -l
+CONTAINER ID   IMAGE   COMMAND              CREATED     STATUS     PORTS                  NAMES
+ddf18b006a49   httpd   "httpd-foreground"   4 secs ago  Up 3 sec   0.0.0.0:7070->80/tcp   clever_mestorf
+
+# docker inspect clever_mestorf --format {{.Mounts}}
+[{volume e2e67~shortened~8e292cb7ac /var/lib/docker/volumes/e2e67~shortened~8e292cb7ac/_data /usr/local/apache2/htdocs local  true }]
+
+# docker inspect clever_mestorf | grep -A11 Mounts
+        "Mounts": [
+            {
+                "Type": "volume",
+                "Name": "e2e67~shortened~8e292cb7ac",
+                "Source": "/var/lib/docker/volumes/e2e67~shortened~8e292cb7ac/_data", <font color=red>index.html is here </font>
+                "Destination": "/usr/local/apache2/htdocs",
+                "Driver": "local",
+                "Mode": "",
+                "RW": true,
+                "Propagation": ""
+            }
+        ],
+
+# docker volume list
+# docker volume inspect e2e677b5cbf77baed624cd5cd7111a01068544dafb9be76c814eca8e292cb7ac
+[
+ {
+   "CreatedAt": "2020-05-18T12:45:33-07:00",
+   "Driver": "local",
+   "Labels": null,
+   "Mountpoint": "/var/lib/docker/volumes/e2e677b5cbf77baed624cd5cd7111a01068544dafb9be76c814eca8e292cb7ac/_data", <font color=red>index.html is here, can be edited </font>
+   "Name": "e2e677b5cbf77baed624cd5cd7111a01068544dafb9be76c814eca8e292cb7ac",
+   "Options": null,
+   "Scope": "local"
+ }
+]
+</pre></td></tr></tbody></table>
+ </li>
+ <li> [2] "VOLUME /usr/local/apache2/htdocs" in Dockerfile </li>
+ <li> [3] 'bind mounting', ex, where you declare it via "-v /docker-project/httpd:/usr/local/apache2/htdocs/", 
+           since you've provided directory on the host, Docker won't hide it like in [1]. Then you can change content of /docker-project/httpd/index.html while container runs. </li>
+ <table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+ <tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+ # <b>docker run -d -v /docker-project/httpd:/usr/local/apache2/htdocs/ -p 9090:80 httpd </b>
+ # docker inspect fc129671d878 --format {{.Mounts}}
+ [{bind  /docker-project/httpd /usr/local/apache2/htdocs   true rprivate}] 
+
+ # docker inspect fc129671d878 | grep -A8 Mounts
+        "Mounts": [
+            {
+                "Type": "bind",
+                "Source": "/docker-project/httpd",
+                "Destination": "/usr/local/apache2/htdocs",
+                "Mode": "",
+                "RW": true,
+                "Propagation": "rprivate"
+            }
+ </pre></td></tr></tbody></table>
+ </li>
+ <li> Volume can be created independently, and used in containers.
+ <table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+ <tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+[root@host] # <b> docker volume create </b>
+e1992e080bb23be8083cfc441ce21661f444f3fcba37eeb46d32be8c4ea6852d
+[root@host] # <b> docker volume inspect e1992e080bb23be8083cfc441ce21661f444f3fcba37eeb46d32be8c4ea6852d </b>
+[
+    {
+        "CreatedAt": "2020-05-18T16:31:49-07:00",
+        "Driver": "local",
+        "Labels": {},
+        "Mountpoint": "/var/lib/docker/volumes/e1992e080bb23be8083cfc441ce21661f444f3fcba37eeb46d32be8c4ea6852d/_data",
+        "Name": "e1992e080bb23be8083cfc441ce21661f444f3fcba37eeb46d32be8c4ea6852d",
+        "Options": {},
+        "Scope": "local"
+    }
+]
+<font color=blue> 
+[root@host] # <b>docker run -it -v e1992e080bb23be8083cfc441ce21661f444f3fcba37eeb46d32be8c4ea6852d:/tmp fedora </b>
+
+[root@0e07b734e86f /]# cd /tmp <font color=red> {In fedora container} </font>
+[root@0e07b734e86f tmp]# echo HALLO >  zd.txt
+[root@0e07b734e86f tmp]# exit
+exit
+</font>
+[root@host _data]# ls /var/lib/docker/volumes/e1992e080bb23be8083cfc441ce21661f444f3fcba37eeb46d32be8c4ea6852d/_data
+ zd.txt  <font color=red> {our file is on host} </font>
+
+<font color=purple> 
+[root@host_data]# <b>docker run -it -v e1992e080bb23be8083cfc441ce21661f444f3fcba37eeb46d32be8c4ea6852d:/tmp debian </b>
+
+root@b44c8a34c5a6:/# ls /tmp
+ zd.txt <font color=red> {File now present in debian container} </font>
+</font>
+ </pre></td></tr></tbody></table>
+ </li>
+ <li> Another way that containers share volume is using --volumes-from in runtime. 
+  <table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+  <tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+# <b>docker run -dit -v /docker-project/volume-logs:/logs oraclelinux </b>
+<font color=red> {Container nervous_bhaskara is created, with volume having some log file} </font>
+
+[root@4f99883e370b /]# ls /logs
+some.logs
+
+# <b>docker run -it --volumes-from nervous_bhaskara fedora</b>
+<font color=red> {Container fedora is created, with volume from previous container} </font>
+
+[root@0c8a8a0058b6 /]# cd /logs
+[root@0c8a8a0058b6 logs]# ls 
+some.logs  <font color=red> {Both contaiers can share this file. When edit file, file locking works as expected.} </font>
+  </pre></td></tr></tbody></table>
+ </li>
+</ul>
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+</body>
+</html>
+

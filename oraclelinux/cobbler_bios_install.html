@@ -1,0 +1,174 @@
+<html>
+
+
+<head>
+<meta name="description" content="unix solaris linux ">
+<meta name="keywords" content="pxe, bios, cobbler, ol6, linux, system, administration, dhcp, tftp ">
+<title> BIOS PXE boot and installation via Cobbler  </title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h1> BIOS PXE boot and installation via Cobbler  </h1>
+
+<h2><font color=blue> <ul><li>  A system is defined in Cobbler (Yes) and DHCP (Yes) </li></ul></font></h2> 
+
+<h3><font color=purple> Cobbler configuration </font></h3> 
+
+A system can be added to Cobbler via either CLI or web interface. <br> 
+<br>
+<table bgcolor=cccccc><tr><td><pre>
+# cobbler system add --name=hostname --mac=xx:xx:xx:xx:xx:xx --profile=profile_name_ol71 --interface=eth0
+</pre></td></tr></table>
+<br>
+The Kernel Options is important to be present if kickstart is used for unattended instalaltion, 
+the URL can be found by selecting a System's View Kickstart and coping the URL. 
+<br><br>
+<img src="biospxe-cobblersystemgeneral.jpg">
+<br><br>
+<img src="biospxe-cobblersystemnetglobal.jpg">
+<br><br>
+<img src="biospxe-cobblersystemnet.jpg">
+<br><br>
+<img src="biospxe-cobblersystempower.jpg">
+
+<br><br>
+Upon adding a system in Cobbler, the file <b> /var/lib/tftpboot/pxelinux.cfg/01-&lt;mac_address&gt; </b> will be created, 
+it looks something like ... 
+
+<br>
+<table bgcolor=cccccc><tr><td><pre>
+default linux
+prompt 0
+timeout 1
+label linux
+ kernel /images/OL-R7-U1-x86_64_BIOS/vmlinuz
+ ipappend 2
+ append initrd=/images/OL-R7-U1-x86_64_BIOS/initrd.img ksdevice=bootif lang= ks=http://cobbleradmin/cblr/svc/op/ks/system/my-hostname text
+</pre></td></tr></table>
+ 
+<br>
+NOTES: <br>
+A system can be added in the Cobbler without filling info in Networking (Global) and Networking tabs. 
+In this case Cobbler creates the file /var/lib/tftpboot/pxelinux.cfg/&lt;hostname&gt;, 
+so hostname is used instead of MAC address. 
+The prerequisite is that system's DNS record must exists. 
+<br><br>
+Also note, if system's MAC is not defined in Cobbler, the Cobbler presents the profile list to a system. 
+The unattended installation will still happen, since profile has associated kickstart file. 
+<br><br>
+Another case can be if you add a system with its MAC but there is no DNS record for the system, 
+here Cobbler creates the file /var/lib/tftpboot/pxelinux.cfg/&lt;IP_address_in_HEX&gt;
+
+ 
+<h3><font color=purple> DHCP configuration </font></h3>
+
+The block of code to define system in DHCP configuration can be:
+
+<br>
+<table bgcolor=cccccc><tr><td><pre>
+host my-hostname {
+ hardware ethernet 00:21:28:xx:xx:xx;
+ fixed-address 10.aa.aa.aa ;
+ next-server 10.bb.bb.bb ;
+ filename "/pxelinux.0";
+ }
+</pre></td></tr></table>
+
+The next-server and filename can be defined even as globaloptions. 
+
+<h3><font color=purple> PXE boot and installation </font></h3>
+
+Power on a system, select Network boot and the unattended installation (using the kickstart file) will start and complete.
+<br>
+If the "network" option is not specified in kickstart file, the ethernet interface will be configured as dhcp client 
+(even Static is selected in System - Networking tab). 
+<br>
+In order to have ethernet interface configured with static IP, the example of this line is needed in kickstart file.
+
+<br><br>
+<table bgcolor=cccccc><tr><td><pre>
+network --device eno1 --bootproto static --ip 10.aa.aa.10 --netmask 255.255.252.0 --gateway 10.aa.aa.1 --nameserver 10.bb.bb.1,10.cc.cc.198 --hostname my-name.company.com
+</pre></td></tr></table>
+ 
+
+<h2><font color=blue>  <ul><li> A system is defined in Cobbler (Yes) and DHCP (No) </ul></li></font></h2>
+
+<h3><font color=purple> Cobbler configuration </font></h3>
+
+A system can be added to Cobbler via either CLI or web interface. 
+
+<h3><font color=purple> DHCP configuration </font></h3>
+
+A system is not defined in the DHCP. 
+
+<h3><font color=purple> PXE boot and installation </font></h3>
+
+Power on a system, select Network boot. 
+Since system is not defined in DHCP, it will get IP address from DHCP pool, then it will contact Cobbler 
+and start unattended installation, after reboot the system will boot with proper IP, 
+assuming a kickstart file has line like:
+
+<br><br>
+<table bgcolor=cccccc><tr><td><pre>
+network --device eno1 --bootproto static --ip 10.aa.aa.10 --netmask 255.255.252.0 --gateway 10.aa.aa.1 --nameserver 10.bb.bb.1,10.cc.cc.198 --hostname my-name.company.com
+</pre></td></tr></table>
+
+ 
+
+<h2><font color=blue>  <ul><li> A system is defined in Cobbler (No) and DHCP (Yes) </li></ul></font></h2>
+
+<h3><font color=purple> Cobbler configuration  </font></h3>
+
+A system is nor defined in Cobbler. 
+
+<h3><font color=purple> DHCP configuration </font></h3>
+
+The block of code to define system in DHCP configuration can be:
+
+<br>
+<table bgcolor=cccccc><tr><td><pre>
+host my-hostname {
+ hardware ethernet 00:21:28:xx:xx:xx;
+ fixed-address 10.aa.aa.aa ;
+ next-server 10.bb.bb.bb ;
+ filename "/pxelinux.0";
+ }
+</pre></td></tr></table>
+
+The next-server and filename can be defined even as globaloptions. 
+
+<h3><font color=purple> PXE boot and installation </font></h3>
+
+Power on a system, select Network boot. The system will get an IP from DHCP and contact Cobbler. 
+<br>
+Since the system is not defined in Cobbler, the list of all Cobbler's profiles will be presented to the system. 
+Select the profile to continue installation. If (local) is selected, the system will try booting from the local disk. 
+
+<br><br>
+<img src="biospxe-cobblerprofiles.jpg">
+
+<h2><font color=blue>  <ul><li> A system is defined in Cobbler (No) and DHCP (No) </li></ul></font></h2>
+
+<h3><font color=purple> Cobbler configuration </font></h3>
+
+A system is not defined in Cobbler. 
+
+<h3><font color=purple> DHCP configuration </font></h3>
+
+A system is not defined in DHCP. 
+
+<h3><font color=purple> PXE boot and installation </font></h3>
+
+Power on a system, select Network boot. 
+The system will get an IP from DHCP range and it will contact Cobbler. 
+Since the system is not defined in Cobbler, the list of all Cobbler's profiles will be presented to the system. 
+Select the profile to continue installation. If (local) is selected, the system will try booting from the local disk. 
+
+
+
+<br><br><a href="/index.htm"> Back to the main page </a><br>
+</body>
+</html>

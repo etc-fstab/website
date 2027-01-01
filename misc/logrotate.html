@@ -1,0 +1,128 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="logrotate, cron, rotate, syslog-ng, unix, solaris, linux, system, administration">
+<title> Log file compression/rotation - logrotate</title>
+</head>
+
+
+<body>
+
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> logrotate - rotates and compresses log files </font></h2>
+
+<pre>
+<h3><u>What</u></h3>
+Logrotate : rotation and compression of system log files 
+<h3><u>Why I need it</u></h3>
+You will realize that your log files are endlessly growing and you need to manage them in more elegant way. 
+<h3><u>Where to get it and how to install it</u></h3>
+I like to take it from Blastwave using pkg-get. 
+
+Check available package: 
+<table bgcolor=cccccc><tr><td><pre>
+# pkg-get -a | grep logrotate
+ logrotate 3.7.4,REV=2007.01.16
+</pre></td></tr></table>
+Install it: 
+<table bgcolor=cccccc><tr><td><pre>
+# pkg-get -i logrotate
+</pre></td></tr></table>
+And you have it: 
+<table bgcolor=cccccc><tr><td><pre>
+# pkginfo |grep logrotate
+application CSWlogrotate    logrotate - rotates, compresses, and mails system logs
+</pre></td></tr></table>
+To get more info:
+<table bgcolor=cccccc><tr><td><pre>
+# pkginfo -l CSWlogrotate
+   PKGINST:  CSWlogrotate
+      NAME:  logrotate - rotates, compresses, and mails system logs
+  CATEGORY:  application
+      ARCH:  sparc
+   VERSION:  3.7.4,REV=2007.01.16
+   BASEDIR:  /
+    VENDOR:  http://download.fedora.redhat.com/pub/fedora/linux/core/development/SRPMS/ packaged for CSW by Frederic Van De Vede
+    PSTAMP:  ra20070116145115
+  INSTDATE:  Jul 02 2009 19:45
+   HOTLINE:  http://www.blastwave.org/bugtrack/
+     EMAIL:  fred@blastwave.org
+    STATUS:  completely installed
+     FILES:       14 installed pathnames
+                   7 shared pathnames
+                   9 directories
+                   1 executables
+                 165 blocks used (approx)
+</pre></td></tr></table>
+<h3><u>How to use it</u></h3>
+As usual, check man page. 
+
+I was installing syslog-ng (centralized log server), and even it supports log rotation, logrotate is used for this purpose (same as used to rotate/compress files from syslogd). 
+
+Run logrotate every midnight, with <b>-f</b> forcing to do work even it does not want, and with <b>-s</b> tells what state file to use. 
+
+In this example I have two locations of log files and logrotate is doing work for each of them. 
+<table bgcolor=cccccc><tr><td><pre>
+# crontab -l
+# logrotate for syslog-ng
+0 0 * * * /opt/csw/bin/logrotate -f -s /logs/hosts/.logrotate.status /etc/csw/logrotate.conf.hosts
+0 0 * * * /opt/csw/bin/logrotate -f -s /logs/services/.logrotate.status /etc/csw/logrotate.conf.services
+</pre></td></tr></table>
+Example of configuration for one of logging locations (hope comments are clear, check man page for more info): 
+<table bgcolor=cccccc><tr><td><pre>
+#cat /etc/csw/logrotate.conf.hosts
+
+# Global options:
+
+# Compress old log files
+compress
+
+# Use this compress command
+compresscmd     /usr/bin/gzip
+
+# Rotate log files every day
+daily
+
+# It's okay if logfile is missing, maybe host doesn't log every day
+missingok
+
+# Move rotated files here
+olddir /logs/hosts/.archive
+
+# Rotate files for 90 days and them remove them, so keep them 3 months
+rotate 90
+
+# Start rotated extension with 0
+start 0
+
+# Does three actions below after all log files are rotated and if at least one log file is rotated
+/logs/hosts/*:*log {
+        lastaction
+                /usr/sbin/svcadm refresh  svc:/system/syslog-ng:default
+                logger -p user.info -t logrotate "log file rotated"
+                logger -p mail.info -t logrotate "log file rotated"
+        endscript
+}
+</pre></td></tr></table>
+After rotation/compression is over, the <b>logger</b> command is used for adding one-line entry in new log file. 
+
+-p = used to specify facility.level 
+-t = define tag that will mark each logged line
+
+From above example you can expect that new log file starts with the line: 
+  
+<i>Aug 3 00:00:01 hostname logrotate: [ID 702911 user.info] log file rotated</i>
+
+Please check man page for logger.
+</pre>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>

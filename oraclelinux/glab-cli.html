@@ -1,0 +1,154 @@
+<html>
+          
+<head>
+<meta name="description" content="gitlab devops ci/cd linux ">
+<meta name="keywords" content="git, branch, gitlab, ci/cd, devops, source code, glab">
+<title> GitLab CLI tool </title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h1> GitLab CLI tool </h1>
+
+<ul>
+  <li><a href='#intro'>Intro</a></li>
+  <li><a href='#install'>Installation </a></li>
+  <li><a href='#token'>Access token</a></li>
+  <li><a href='#glab-config'>Glab configuration</a></li>
+  <li><a href='#ex'>Examples</a></li>
+    <ul class='toc-indentation'>
+      <li><a href='#search'>GitLab repo search </a>
+      <li><a href='#info'>GitLab repo info </a> 
+      <li><a href='#contrib'>GitLab repo contributors </a> 
+      <li><a href='#issue'>GitLab repo issue </a> 
+    </ul>
+</ul>
+
+
+<h2 id="intro"> Intro </h2>
+
+The glab is GitLab CLI tool.
+
+<h2 id="install">Installation</h2>
+
+The source and packages, like RPM for Linux are available at:
+https://gitlab.com/gitlab-org/cli/-/releases
+
+<h2 id="token">Access token</h2>
+
+You will need your own access token, it will be used by glab to access GitLab (this example is GitLab v14.0.1 on-prem) API. 
+
+To create one, login to GitLab server web interface, go to User settings - Access Token, and "add personal access token" for application name "glab" with scope "api". Save it to secure location, because it won't be seen again. 
+
+Finally, test glab authentication for your account:
+
+<table bgcolor=cccccc><tr><td><pre>
+$ glab auth login -h my-gitlab.domain.com
+
+- Logging into my-gitlab.domain.com
+  
+Tip: you can generate a Personal Access Token here https://my-gitlab.domain.com/-/profile/personal_access_tokens
+The minimum required scopes are 'api' and 'write_repository'.
+? Paste your authentication token: ********************
+? Choose default git protocol HTTPS
+? Authenticate Git with your GitLab credentials? Yes
+- glab config set -h my-gitlab.domain.com git_protocol https
+¿ Configured git protocol
+- glab config set -h my-gitlab.domain.com api_protocol https
+¿ Configured API protocol
+¿ Logged in as zdudic
+</pre></td></tr></table>
+
+<h2 id="glab-config">Glab configuration</h2>
+
+<table bgcolor=cccccc><tr><td><pre>
+$ glab config set gitlab_uri my-gitlab.domain.com
+  
+$ glab config get gitlab_uri
+my-gitlab.domain.com
+</pre></td></tr></table>
+
+<h2 id="ex">Examples</h2>
+
+The glab has many options, this page reads examples for some of them.
+
+<h3 id="search">GitLab repo search</h3>
+
+To search for git repo containing string "mytools":
+
+<table bgcolor=cccccc><tr><td><pre>
+$ glab repo search -s mytools
+  
+Showing results for "mytools"
+  devops-group/mytools  0 stars 0 forks 0 issues  updated about 1 day ago
+</pre></td></tr></table>
+
+<h3 id="info">GitLab repo info</h3>
+
+To see git repo info, its readme me file:
+
+<table bgcolor=cccccc><tr><td><pre>
+$ glab repo view devops-group/mytools
+  
+devops-group / mytools
+  
+Readme: Scripts for DevOps tools by LabOps!
+</pre></td></tr></table>
+
+<h3 id="contrib">GitLab repo contributors</h3>
+
+To list git repo contributors, you have to cd to git repo working directory and run this command there.
+
+<table bgcolor=cccccc><tr><td><pre>
+$ glab repo contributors
+Showing 8 contributors on devops-group/mytools (Page 1)
+ 
+Robert Plant 247 commits
+Jimmy Page    50 commits
+U2            27 commits
+AC-DC         18 commits
+Deep Purple    5 commits
+The Clash      2 commits
+Sex Pistols    1 commits
+</pre></td></tr></table>
+
+
+<h3 id="issue">GitLab repo issue</h3>
+
+Here, you'll need first to clone your repo, cd (change directory) to it, and run these commands there.
+
+<br><br>To list gitlab repo's issues: 
+
+<table bgcolor=cccccc><tr><td><pre>
+$ glab issue list
+Showing 1 open issue in devops-group/mytools that match your search (Page 1)
+  
+#1  devops-group/mytools Remove local cronjob (about 7 days ago)
+</pre></td></tr></table>
+
+<br><br>Add a note to the issue
+
+<table bgcolor=cccccc><tr><td><pre>
+$ glab issue note 1 --message "This is completed"
+  
+https://my-gitlab.domain.com/devops-group/mytools/-/issues/1#note_862674
+</pre></td></tr></table>
+
+<br><br>Close the issue
+
+<table bgcolor=cccccc><tr><td><pre>
+$ glab issue close 1
+  
+- Closing Issue...
+¿ Closed Issue #1
+#1 Remove local cronjob (about 7 days ago)
+https://my-gitlab.domain.com/devops-group/mytools/-/issues/1
+</pre></td></tr></table>
+
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+</body>
+</html>

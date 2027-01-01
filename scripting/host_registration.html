@@ -1,0 +1,89 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux stuff">
+<meta name="keywords" content="host, registration, script, coding, unix, solaris, linux, system, administration">
+<title> Host registration with Sun  </title>
+</head>
+
+
+<body>
+
+<br>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2> A system registration with Sun </h2>
+
+The <b> smpatch </b> is great toor for analyze/download/apply/remove Solaris patches (has so many features so check man page). <br>
+But in order to use it, you'll have to register with Sun (so ask your company to get Sun Online Account :) <br>
+Once you have the account, you can use the script below for a host registration. The script will prompt you for username/password and that's it. <br>
+The script is using <b> sconadm </b> utility for registration. <br>
+After this you'll be able to enjoy 'smpatch' tool. <br> 
+
+<pre>
+  
+#!/bin/sh   
+# script for registering host with registration server   
+#set -x    
+ 
+stty -echo # turn off automatic printing = echoing   
+   
+echo "\n This script will registed the system with Sun, so you can use smpatch command."   
+echo   
+   
+printf "Please enter your Sun service username (not shown on the screen) : \n"   
+read username &lt; /dev/tty 
+   
+echo   
+   
+printf "Please enter your password (not shown on the screen): \n"   
+read password &lt; /dev/tty   
+   
+stty echo # restore automatic printing = echoing   
+   
+cd /tmp || exit 1   
+
+umask 022   
+sleep 1   
+
+echo Creating file registrationprofile.`uname -a |awk '{print $2}'`   
+
+# Creating file registration profile
+   
+touch registrationprofile.`uname -a |awk '{print $2}'`   
+	echo userName="$username" &gt; registrationprofile.`uname -a |awk '{print $2}'`   
+	echo password="$password" &gt;&gt; registrationprofile.`uname -a |awk '{print $2}'`   
+	echo hostName=`uname -a |awk '{print $2}'` &gt;&gt; registrationprofile.`uname -a |awk '{print $2}'`   
+	echo subscriptionKey= &gt;&gt; registrationprofile.`uname -a |awk '{print $2}'`   
+	echo portalEnabled=false &gt;&gt; registrationprofile.`uname -a |awk '{print $2}'`   
+	echo proxyHostName= &gt;&gt; registrationprofile.`uname -a |awk '{print $2}'` 
+	echo proxyPort= &gt;&gt; registrationprofile.`uname -a |awk '{print $2}'`   
+	echo proxyUserName= &gt;&gt; registrationprofile.`uname -a |awk '{print $2}'`   
+	echo proxyPassword= &gt;&gt; registrationprofile.`uname -a |awk '{print $2}'`   
+   
+sleep 1   
+echo The file registrationprofile.`uname -a |awk '{print $2}'` has been created   
+   
+chmod 600 registrationprofile.`uname -a |awk '{print $2}'` || exit 2   
+   
+echo "\n Registering the system with Sun, please wait."   
+
+/usr/sbin/sconadm register -a -r /tmp/registrationprofile.`uname -a |awk '{print $2}'` || exit 3   
+   
+sleep 3   
+   
+echo "Deleting file registrationprofile.`uname -a |awk '{print $2}'` (contains username and password) \n "   
+
+rm /tmp/registrationprofile.`uname -a |awk '{print $2}'` || exit 4   
+
+exit 0   
+
+</pre>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>

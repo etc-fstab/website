@@ -1,0 +1,232 @@
+<html>
+
+
+<head>
+<meta name="description" content="unix solaris linux ">
+<meta name="keywords" content="389 directory server, red hat directory server, ldap, sudo, schema, linux">
+<title> Sudo in 389 Directory Server  </title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2> Sudo in 389 Directory Server  </h2>
+
+
+<h3> <font color=magenta> * About 389 Directory Server </font> </h3> 
+
+The 389 Directory Server (or Red Hat Directory Server) is LDAP server for Linux, of course it supports LDAPv3. 
+Some other features are that it uses the Berkeley Database for its data store and has multi-master replication 
+(multi-master means the ability to write to two or more masters at the same time).
+It also comes with a standard schema that includes many object classes and attributes. 
+<br><br>
+In 389-ds or any LDAP server, an object class defines the set of attributes that can be used to define an entry, 
+like people, groups, locations, organizations, etc.  <br>
+The identity is described in a directory entries with attributes and their values, 
+Other 389-ds configuration, like matching rules and LDAP controls are also defined in the schema. 
+<br><br>
+So 389-ds comes with Sudo schema and here is example how to configure it and use it. 
+
+<br><br> <img src="sudo-schema-389.jpg"> 
+
+<h3> <font color=magenta> * Schema  </font> </h3>
+
+The sudo schema is already present in the 389-ds.
+<br><br>
+<table bgcolor=cccccc><tr><td><pre>
+[root@389-ds /tmp]# file /etc/dirsrv/slapd-eval-389-1/schema/60sudo.ldif
+/etc/dirsrv/slapd-eval-389-1/schema/60sudo.ldif: ASCII text
+</pre></td></tr></table>
+
+<h3>  <font color=magenta> * OU  </font> </h3>
+
+The Organizational Unit <b> ou=SUDOers,dc=comp,dc=com </b> has been created manually via the GUI console.
+
+<br><br> <img src="sudo-ou-389.jpg"> 
+
+<h3>  <font color=magenta> * Environment  </font> </h3>
+
+For example, there is legacy /etc/sudoers file that needs to be import into LDAP. 
+To do this, we'll need this environment addition.
+
+<br><br>
+<table bgcolor=cccccc><tr><td><pre>
+[root@389-ds tmp]# export SUDOERS_BASE=ou=SUDOers,dc=comp,dc=com
+
+[root@389-ds tmp]# echo $SUDOERS_BASE
+ou=SUDOers,dc=oracle,dc=com
+
+[root@389-ds tmp]# env | grep SUDO
+SUDOERS_BASE=ou=SUDOers,dc=comp,dc=com
+</pre></td></tr></table>
+
+<h3>  <font color=magenta> * Conversion  </font> </h3>
+
+The sudo RPM comes with the Perl script that converts sudoers file into ldif format.
+
+<br><br>
+<table bgcolor=cccccc><tr><td><pre>
+# rpm -ql sudo | grep ldif
+/usr/share/doc/sudo-1.8.6p3/sudoers2ldif
+</pre></td></tr></table>
+<br>
+Run this tool and create LDIF file.
+
+<br><br>
+<table bgcolor=cccccc><tr><td><pre>
+[root@389-ds tmp]# <b> perl /usr/share/doc/sudo-1.8.6p7/sudoers2ldif /tmp/sudoers.template | tee sudoers-389.ldif </b>
+dn: cn=defaults,ou=SUDOers,dc=comp,dc=com
+objectClass: top
+objectClass: sudoRole
+cn: defaults
+description: Default sudoOption's go here
+sudoOrder: 1
+
+dn: cn=root,ou=SUDOers,dc=comp,dc=com
+objectClass: top
+objectClass: sudoRole
+cn: root
+sudoUser: root
+sudoHost: ALL
+sudoRunAsUser: ALL
+sudoCommand: ALL
+sudoOrder: 2
+
+dn: cn=SYSADMINS,ou=SUDOers,dc=comp,dc=com
+objectClass: top
+objectClass: sudoRole
+cn: SYSADMINS
+sudoUser: zare
+sudoUser: milan
+sudoUser: alisa
+sudoHost: ALL
+sudoRunAsUser: ALL
+sudoCommand: ALL
+sudoOption: !authenticate
+sudoOrder: 3
+
+---- shortened ----
+
+dn: cn=SOME_RESTRICTED_HOSTS,ou=SUDOers,dc=comp,dc=com
+objectClass: top
+objectClass: sudoRole
+cn: SOME_RESTRICTED_HOSTS
+sudoUser: todorka
+sudoUser: ugljesa
+sudoHost: kaca-host
+sudoHost: kruna-host
+sudoRunAsUser: ALL
+sudoCommand: ALL
+sudoOrder: 12
+</pre></td></tr></table>
+
+<h3>  <font color=magenta> * Import  </font> </h3>
+
+Add the LDIF file to 389-ds.
+
+<br><br>
+<table bgcolor=cccccc><tr><td><pre>
+[root@389-ds tmp]# <b> ldapadd  -x  -W -D "cn=Directory Manager" -f sudoers-389.ldif </b>
+
+Enter LDAP Password:
+adding new entry "cn=defaults,ou=SUDOers,dc=comp,dc=com"
+adding new entry "cn=root,ou=SUDOers,dc=comp,dc=com"
+adding new entry "cn=SYSADMINS,ou=SUDOers,dc=comp,dc=com"
+adding new entry "cn=SOME_RESTRICTED_HOSTS,ou=SUDOers,dc=comp,dc=com"
+--shortened--
+adding new entry "cn=OTHER_ADMINS,ou=SUDOers,dc=comp,dc=com"
+</pre></td></tr></table>
+
+<h3>  <font color=magenta> * Modification   </font> </h3>
+
+A LDAP entry can be modified via GUI console and via CLI.
+<br>
+This is the example of deleting 2 users (todorka, ugljesa) from sudo group (SOME_RESTRICTED_HOSTS) via CLI.
+<br> Create file /tmp/someedit.ldif that reads:
+
+<br><br>
+<table bgcolor=cccccc><tr><td><pre>
+dn: cn=SOME_RESTRICTED_HOSTS,ou=SUDOers,dc=comp,dc=com
+changetype: modify
+delete: sudoUser
+sudoUser: milan
+sudoUser: alisa
+</pre></td></tr></table>
+
+<br> Run ldapmodify command:
+
+<br><br>
+<table bgcolor=cccccc><tr><td><pre>
+# <b> ldapmodify -x  -W -D "cn=Directory Manager" -v -f /tmp/someedit.ldif </b>
+ldap_initialize( &lt;DEFAULT&gt; )
+Enter LDAP Password:
+delete sudoUser:
+        todorka
+        ugljesa
+modifying entry "cn=BUILD_ADMINS_RESTRICTED_HOSTS,ou=SUDOers,dc=oracle,dc=com"
+modify complete
+</pre></td></tr></table>
+
+<h3>  <font color=magenta> * Client setup </font> </h3>
+
+<h4> <font color=blue> ** Oracle/RedHat Linux 6  </font> </h4>
+
+Things to be done on OL6 LDAP client.
+
+The file <b> /etc/nsswitch.conf </b> needs the line:
+
+<br><br>
+<table bgcolor=cccccc><tr><td><pre>
+sudoers: ldap
+</pre></td></tr></table>
+<br>
+The file <b> /etc/sudo-ldap.conf </b> should look like:
+
+<br><br>
+<table bgcolor=cccccc><tr><td><pre>
+uri ldap://389-ds.comp.com
+sudoers_base ou=SUDOers,dc=comp,dc=com
+bind_timelimit 30
+timelimit 60
+sudoers_debug 1
+</pre></td></tr></table>
+
+<br> Testing :
+
+This shows account "zare" is only LDAP account on this system.
+
+<br><br>
+<table bgcolor=cccccc><tr><td><pre>
+[root@ldapclient etc]# grep zare /etc/passwd
+[root@ldapclient etc]#  getent passwd | grep zare
+zare:*:2222:2222:Zare.D:/home/zare:/bin/bash
+</pre></td></tr></table>
+ 
+<br> There is no account 'zare' in the local sudoers file.
+
+<br><br>
+<table bgcolor=cccccc><tr><td><pre>
+# grep zare /etc/sudoers
+</pre></td></tr></table>
+
+Account 'zare' SSH and sudo (command: sudo su - ) to Ldap client, and these are lines from /var/log/secure file.
+
+<br><br>
+<table bgcolor=cccccc><tr><td><pre>
+May 27 18:55:23 ldapclient sshd[2443]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=10.x.x.x  user=zare
+May 27 18:55:25 ldapclient sshd[2443]: Accepted password for zare from 10.x.x.x port 64316 ssh2
+May 27 18:55:25 ldapclient sshd[2443]: pam_unix(sshd:session): session opened for user zare by (uid=0)
+May 27 18:55:31 ldapclient sudo:   zare : TTY=pts/1 ; PWD=/home/zare ; USER=root ; COMMAND=/bin/su -
+May 27 18:55:31 ldapclient su: pam_unix(su-l:session): session opened for user root by zare(uid=0)
+</pre></td></tr></table>
+
+
+<br><br>
+
+<a href="/index.htm"> Back to the main page </a><br>
+</body>
+</html>
+
+
+

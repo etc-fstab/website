@@ -1,0 +1,120 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="wget, web site, backup, unix, solaris, linux, system, administration, awk">
+<title> awk - show hostname per state  </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> awk example - show hostname per state </font></h2>
+
+This awk program will show list of hostnames per States and sort States by their name. 
+<br><br>
+This example can give you idea for similar tasks or to be included as part of a bigger script.  
+<br><br>
+Say we have file with info about:
+hostname, OS, machine type and location, like some very simple hardware database. 
+
+<br><br>
+
+<pre>
+hostname-1, OS Windows 2K, HP Prolient, California
+hostname-2, OS Windows XP, HP Prolient, Florida
+hostname-3, OS Debian Linux, no name PC, New York
+hostname-4, OS Solaris, SunFire V240, California
+hostname-5, OS RedHat, HP Prolient, Massachusetts
+hostname-6, OS Windows 2K, Toshiba laptop, Kansas
+hostname-7, OS Suse Linux, Asus PC, Alabama
+hostname-8, OS Windows 2K, HP Prolient, Hawaii
+hostname-9, OS Windows 2K, no name PC, Hawaii
+hostname-10, OS Windows 2K, HP Prolient, Oregon
+hostname-11, OS FreeBSD, no name server, Iowa
+hostname-12, OS Windows 2K, HP Prolient, Maine
+hostname-13, OS Windows 2K, HP Prolient, Hawaii
+hostname-14, OS Windows 2K, HP Prolient, Oregon
+hostname-15, OS Windows 2K, HP Prolient, Kansas
+</pre>
+
+
+1. First, add state name on the front, since we want to determine hostname per state. Also sort output. 
+
+<br><br>
+
+# <b> cat hardware.txt | awk -F, '{print $4 ", " $0}' | sort </b>
+<pre>
+ Alabama, hostname-7, OS Suse Linux, Asus PC, Alabama
+ California, hostname-1, OS Windows 2K, HP Prolient, California
+ California, hostname-4, OS Solaris, SunFire V240, California
+ Florida, hostname-2, OS Windows XP, HP Prolient, Florida
+ Hawaii, hostname-13, OS Windows 2K, HP Prolient, Hawaii
+ Hawaii, hostname-8, OS Windows 2K, HP Prolient, Hawaii
+ Hawaii, hostname-9, OS Windows 2K, no name PC, Hawaii
+ Iowa, hostname-11, OS FreeBSD, no name server, Iowa
+ Kansas, hostname-15, OS Windows 2K, HP Prolient, Kansas
+ Kansas, hostname-6, OS Windows 2K, Toshiba laptop, Kansas
+ Maine, hostname-12, OS Windows 2K, HP Prolient, Maine
+ Massachusetts, hostname-5, OS RedHat, HP Prolient, Massachusetts
+ New York, hostname-3, OS Debian Linux, no name PC, New York
+ Oregon, hostname-10, OS Windows 2K, HP Prolient, Oregon
+ Oregon, hostname-14, OS Windows 2K, HP Prolient, Oregon
+</pre>
+
+2. Okay, now after sort, assign variable 'last' to first state (in first line) and print its hostname. 
+<br><br>
+Program goes to next line. 
+If state is same as variable 'last', program just prints new hostname.  <br>
+If state is different, program prints state and hostname. There is 'tab' between them. 
+<br><br>
+
+So whole (short) program looks like: <br><br>
+ 
+# <b> cat hardware.txt | awk -F, '{print $4 ", " $0}' | sort | awk -F, '$1 == last { print "\t" $2 } $1 != last { last = $1; print $1; print "\t" $2 }' </b>
+
+<br><br> 
+And result is: <br>
+
+<pre>
+ Alabama
+         hostname-7
+ California
+         hostname-1
+         hostname-4
+ Florida
+         hostname-2
+ Hawaii
+         hostname-13
+         hostname-8
+         hostname-9
+ Iowa
+         hostname-11
+ Kansas
+         hostname-15
+         hostname-6
+ Maine
+         hostname-12
+ Massachusetts
+         hostname-5
+ New York
+         hostname-3
+ Oregon
+         hostname-10
+         hostname-14
+
+</pre>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+
+
+
+
+</body>
+</html>

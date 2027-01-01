@@ -1,0 +1,217 @@
+<html>
+
+
+<head>
+<meta name="description" content="unix solaris linux ">
+<meta name="keywords" content="man page, create, linux, macro, groff">
+<title> Create man page  </title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h1> Create man page </h1>
+<h2> Intro </h2>
+
+Man command runs the groff command. 
+The groff is a text formatter that reads groff macros in a file and outputs a formatted file. 
+These macros always start with a dot (.) followed by the macro name, and its parameters. 
+
+<h4>.TH macro for TITLE HEADER </h4>
+
+<i> .TH [name of program] [section number] [center footer] [left footer] [center header] </i>
+<br><br>
+
+Manual pages are kept in sections. 
+<ul>
+<li>Section 1: user commands </li>
+<li>Section 2: system calls </li>
+<li>Section 3: subroutines </li>
+<li>Section 4: devices </li>
+<li>Section 5: file formats </li>
+<li>Section 6: games </li>
+<li>Section 7: miscellaneous </li>
+<li>Section 8: system administration </li>
+</ul>
+
+<h4> .SH macro for SECTION HEADER </h4>
+
+<i>.SH [section name] </i>
+
+<h4> FONT ATTRIBUTES </h4>
+
+The macro for bold is .B and the macro for italics is .I
+
+<h4> COMMENTING </h4>
+
+Comments are prefixed with ."
+
+<h4> PARAGRAPHING </h4>
+
+Simple paragraphing is done with the .PP macro
+
+
+<h2> The example, man for program that adds a system to Nagios </h2>
+
+Program (shell script) name is <font color=red> addtonagios </font>, so this is the file <font color=red>addtonagios.1 </font>
+
+<table bgcolor=cccccc><tr><td><pre>
+.TH addtonagios 1 "June 2017" "ver 1" "User commands"
+
+.SH NAME
+
+addtonagios - script for adding a system to CA Sysadmin's Nagios
+
+.SH SYNOPSIS
+
+." I want addtonagios to be bold
+
+.B addtonagios
+-h &lt; FQDN &gt; -r &lt; s|i &gt; [-t system_type] -H <hostgroup> [-n notification_template] [-a alias/description]
+
+.SH DESCRIPTION
+
+This script only adds a system to Nagios. By default, Nagios pings a system to see if it's alive.
+No other service except ping is configured by the script.
+
+You must be a root to run the script.
+
+The script can be run in non-interactive or interactive mode.
+For the non-interactive mode, you need to know all required arguments. If you don't know them,
+then use the interactive mode and you'll be asked questions and offered a choices to select from.
+
+The first mandatory argument (-h) is a system's hostname, and since there is domain like ie.oracle.com,
+it's recommended using a FQDN, although no error is reported if a short name is used. The script
+checks if there is a DNS A record for a system and exits if it can't find it.
+
+The second mandatory argument (-r) is to select how the script is run. The "s" is no non-interactive and
+the "i" is for interactive.
+
+For the INTERACTIVE mode (i), all you need are these two arguments, then you'll be asked questions for more info.
+The script helps you by presenting current Nagios system types, hostgroups and notification templates, so
+there is no problem if you don't know this info in advance. The script also offeres some default values, and you
+go for them by pressing the ENTER. The -a can be used for CNAME or some description or safely omitted.
+No error will be reported if arguments for system type, hostgroup, notification template and alias are used,
+but they be all overwritten by new selections during interacive run.
+
+For the NON-INTERACTIVE mode (s), you'll need to enter the third mandatory argument, which is a hostgroup system belongs to.
+Only one hostgroup is supported. If you believe there is need for a new Nagios hostgroup, file a bug at sysadmins' bugzilla.
+If a system type and notification template are omitted, the default values will be used.
+The -a can be used for CNAME or some description or safely omitted.
+
+The script also determines a systems parent, which is a default gateway. It's not supported for a parent to be a host of a VM. 
+The default gateway is determined by calling the external script determine_parent.sh (place to add a support for new subnets).
+
+Once new system is added, the script verifes Nagios configuration, and if all is well, the nagios service is reloaded.
+
+And finally, the new configuraiton file is added under git control (to staging), commited to the local repo and pushed
+to the remote one on ca-sa-repo. The remote repo will read that this commit is done by user Octocat.
+
+.SH OPTIONS
+
+.B
+-h
+A system's hostname, recommened FQDN
+
+.B
+-r
+Run mode for the script, "s" for non-interactive and "i" for interactive
+
+.B
+-t
+A system's Nagios type, this type defines check and notification intervals and other options. 
+The types definitions are in the file /etc/nagios/objects/host-check-templates.cfg
+
+.B
+-H
+Nagios hostgroup, defined in the file /etc/nagios/hostgroups/hostgroups.cfg
+
+.B
+-n
+Notification template,defined in the file /etc/nagios/objects/notification-templates.cfg
+
+.B
+-a
+A system's CNAME or a description
+
+.SH EXAMPLES
+
+The example 1:
+
+#
+.B addtonagios -h ca-xsigo2m.company.com -r s -H xsigo
+
+This example shows adding the system ca-xsigo2m.company.com using non-interactive mode. The system belongs to the xsigo
+hostgroup. Since system's type and notification template is not provided, the default values will be used.
+
+The example 2:
+
+#
+.B addtonagios -h ca-xen-admin2-vlan351 -r s -H prod_servers -n nt_sa -a "vlan351 interface for ca-xen-admin2"
+
+This example shows adding the system ca-xen-admin2-vlan351 using non-interactive mode. Here the description and notification
+template are provided and since there is no system's type, the script will use the default value.
+
+The example 3:
+
+#
+.B addtonagios -h ca-xen-admin.company.com -r i
+
+This example shows adding the system ca-xen-admin.company.com using interactive mode, hostgroup and other optional arguments
+will be added when script asks you.
+
+.SH COPYRIGHT
+
+None, this is totally free software, feel free to use and improve it.
+
+.SH WARRANTY
+
+None, use on your own risk.
+
+.SH BUGS
+
+Please report any at http://ca-sysadmin.company.com
+
+.SH AUTHOR
+
+Created by Zarko Dudic at Company
+
+.SH SEE ALSO
+
+http://ca-sysadmin.company.com/show_bug.cgi?id=8771454564
+</pre></td></tr></table>
+
+
+<h4> TRYING IT OUT </h4>
+
+<ul>
+
+<li> Zip it </li>
+
+# gzip addtonagios.1
+
+<br><br>
+<li> Copy to manual page directory  </li>
+
+#  cp -p addtonagios.1.gz /usr/share/man/man1/
+
+<br><br>
+<li> New man page needs to be added to database </li>
+
+# makewhatis -v   # for OL|RHEL 6
+<br>
+# mandb   # for OL|RHEL 7
+
+<br><br>
+<li> run the command : <font color=red> man addtonagios </font> </li>
+</ul>
+
+<br><br><img src="manpage1.jpg">
+<br><br><img src="manpage2.jpg">
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+</body>
+</html>
+

@@ -1,0 +1,485 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux ">
+<meta name="keywords" content="zfs, freeipa, ldap, 389, idm, identity management, unix, solaris, linux, system, administration">
+<title> Solaris as FreeIPA (IdM) client </title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h1> Solaris as FreeIPA (IdM) client </h1> 
+
+The IPA team provides some basic configuration for non-Linux systems, like Solaris. 
+The following instructions worked at one time and provide a basic roadmap on how to configure Solaris to authenticate against an IPA server. 
+For additional information and support it's probably wise to contact an operating system vendor.
+<br><br>
+Note: even DNS name resolution works well for Solaris 10/11, it has been observed that LDAP servers have to be added to /etc/hosts, 
+otherwise they cannot be contacted from Solaris, showing the error "Can't connect to the LDAP server - Unknown error"
+
+<h2> ------ Solaris 11 </h2> 
+
+<h3> <font color=red> IdM Server </font></h3>
+
+The IdM and its 389-ds already comes with the schema that supports profile for LDAP Based Agents, like Solaris.  
+<br>The domain here is kompanija.com so the schema file is /etc/dirsrv/slapd-KOMPANIJA-COM/schema/15rfc4876.ldif
+<br>This can be confirmed with query from LDAP client.
+
+<br><br><table bgcolor=cccccc><tr><td><pre>
+root@sol-x86:/# <b>ldapsearch -h freeipa-server -b "dc=kompanija,dc=com" -s sub "ou=profile" </b>
+version: 1
+dn: ou=profile,dc=kompanija,dc=com
+objectClass: top
+objectClass: organizationalUnit
+ou: profiles
+ou: profile
+
+root@sol-x86:/# <b>ldapsearch -h freeipa-server -b "dc=kompanija,dc=com" -s sub "objectclass=DUAConfigProfile"</b>
+version: 1
+dn: cn=default,ou=profile,dc=kompanija,dc=com
+defaultServerList: freeipa-server.kompanija.com
+defaultSearchBase: dc=us,dc=oracle,dc=com
+objectClass: top
+objectClass: DUAConfigProfile
+serviceSearchDescriptor: group:cn=groups,cn=compat,dc=kompanija,dc=com
+serviceSearchDescriptor: passwd:cn=users,cn=accounts,dc=kompanija,dc=com
+searchTimeLimit: 15
+followReferrals: TRUE
+objectclassMap: shadow:shadowAccount=posixAccount
+bindTimeLimit: 5
+authenticationMethod: none
+cn: default
+</pre></td></tr></table>
+
+ 
+<h4> <font color=blue>  Host configuration </font></h4>
+
+No work is needed on IdM server in regard to host configuration.
+
+<h4> <font color=blue>  User configuration </font></h4>
+
+It has been observed that a user cannot login using SSH public key. Some more work is needed here. 
+A user can login using a password.
+
+<h3> <font color=red> Client </font></h3> 
+
+<h4> <font color=blue> NTP  </font> </h4>
+
+The /etc/inet/ntp.conf file should read:
+
+<br><br><table bgcolor=cccccc><tr><td><pre>
+root@sol-x86:/# cat /etc/inet/ntp.conf
+disable auth
+server 10.x.x.x
+driftfile /var/ntp/ntp.drift
+statsdir /var/ntp/ntpstats/
+filegen peerstats file peerstats type day enable
+filegen loopstats file loopstats type day enable
+</pre></td></tr></table>
+
+<br>Start NTP service and enable logging
+
+<br><br><table bgcolor=cccccc><tr><td><pre>
+root@sol-x86:/# svcadm enable ntp
+root@sol-x86:/# svccfg -s svc:/network/ntp:default setprop config/verbose_logging = true
+
+root@sol-x86:/# svcadm restart svc:/network/ntp:default
+
+root@sol-x86:/# svcprop -p config/verbose_logging svc:/network/ntp:default
+true
+
+root@sol-x86:/# ntpq -p
+ remote    refid st t when poll reach   delay   offset  jitter
+===============================================================
+*ntpserver    3 u   12   64    1    0.198   -3.978   0.000
+</pre></td></tr></table>
+
+<h4> <font color=blue>  DNS  </font> </h4>
+
+The /etc/resolv.conf file should read:
+
+<br><br><table bgcolor=cccccc><tr><td><pre>
+search  kompanija.com
+nameserver      10.x.x.x
+</pre></td></tr></table>
+<br>
+The edit is done by editing service <b>network/dns/client</b>
+
+<br><br><table bgcolor=cccccc><tr><td><pre>
+# svccfg -s svc:/network/dns/client
+svc:/network/dns/client&gt; setprop config/domain = astring: kompanija.com
+svc:/network/dns/client&gt; setprop config/search = astring: "kompanija.com"
+svc:/network/dns/client&gt; setprop config/nameserver = (10.x.x.x 10.z.z.z)
+
+# svcadm refresh svc:/network/dns/client
+# svcadm restart svc:/network/dns/client
+</pre></td></tr></table>
+
+<h4> <font color=blue>  NSS  </font> </h4>
+
+The /etc/nsswitch.conf file needs lines:
+
+<br><br><table bgcolor=cccccc><tr><td><pre>
+passwd: files ldap [NOTFOUND=return]
+group:  files ldap [NOTFOUND=return]
+</pre></td></tr></table>
+<br>
+The edit is done by editing service <b>name-service/switch</b>
+
+<br><br><table bgcolor=cccccc><tr><td><pre>
+# svccfg -s svc:/system/name-service/switch
+svc:/system/name-service/switch&gt; setprop config/password = astring: "files ldap [NOTFOUND=return]"
+svc:/system/name-service/switch&gt; setprop config/group = astring: "files ldap [NOTFOUND=return]"
+svc:/system/name-service/switch&gt; listprop
+
+# svcadm refresh svc:/system/name-service/switch
+# svcadm restart svc:/system/name-service/switch
+# svccfg -s svc:/system/name-service/switch listprop | grep ldap
+config/password                astring     "files ldap [NOTFOUND=return]"
+config/group                   astring     "files ldap [NOTFOUND=return]"
+</pre></td></tr></table>
+
+
+<h4> <font color=blue>  PAM  </font> </h4>
+
+Configure to use PAM Kerberos first
+
+<br><br><table bgcolor=cccccc><tr><td><pre>
+# cat /etc/pam.d/login
+auth    requisite       pam_authtok_get.so.1
+auth    sufficient      pam_krb5.so.1
+auth    required        pam_dhkeys.so.1
+auth    required        pam_unix_cred.so.1
+auth    required        pam_unix_auth.so.1 use_first_pass
+auth    required        pam_dial_auth.so.1
+</pre></td></tr></table>
+
+<h4> <font color=blue>  Kerberos client  </font> </h4>
+
+The file /etc/krb5/krb5.conf should read:
+
+<br><br><table bgcolor=cccccc><tr><td><pre>
+[libdefaults]
+default_realm = KOMPANIJA.COM
+verify_ap_req_nofail = false
+[realms]
+KOMPANIJA.COM = {
+kdc = freeipa-server.kompanija.com:88
+admin_server = freeipa-server.kompanija.com:749
+}
+[domain_realm]
+us.oracle.com = KOMPANIJA.COM
+.us.oracle.com = KOMPANIJA.COM
+[logging]
+default = FILE:/var/krb5/kdc.log
+kdc = FILE:/var/krb5/kdc.log
+kdc_rotate = {
+ period = 1d
+ version = 10
+}
+[appdefaults]
+kinit = {
+renewable = true
+forwardable= true
+}
+</pre></td></tr></table>
+ 
+<h4> <font color=blue>  LDAP client  </font> </h4>
+
+Initiate LDAP client.
+
+<br><br><table bgcolor=cccccc><tr><td><pre>
+root@sol-x86:/# <b>ldapclient init freeipa-server.kompanija.com</b>
+System successfully configured
+
+# <b>ldapclient list</b>
+NS_LDAP_FILE_VERSION= 2.0
+NS_LDAP_SERVERS= freeipa-server.kompanija.com
+NS_LDAP_SEARCH_BASEDN= dc=kompanija,dc=com
+NS_LDAP_AUTH= none
+NS_LDAP_SEARCH_REF= TRUE
+NS_LDAP_SEARCH_TIME= 15
+NS_LDAP_CACHETTL= 43200
+NS_LDAP_PROFILE= default
+NS_LDAP_SERVICE_SEARCH_DESC= group:cn=groups,cn=compat,dc=kompanija,dc=com
+NS_LDAP_SERVICE_SEARCH_DESC= passwd:cn=users,cn=accounts,dc=kompanija,dc=com
+NS_LDAP_BIND_TIME= 5
+NS_LDAP_OBJECTCLASSMAP= shadow:shadowAccount=posixAccount
+</pre></td></tr></table>
+<br>
+If there is error "Can not find the nisDomainObject for domain" use this command to setup NIS domain:
+
+<br><table bgcolor=cccccc><tr><td><pre>
+root@sol-x86:/# domainname kompanija.com
+</pre></td></tr></table>
+<br>
+Make sure there is the file  <b>/etc/defaultdomain </b>that reads <b>kompanija.com </b>
+
+<br> Restart Ldap client if needed
+
+<br><table bgcolor=cccccc><tr><td><pre>
+root@sol-x86:/#  svcadm restart ldap/client 
+</pre></td></tr></table>
+
+<h4> <font color=blue>  Verification </font> </h4>
+
+SSH with FreeIPA account
+ 
+<br><br><table bgcolor=cccccc><tr><td><pre>
+login as: zarko1
+Using keyboard-interactive authentication.
+Password:
+Using keyboard-interactive authentication.
+Your Kerberos account/password will expire in 89 days.
+Last login: Wed Jul 13 14:20:44 2016 from some-box
+Oracle Corporation      SunOS 5.11      11.3    September 2015
+
+zarko1@sol-x86:/$ klist
+Ticket cache: FILE:/tmp/krb5cc_1377600004
+Default principal: zarko1@KOMPANIJA.COM
+Valid starting               Expires               Service principal
+13/07/2016 14:21  14/07/2016 14:21  krbtgt/KOMPANIJA.COM@KOMPANIJA.COM
+        renew until 20/07/2016 14:21
+</pre></td></tr></table>
+
+<br>It may happen that for a newly created user, a password need to be reset on the IdM server in order for user to SSH to Solaris. 
+<br>Also user can't SSH using ssh key, more work is needed here. 
+
+
+<h2> ------ Solaris 10 </h2> 
+
+<h3> <font color=red> IdM Server </font> </h3>
+
+It may be needed to add LDAP Servers in /etc/hosts file, otherwise ldapsearch command can't connect to the LDAP server, 
+giving the message "ldap_search: Can't connect to the LDAP server - Unknown error"
+<br>
+After adding ldap server in /etc/hosts
+
+<br><br><table bgcolor=cccccc><tr><td><pre>
+# <b>ldapsearch -h ca-ldapserver -b "dc=kompanija,dc=com" -s sub "objectclass=DUAConfigProfile" </b>
+version: 1
+dn: cn=default,ou=profile,dc=kompanija,dc=com
+defaultServerList: ca-ldapserver.kompanija.com 
+defaultSearchBase: dc=kompanija,dc=com
+objectClass: top
+objectClass: DUAConfigProfile
+serviceSearchDescriptor: group:cn=groups,cn=compat,dc=us,dc=oracle,dc=com
+serviceSearchDescriptor: passwd:cn=users,cn=accounts,dc=us,dc=oracle,dc=com
+searchTimeLimit: 15
+followReferrals: TRUE
+objectclassMap: shadow:shadowAccount=posixAccount
+bindTimeLimit: 5
+authenticationMethod: none
+cn: default
+</pre></td></tr></table>
+
+<h4> <font color=blue>  Host configuration </font></h4>
+
+No work is needed on IdM server in regard to host configuration.
+
+<h4> <font color=blue>  User configuration </font></h4>
+
+It has been observed that a user cannot login using SSH public key. Some more work is needed here.
+A user can login using a password.
+
+
+<h3> <font color=red> Client </font></h3> 
+
+<h4> <font color=blue> NTP  </font> </h4>
+
+The ntp.conf file should read:
+
+<br><table bgcolor=cccccc><tr><td><pre>
+# cat /etc/inet/ntp.conf
+disable auth
+server 10.a.c.1
+driftfile /var/ntp/ntp.drift
+statsdir /var/ntp/ntpstats/
+filegen peerstats file peerstats type day enable
+filegen loopstats file loopstats type day enable
+</pre></td></tr></table>
+
+<br>Start NTP service and enable logging
+<br><table bgcolor=cccccc><tr><td><pre>
+# <b>svcadm enable ntp </b>
+# <b>ntpq -p </b>
+     remote           refid      st t when poll reach   delay   offset    disp
+==============================================================================
+ 10.a.c.1     10.a.b.1       3 u   61   64    1     0.21   -1.612 15875.0
+</pre></td></tr></table>
+<h4> <font color=blue> DNS  </font> </h4>
+
+The /etc/resolv.conf file should read:
+
+<br><table bgcolor=cccccc><tr><td><pre>
+search  kompanija.com
+nameserver      10.x.x.x
+</pre></td></tr></table>
+
+<h4> <font color=blue> NSS  </font> </h4>
+
+The /etc/nsswitch.conf file needs lines:
+
+<br><table bgcolor=cccccc><tr><td><pre>
+passwd: files ldap [NOTFOUND=return]
+group:  files ldap [NOTFOUND=return]
+</pre></td></tr></table>
+
+<h4> <font color=blue> PAM  </font> </h4>
+
+Configure to use PAM Kerberos first
+
+<br><table bgcolor=cccccc><tr><td><pre>
+# cat /etc/pam.conf 
+login   auth requisite          pam_authtok_get.so.1
+login   auth    sufficient      pam_krb5.so.1
+login   auth required           pam_dhkeys.so.1
+login   auth required           pam_unix_cred.so.1
+login   auth required           pam_unix_auth.so.1      use_first_pass
+login   auth required           pam_dial_auth.so.1
+rlogin  auth sufficient         pam_rhosts_auth.so.1
+rlogin  auth requisite          pam_authtok_get.so.1
+rlogin  auth required           pam_dhkeys.so.1
+rlogin  auth required           pam_unix_cred.so.1
+rlogin  auth required           pam_unix_auth.so.1
+krlogin auth required           pam_unix_cred.so.1
+krlogin auth    sufficient              pam_krb5.so.1
+rsh     auth sufficient         pam_rhosts_auth.so.1
+rsh     auth required           pam_unix_cred.so.1
+krsh    auth required           pam_unix_cred.so.1
+krsh    auth required           pam_krb5.so.1
+ktelnet auth required           pam_unix_cred.so.1
+ktelnet auth required           pam_krb5.so.1
+ppp     auth requisite          pam_authtok_get.so.1
+ppp     auth required           pam_dhkeys.so.1
+ppp     auth required           pam_unix_cred.so.1
+ppp     auth required           pam_unix_auth.so.1
+ppp     auth required           pam_dial_auth.so.1
+other   auth requisite          pam_authtok_get.so.1
+other   auth sufficient         pam_krb5.so.1
+other   auth required           pam_dhkeys.so.1
+other   auth required           pam_unix_cred.so.1
+other   auth required           pam_unix_auth.so.1
+passwd  auth required           pam_passwd_auth.so.1
+cron    account required        pam_unix_account.so.1
+other   account requisite       pam_roles.so.1
+other   account required        pam_unix_account.so.1
+other   session required        pam_unix_session.so.1
+other   password required       pam_dhkeys.so.1
+other   password requisite      pam_authtok_get.so.1
+other   password requisite      pam_authtok_check.so.1 force_check
+other   password required       pam_authtok_store.so.1
+</pre></td></tr></table>
+
+<h4> <font color=blue> Kerberos client  </font> </h4>
+
+The file <b>/etc/krb5/krb5.conf</b> should read:
+
+<br><table bgcolor=cccccc><tr><td><pre>
+[libdefaults]
+default_realm = KOMPANIJA.COM
+verify_ap_req_nofail = false
+[realms]
+KOMPANIJA.COM = {
+kdc = freeipa-server.kompanija.com:88
+admin_server = freeipa-server.kompanija.com:749
+}
+[domain_realm]
+us.oracle.com = KOMPANIJA.COM
+.us.oracle.com = KOMPANIJA.COM
+[logging]
+default = FILE:/var/krb5/kdc.log
+kdc = FILE:/var/krb5/kdc.log
+kdc_rotate = {
+ period = 1d
+ version = 10
+}
+[appdefaults]
+kinit = {
+renewable = true
+forwardable= true
+}
+</pre></td></tr></table>
+
+<h4> <font color=blue> LDAP client  </font> </h4>
+
+Initiate LDAP client.
+
+<br><br><table bgcolor=cccccc><tr><td><pre>
+root@sol-x86:/# <b>ldapclient init freeipa-server.kompanija.com</b>
+System successfully configured
+
+# <b>ldapclient list</b>
+NS_LDAP_FILE_VERSION= 2.0
+NS_LDAP_SERVERS= freeipa-server.kompanija.com
+NS_LDAP_SEARCH_BASEDN= dc=kompanija,dc=com
+NS_LDAP_AUTH= none
+NS_LDAP_SEARCH_REF= TRUE
+NS_LDAP_SEARCH_TIME= 15
+NS_LDAP_CACHETTL= 43200
+NS_LDAP_PROFILE= default
+NS_LDAP_SERVICE_SEARCH_DESC= group:cn=groups,cn=compat,dc=kompanija,dc=com
+NS_LDAP_SERVICE_SEARCH_DESC= passwd:cn=users,cn=accounts,dc=kompanija,dc=com
+NS_LDAP_BIND_TIME= 5
+NS_LDAP_OBJECTCLASSMAP= shadow:shadowAccount=posixAccount
+</pre></td></tr></table>
+<br>
+If there is error "Can not find the nisDomainObject for domain" use this command to setup NIS domain:
+
+<br><table bgcolor=cccccc><tr><td><pre>
+root@sol-x86:/# domainname kompanija.com
+</pre></td></tr></table>
+<br>
+Make sure there is the file  <b>/etc/defaultdomain </b>that reads <b>kompanija.com </b>
+
+<br> Restart Ldap client if needed
+
+<br><table bgcolor=cccccc><tr><td><pre>
+root@sol-x86:/#  svcadm restart ldap/client
+</pre></td></tr></table>
+
+<h4> <font color=blue> Verification  </font> </h4>
+
+It may be needed to restart these two services.
+
+<br><table bgcolor=cccccc><tr><td><pre>
+$ svcadm restart svc:/system/name-service-cache:default ; svcadm restart ldap/client
+</pre></td></tr></table>
+<br>
+Check some IPA account without logging to Solaris.
+
+<br><table bgcolor=cccccc><tr><td><pre>
+$ <b>/usr/bin/ldaplist  -l passwd zarko </b>
+dn: uid=zarko,cn=users,cn=accounts,dc=kompanija,dc=com
+        title: Super User
+        displayName: Zarko D
+        uid: zarko
+        --shortened -- 
+        cn: Zarko D
+        uidNumber: 485400013
+        gidNumber: 485400013
+</pre></td></tr></table>
+
+<br>Login with IPA account.
+
+<br><table bgcolor=cccccc><tr><td><pre>
+login as: zarko
+Using keyboard-interactive authentication.
+Password:
+Last login: Fri Aug 26 16:12:36 2016 from dhcp-vpn-bla-bla
+Could not chdir to home directory /home/zarko: No such file or directory
+Oracle Corporation      SunOS 5.10      Generic Patch   January 2005
+-bash-3.2$ 
+</pre></td></tr></table>
+
+
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>
+

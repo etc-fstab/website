@@ -1,0 +1,243 @@
+<html>
+          
+<head>
+<meta name="description" content="oracle cloud unix linux cobbler install storage iscsi lun">
+<meta name="keywords" content="oracle, zfs, zfs appliance, cloud, unix, linux, cobbler, install, iscsi, lun, pxe, ipxe, gpxe">
+<title> Cobbler iPXE boot and install on iSCSI LUN </title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h1> Cobbler iPXE boot and install on iSCSI LUN </h1>
+<ul>
+<li><a href='#intro'> Intro</a></li>
+<li><a href='#createlun'> Create iSCSI LUN  </a></li>
+<li><a href='#ipxeinstall'> iPXE boot and install  </a></li>
+  <ul class='toc-indentation'>
+      <li><a href='#cobblersetup'> Cobbler setup   </a></li>
+      <li><a href='#dhcp'> DHCP setup  </a></li>
+      <li><a href='#ks'> Kickstart file   </a></li>
+      <li><a href='#install'> Installation  </a></li>
+           <ul class='toc-indentation'>
+               <li><a href='#install'> Netboot  </a></li>
+               <li><a href='#vnc'> VNC  </a></li>
+               <li><a href='#dest'> Install destination </a></li>
+           </ul>
+  </ul>
+<li><a href='#osboot'> OS boot from iSCSI LUN  </a></li>
+  <ul class='toc-indentation'>
+      <li><a href='#login'> Login to the system  </a></li>
+      <li><a href='#problems'> Problems </a></li>
+  </ul>
+</ul>
+
+
+<h2 id='intro'> Intro </h2> 
+
+The doc explains how to use iPXE ( open source network boot firmware) to boot and start installation on iSCSI LUN.
+It applies for both BIOS/UEFI systems.
+<br>Cobbler supports gPXE, which is older implementation and is not developed any more. 
+The iPXE has started as fork of gPXE, hence Cobbler uses ipxe and gpxe interchangeably.
+
+
+<h2 id='createlun'> Create iSCSI LUN   </h2> 
+
+Have LUN created on ZFS appliance. 
+This is <a href="http://etcfstab.com/storage/create_iscsi_lun/create_iscsi_lun_on_zfs_appliance.html" target=_blank> how. </a>
+
+
+<h2 id='ipxeinstall'> iPXE boot and install    </h2> 
+
+<h3 id='cobblersetup'> Cobbler setup  </h3> 
+
+Have sub-dir "gpxe" under /tftpboot and place files snponly.efi and undionly.kpxe there. 
+<br><br> 
+Additionally, the system needs to be added as Cobbler client, with "net boot" enabled. Select profile (this is distro + kickstart) to install.
+<br>
+Kernel option looks like: <font color=red> ks=https://[cobbler-server]/cblr/svc/op/ks/system/[system] inst.nonibftiscsiboo </font>
+<br>
+Note the option "inst.nonibftiscsiboo", see this doc for more info:
+<br>
+https://access.redhat.com/documentation/en-us/red_hat_enterprise_linux/7/html/installation_guide/appe-iscsi-disks#sect-iscsi-disks-anaconda
+
+<h3 id='dhcp'> DHCP setup  </h3> 
+
+The DHCP cfg for boot and installation is:
+
+<pre> <p style="border:1px;  border-style:solid; padding: 1em">
+host [system] {
+     hardware ethernet [MAC] ;
+     fixed-address [system IP];
+     option routers [router ip];
+     next-server [cobbler server ip] ;
+     #
+     if exists user-class and option user-class = "iPXE" {
+        filename "http://[cobbler- server]/cblr/svc/op/gpxe/system/[system]" ;
+     } elsif option arch != 00:00 {
+       filename "gpxe/snponly.efi" ;
+     } else {
+      filename "gpxe/undionly.kpxe" ;
+     }
+  }
+</p></pre>
+
+Note iPXE boot file is http://[cobbler-server]/cblr/svc/op/gpxe/system/[system]
+<br>
+It is created by Cobbler and it reads OS to be installed (OL8.0 in this example), kernel options (including inst.nonibftiscsiboot), ks file, etc.
+<br>It's created from templete /etc/cobbler/pxe/gpxe_system_linux.template, "initrd=$initrd_name" doesn't come with Cobbler, so add it in. 
+Without this, UEFI systems will not be installed successfully. 
+The template reads:
+
+<pre> <p style="border:1px;  border-style:solid; padding: 1em">
+#!gpxe
+kernel http://$server:$http_port/cobbler/images/$distro/$kernel_name
+imgargs $kernel_name $append_line initrd=$initrd_name inst.nonibftiscsiboot inst.sshd
+initrd http://$server:$http_port/cobbler/images/$distro/$initrd_name
+boot
+</p></pre>
+
+<pre> <p style="border:1px;  border-style:solid; padding: 1em">
+#!gpxe
+kernel http://[cobbler-server]:80/cobbler/images/+OracleLinux-R8-U0-dvd-x86_64/vmlinuz
+imgargs vmlinuz  ksdevice=bootif lang=  inst.nonibftiscsiboot ks=https://[cobbler-server]/cblr/svc/op/ks/system/[system] text initrd=initrd.img
+initrd http://[cobbler-server]:80/cobbler/images/+OracleLinux-R8-U0-dvd-x86_64/initrd.img
+boot
+</p></pre>
+
+(From OL7.6 Release Notes) 
+Booting from an iSCSI device that is not configured by using iBFT now supported.  
+The installer now includes a new boot option, inst.nonibftiscsiboot. 
+This boot option can be used to install the boot loader onto an iSCSI LUN that has not been configured in the iSCSI Boot Firmware Table (iBFT).
+
+
+<h3 id='ks'> Kickstart file   </h3> 
+
+An iSCSI LUN can't be added via text installation, hence vcn will be used, example of kickstart file is:
+
+<pre> <p style="border:1px;  border-style:solid; padding: 1em">
+install
+vnc
+url --url=http://[cobbler-server]/cobbler/links/+OracleLinux-R8-U0-dvd-x86_64
+network --device [mac] --bootproto static --ip [system ip] --netmask 255.255.248.0 --gateway [router ip] --nameserver [dns] --hostname [system]
+lang en_US.UTF-8
+keyboard us
+rootpw some-root-passwd
+timezone --utc America/Los_Angeles
+bootloader --location=mbr
+reboot
+</p></pre>
+
+<h3 id='install'> Installation  </h3> 
+
+Reboot the server, select network boot and continue with installation.
+
+<h4 id='netboot'> Netboot  </h4>
+
+Disable Netboot in Cobbler (you can do it right after installation starts), otherwise endless pxe boot/install will continue.
+<br>
+After Netboot is disabled, the file http://[cobbler-server]/cblr/svc/op/gpxe/system/[system] reads (file content is changed by Cobbler):
+
+<pre> <p style="border:1px;  border-style:solid; padding: 1em">
+#!gpxe
+# Boot from local hard disk
+iseq ${smbios/manufacturer} HP && exit ||
+sanboot --no-describe --drive 0x80
+</p></pre>
+
+<h4 id='vnc'> VNC  </h4>
+
+Since the installation starts VNC server, connect to it via VNC client. As reminder, adding iSCSI LUN is not possible in the text mode.
+
+<h4 id='dest'> Install destination  </h4>
+
+In this example, the system doesn't have any local disk, hence select iSCSI LUN as installation destination. 
+With OL8 installation, select Specialized & Network Disks - Add a disk - Add iSCSI Target.
+<br><br>
+The iSCSI target has to be IP address, and Initiator Name is provided by installation.
+
+<br><br><img src="add-iscsi-target.PNG"><br><br>
+
+Select "Bind target to NIC" - Start Discovery.
+
+<br><br><img src="target-login.PNG"><br><br>
+
+Select IQN and Login In. If login is successful, expect to see the disk.
+
+<br><br>  <img src="select-disk.PNG">  <br><br>
+
+Verify Capacity (30G) and Model (ZFS storage 7330), like on the picture above. 
+For UEFI systems, you may need to go for Custom Storage Configuration, if Automatic gives an error. Select Done.
+
+<br><br>  <img src="disk-is-added.PNG">  <br><br>
+
+If all looks good, like on the picture above, select Done.
+
+<br><br> <img src="begin-install.PNG">  <br><br>
+
+Select Begin Installation.
+
+
+<h2 id='osboot'> OS boot from iSCSI LUN   </h2> 
+
+After installation, in order to boot OS from iSCSI LUN, the "filename" in DHCP configuration has to be different.
+
+<pre> <p style="border:1px;  border-style:solid; padding: 1em">
+host [system] {
+     hardware ethernet [mac] ;
+     fixed-address [ip] ;
+     option routers [route ip] ;
+     next-server [cobbler ip] ;
+     #
+     if exists user-class and option user-class = "iPXE" {
+        filename "http://[cobbler-srv]/tftpboot/gpxe/clients/[system]" ; 
+     } elsif option arch != 00:00 {
+       filename "gpxe/snponly.efi" ;
+     } else {
+      filename "gpxe/undionly.kpxe" ;
+     }
+  }
+</p></pre>
+
+The content of file http://[cobbler-srv]/tftpboot/gpxe/clients/[system] reads (commands like echo, show, ifstat can be omitted). 
+This file is not Cobbler generated, hence needs to be created manually or via some tool (iSCSI server IP and IQN have to be known)
+
+<pre> <p style="border:1px;  border-style:solid; padding: 1em">
+#!gpxe
+#http://ipxe.org/cmd
+dhcp || echo "Cannot configure interface via DHCP"
+echo "Starting server, Boot filename is ${filename}"
+show net0/ip
+ifstat
+sanboot iscsi:&lt;zfs-app-ip&gt;::::iqn.1986-03.com.sun:02:&lt;some-numbers&gt; || \
+echo "Command sanboot fails"
+boot || echo "Cannot download and boot an executable image"
+</p></pre>
+
+<h3 id='login'> Login to the system   </h3> 
+
+If all is well, your system should be running and you can login to it. Some of verification steps can be:
+
+<ul>
+<li> Service iscsid is running </li>
+<li> The file /etc/iscsi/initiatorname.iscsi contains the initiator name </li>
+<li> Display list of current logged in sessions
+    <pre> <p style="border:1px;  border-style:solid; padding: 1em">
+    # iscsiadm -m session
+    tcp: [1] &lt;zfs ip&gt;:3260,2 iqn.1986-03.com.sun:02:43cda2b4-cbe8-cf85-8c53-faa611e9d035 (non-flash) </p></pre> </li>
+</ul>
+
+<h3 id='problems'> Problems   </h3> 
+
+It can happen that OS cannot boot completely and goes into dracut shell. 
+The dracut creates temporary file system (initrd.img) used by kernel for loading block device modules (like iSCSI) which are needed to access the root filesystem. 
+It's under investigation why this happens for certain distros, the iSCSI modules fail to load and root can't be mounted from iSCSI LUN. 
+
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+</body>
+</html>
+
+

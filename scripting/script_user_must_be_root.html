@@ -1,0 +1,43 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux ">
+<meta name="keywords" content="script, root, unix, solaris, linux,  system, administration">
+<title> shell script - check is user is root </title>
+</head>
+
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2> The script for checking if user is root </h2>
+
+<pre>
+
+#!/bin/sh	
+#	
+# Check if user is root	
+#	
+#set -x 	
+
+if [ `id | cut -d= -f3 | cut -d\( -f1` = 0 ]	
+ then	
+        echo	
+        echo " Okay, you are root and can run this script"	
+        echo	
+ else	
+        korisnik=`id | cut -d= -f2 | cut -d\( -f2 |cut -d\) -f1`	
+        echo	
+        echo  "Sorry, you are NOT root. you are $korisnik and cannot run this script"	
+        echo	
+fi	
+exit 0	
+</pre>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>

@@ -1,0 +1,275 @@
+<html>
+
+<head>
+<meta name="description" content="unix  linux raid5 hardware">
+<meta name="keywords" content="raid5, linux, system, administration">
+<title> RedHat EL 5.8 kickstart network installation  </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<title>
+Configure disks in Hardware RAID5 on OL
+</title>
+
+
+<h2> Configure disks in Hardware RAID5 on OL/RHEL </h2>
+
+<h3> Prep work </h3>
+
+<ul>
+<li> <a href="#1"> What RAID controller card is in the system? </a>
+<li> <a href="#2"> What hard disks are in the system? </a>
+<li> <a href="#3"> OL kernel drivers for RAID card </a>
+<li> <a href="#4"> Management and reporting tools  </a>
+</ul>
+
+
+<h4 id="1"> What RAID controller card is in the system? </h4>
+These are useful commands:
+<table bgcolor=cccccc><tr><td><pre>
+# <b> lspci -nn | grep -i raid </b>
+23:00.0 RAID bus controller [0104]: LSI Logic / Symbios Logic MegaRAID SAS-3 3108 [Invader] [1000:005d] (rev 02)
+
+# <b> lshw -c storage </b>
+  *-storage
+       description: RAID bus controller
+       product: MegaRAID SAS-3 3108 [Invader]
+       vendor: LSI Logic / Symbios Logic
+       physical id: 0
+       bus info: pci@0000:23:00.0
+       logical name: scsi0
+       capabilities: storage pm pciexpress vpd msi msix bus_master cap_list rom
+       configuration: driver=megaraid_sas latency=0
+</pre></td></tr></table>
+
+
+<h4 id="2"> What hard disks are in the system? </h4>
+<table bgcolor=cccccc><tr><td><pre>
+# <b> lshw -c disk | egrep -e disk -e size\: -e name -e physical -e "logical name" </b>
+  *-disk:0
+       physical id: 2.0.0
+       logical name: /dev/sda
+       size: 557GiB (598GB)
+  *-disk:1
+       physical id: 2.1.0
+       logical name: /dev/sdb
+       size: 1116GiB (1198GB)
+  *-disk:2
+       physical id: 2.3.0
+       logical name: /dev/sdc
+       size: 1116GiB (1198GB)
+
+# <b> lsblk </b>
+NAME   MAJ:MIN RM   SIZE RO TYPE MOUNTPOINT
+sda      8:0    0 557.9G  0 disk
+  |-sda1   8:1    0     2G  0 part /boot
+  |-sda2   8:2    0    50G  0 part /
+  |-sda3   8:3    0     8G  0 part [SWAP]
+  |-sda4   8:4    0     1K  0 part
+  |-sda5   8:5    0     8G  0 part /var
+sdb      8:16   0   1.1T  0 disk
+  |-sdb1   8:17   0   1.1T  0 part
+sdc      8:32   0   1.1T  0 disk
+  |-sdc1   8:33   0   1.1T  0 part
+
+
+To see hard disk parameters:
+# <b> hdparm  -I /dev/<disk_name> </b>
+
+Also look the file /etc/fstab and use " df -h" to see what disks are used and mounted. 
+</pre></td></tr></table>
+
+<h4 id="3"> OL kernel drivers for RAID card </h4>
+<table bgcolor=cccccc><tr><td><pre>
+Ref URL: https://hwraid.le-vert.net/wiki/LSIMegaRAIDSAS
+
+The megaraid_sas is part of OL kernel, hence it should be present on the system. 
+
+# <b>modinfo megaraid_sas</b>
+filename:       /lib/modules/4.1.12-61.1.9.el6uek.x86_64/kernel/drivers/scsi/megaraid/megaraid_sas.ko
+description:    Avago MegaRAID SAS Driver
+version:        06.810.09.00-rc1
+license:        GPL
+...shortened ...
+</pre></td></tr></table>
+
+<h4 id="4"> Management and reporting tools  </h4>
+
+The megacli is a proprietary tool by LSI, download location : https://www.broadcom.com/support/oem/oracle/6gb/sg_x_sas6-r-int-z
+
+<table bgcolor=cccccc><tr><td><pre>
+MegaCLI Version
+<b> /opt/MegaRAID/MegaCli/MegaCli64 -v </b>
+
+HW RAID card info
+<b> /opt/MegaRAID/MegaCli/MegaCli64 -AdpAllInfo -aALL </b>
+
+Enclosure info
+<b> /opt/MegaRAID/MegaCli/MegaCli64 -EncInfo -a0 </b>
+
+Get number of Physical Drives on Adapter
+<b> /opt/MegaRAID/MegaCli/MegaCli64 -PDGetNum -aALL </b>
+
+List Hard Disks
+<b> /opt/MegaRAID/MegaCli/MegaCli64 -PDList -aALL </b>
+
+List Virtual Drive info
+<b> /opt/MegaRAID/MegaCli/MegaCli64 -LDInfo -Lall -aALL </b>
+
+Display Configuration
+<b> /opt/MegaRAID/MegaCli/MegaCli64 -CfgDsply -aALL </b>
+
+Show summary
+<b> /opt/MegaRAID/MegaCli/MegaCli64 -ShowSummary  -a0 </b>
+
+Show physical drives inside virtual drives
+<b> /opt/MegaRAID/MegaCli/MegaCli64 -LdPdInfo -aALL | grep -E "Virtual Drive:|Slot Number:" | xargs | sed -r 's/(Slot Number:)(\s[0-9]+)/\2,/g' | sed 's/(Target Id: .)/Physical Drives ids:/g' | sed 's/Virtual Drive:/\nVirtual Drive:/g' </b>
+
+Example of output:
+ Virtual Drive: 0 Physical Drives ids:  0,
+ Virtual Drive: 1 Physical Drives ids:  2,
+ Virtual Drive: 3 Physical Drives ids:  1,
+</pre></td></tr></table>
+
+
+<h3> Implementation  </h3>
+
+<ul>
+<li> <a href="#5"> Command alias  </a>
+<li> <a href="#6"> Starting point </a>
+<li> <a href="#7"> Delete legacy logical drive  </a>
+<li> <a href="#8"> Create RAID5  </a>
+<li> <a href="#9"> Disk labeling  </a>
+<li> <a href="#10"> Disk partitioning  </a>
+<li> <a href="#11"> File system creation  </a>
+<li> <a href="#12"> File system check  </a>
+<li> <a href="#13"> Mounting  </a>
+</ul>
+
+
+
+<h4 id="5"> Command alias  </h4>
+
+Use command alias, add this line into the file /root/.bash_profile <br>
+<b> alias megacli='/opt/MegaRAID/MegaCli/MegaCli64' </b>
+
+<h4 id="6"> Starting point  </h4>
+
+As per prep work:
+<ul>
+<li> There are three (3) disks in the system, in slots 0,1,2 </li>
+<li> Disk in the slot 0 is OS  </li>
+<li> Disk in the slot 1 is not used  </li>
+<li> Disk in the slot 2 is used and mounted as /vmpools  </li>
+<li> Four (4) disks will be added in slots 3,4,5,6 and together with disk in slot 1, RAID5 will be created  </li>
+</ul>
+
+<h4 id="7"> Delete legacy logical drive  </h4>
+Disk in slot 1 (logical/virtual disk 3) is configured as RAID0, hence we'll need to delete this logical disk  <br>
+<b> megacli -CfgLdDel -L3 -a0 </b>
+
+<h4 id="8">  Create RAID5 </h4>
+
+Will use this command to create RAID5 
+<table bgcolor=cccccc><tr><td><pre>
+<b> megacli -CfgLdAdd -rX[enclosure_id:physical_id,enclosure_id:physical_id] -aN </b>
+
+  X = 5 (-r5 for RAID5)
+  enclosure_id=252
+  physical_id=<slot number>
+  N=0 is adapter 0
+</pre></td></tr></table>
+
+Examle of creating RAID5
+
+<table bgcolor=cccccc><tr><td><pre>
+<b> megacli -CfgLdAdd -r5[252:1,252:3,252:4,252:5,252:6] -a0 </b>
+Adapter 0: Created VD 1
+Adapter 0: Configured the Adapter!!
+Exit Code: 0x00
+</pre></td></tr></table>
+
+Physical disks inside virtual ones are:
+<table bgcolor=cccccc><tr><td><pre>
+        Virtual Drive: 0 Physical Drives ids:  0,
+        Virtual Drive: 1 Physical Drives ids:  1,  3,  4,  5,  6,
+        Virtual Drive: 2 Physical Drives ids:  2,
+</pre></td></tr></table>
+
+<h4 id="9"> Disk labeling  </h4>
+
+Make disk label, the new logical volume 1 has size 4.4T, so I use parted command to manipulate it, first I create the label.
+<table bgcolor=cccccc><tr><td><pre>
+(parted) <b> mklabel </b>
+New disk label type? <b> gpt </b>
+</pre></td></tr></table>
+
+<h4 id="10"> Disk partitioning  </h4>
+Then make the partition
+<table bgcolor=cccccc><tr><td><pre>
+(parted) <b> mkpart primary </b>
+ File system type?  [ext2]?
+ Start? <b> 0% </b>
+ End? <b> 100% </b>
+ (parted) <b> p </b>
+ Model: LSI MR9361-8i (scsi)
+ Disk /dev/sdb: 4796GB
+</pre></td></tr></table>
+
+<h4 id="11">  File system creation </h4>
+I wasn't able to format partition using mkfs.ext4 command, and parted allowed me to format only ext2, so this is what I did.
+<table bgcolor=cccccc><tr><td><pre>
+(parted) <b> mkfs </b>
+Yes/No? <b> Yes </b>
+Partition number? <b> 1 </b>
+File system type?  [ext2]? <b> ext2  </b>
+(parted) <b> p </b>
+Number    Start   End     Size    File system  Name     Flags
+<b> 1      1049kB  4796GB  4796GB    ext2         primary </b>
+</pre></td></tr></table>
+Then convert from ext2 to ext4. 
+Since disk is under multipath control, use "multipath -ll" to find disk name.
+<table bgcolor=cccccc><tr><td><pre>
+# <b> tune2fs -O extents,uninit_bg,dir_index,has_journal /dev/mapper/3600605b00ba10960206c1641632c2c0fp1 </b>
+tune2fs 1.43-WIP (20-Jun-2013)
+Creating journal inode: done
+This filesystem will be automatically checked every 30 mounts or
+0 days, whichever comes first.  Use tune2fs -c or -i to override.
+</pre></td></tr></table>
+
+<h4 id="12">  File system check </h4>
+Run fsck.
+<table bgcolor=cccccc><tr><td><pre>
+# <b> e2fsck -pf /dev/mapper/3600605b00ba10960206c1641632c2c0fp1 </b>
+/dev/mapper/3600605b00ba10960206c1641632c2c0fp1: Backing up journal inode block information.
+/dev/mapper/3600605b00ba10960206c1641632c2c0fp1: Moving journal from /.journal to hidden inode.
+/dev/mapper/3600605b00ba10960206c1641632c2c0fp1: Adding dirhash hint to filesystem.
+/dev/mapper/3600605b00ba10960206c1641632c2c0fp1: 11/585449472 files (0.0% non-contiguous), 18405758/1170897408 blocks
+</pre></td></tr></table>
+
+<h4 id="13">  Mounting </h4>
+And mount by adding to /etc/fstab
+<table bgcolor=cccccc><tr><td><pre>
+/dev/mapper/3600605b00ba10960206c1641632c2c0fp1 /raidpool ext4 defaults 1 2
+</pre></td></tr></table>
+
+
+
+<br><br><br>
+Go back to <a href="#top"> the top of the page </a>
+
+<br>
+<br>
+<br>
+
+<br><br><a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>
+

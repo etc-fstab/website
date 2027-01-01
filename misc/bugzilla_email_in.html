@@ -1,0 +1,64 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux ">
+<meta name="keywords" content="email, postfix, bugzilla, linux">
+<title> Creating Bugzilla bug via CLI  </title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h3> <font color=blue> Creating Bugzilla bug via CLI </font> </h3>
+
+
+
+On the host where Bugzilla is installed run:
+
+<table bgcolor=cccccc><tr><td><pre>
+/usr/share/bugzilla/email_in.pl  -vvv < /tmp/newbug.txt
+</pre></td></tr></table>
+<br>
+
+The file /tmp/newbug.txt for example reads :
+ 
+<table bgcolor=cccccc><tr><td><pre>
+From: zarko.dudic@etcfstab.com
+Subject: Retire zfs-app:default/nfs-test-pool share
+@product = Storage
+@component = Changes
+@version = unspecified
+@op_sys = Solaris
+@platform = Other
+@priority = P3
+@severity = normal
+
+Retire zfs-app:default/nfs-test-pool share
+
+--
+Zarko
+ 
+</pre></td></tr></table>
+<br>
+
+Note: I had to replace bugzilla-daemon with valid email address in the file <b> /usr/share/bugzilla-5.0.1/data/params.json </b>
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b> diff params.json params.json-8-28-2017  </b>
+52c52
+<    "mailfrom" : "sysengineer@etcfstab.com",
+---
+>    "mailfrom" : "bugzilla-daemon",
+</pre></td></tr></table>
+<br>
+
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>
+
+
+

@@ -1,0 +1,154 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="amp, mysql, php, apache, hardware database, unix, solaris, linux, system, administration">
+<title> MyHW - hw and sw database  </title>
+</head>
+
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> MyHW - hw and sw database  </font></h2>
+<p>
+I was working on a hardware/software database, MySQL/Apache/PHP. I believe can be easily used for smaller organisations. 
+Here is how to install and start with it. 
+<br>
+First you need a system with installed MySQL/Apache/PHP. Here is one way how to get to this point, if you have Solaris Sparc machine. 
+<br><br>
+Get and untar <b>webstack-native-1.5-b09-solaris-sparc.tar</b> (sorry I can't provide it here, try to get from Oracle or search somewhere else). 
+<br>
+Use install script to install AMP (okay, first install dependencies)
+</p>
+<table bgcolor="cccccc"><tr><td><pre>
+{unixlab-2}/tmp/webstack> ./install amp
+WS012 The following dependencies were not resolved,
+sun-wsbase.pkg [SUNWjpg,SUNWfontconfig,SUNWpng,SUNWfreetype2]
+        sun-apache22.pkg [SUNWpostgr-82-libs]
+        sun-php52.pkg [SUNWlxsl]
+</pre></td></tr></table>
+
+Or you can install separate components individually. 
+
+<table bgcolor="cccccc"><tr><td><pre>
+{unixlab-2}/tmp/webstack> ./install apache
+sun-apache22.pkg...
+sun-apache22-dtrace.pkg...
+sun-apache22-fcgid.pkg...
+sun-apache22-perl.pkg...
+sun-apache22-sed.pkg...
+sun-apache22-jk.pkg...
+sun-apache22-authgss.pkg...
+sun-apache22-security2.pkg...
+{unixlab-2}/tmp/webstack> ./install php
+sun-php52.pkg...
+sun-php52-xdebug.pkg...
+sun-php52-suhosin.pkg...
+sun-php52-apc.pkg...
+sun-php52-idn.pkg...
+sun-php52-dtrace.pkg...
+sun-php52-memcache.pkg...
+sun-php52-pgsql.pkg...
+sun-php52-mysql.pkg...
+sun-php52-tcpwrap.pkg...
+</pre></td></tr></table>
+
+Once done, start Apache service (svc:/network/http:sun-apache22)
+<br>
+It works, check http://unixlab-2 (the page "Sun GlassFish Web Stack 1.5" appears)
+<br><br>
+Get the tar of MyHW and untar in Apache document location. <a href="MyHW.tar" target="_blank"> Download MyHW.tar </a>
+<table bgcolor="cccccc"><tr><td>
+{unixlab-2}/var/opt/webstack/apache2/2.2/htdocs> tar -xvf MyHW.tar
+</td></tr></table>
+<br>
+It creates directory MyHW, change ownership of all files to root:bin
+<br>
+Go to <b> http://unixlab-2/MyHW/ </b> and you'll see the Home page. 
+<br>
+Now get database dump (.sql) file and restore it, but it's needed first to manually create database. 
+<a href="yourcompany_hw_sw.sql" target="_blank"> Download (right click) sql dump </a>
+<br><br>
+Note: Use companyhw as database name. 
+<table bgcolor="cccccc"><tr><td><pre>
+{unixlab-2}/tmp> mysql -u root -p
+Enter password:
+mysql> create database companyhw;
+Query OK, 1 row affected (0.00 sec)
+mysql> show databases;
++--------------------+
+| Database           |
++--------------------+
+| information_schema |
+| companyhw          |
+| mysql              |
+| test               |
++--------------------+
+</pre></td></tr></table>
+
+Restore dump of my example database, there are some example data already in the database.  
+<table bgcolor="cccccc"><tr><td>
+{unixlab-2}/tmp> mysql -u root -p companyhw &lt; yourcompany_hw_sw.sql
+</td></tr></table>
+<br>
+See the file <b> userlogin.php </b> (it's place where you can alter MySQL root's password, don't change database name, leave $db="mysql";). 
+This file is for connecting to MySQL, that's why contains MySQL root login credentials. 
+<br>
+See the file <b> mysqlconnectsub-root.inc </b> (it's place to define database name and setup MySQL root's password)
+<br>
+Files <b> mysqlconnectsub-select_only.inc </b> and <b> mysqlconnectsub-update.inc </b> define how two MySQL accounts access database, read-only and read-write access. 
+<br><br>
+Those two MySQL accounts have to be created (no need to create system accounts), they are <b> user_ro </b> (read only privileges) and <b> user_rw </b> (all privileges).
+<br>
+Use below command to create them, the password is specified by "identified by".
+<table bgcolor="cccccc"><tr><td><pre>
+mysql> grant all on companyhw.* to user_rw@localhost identified by "user_rw";
+mysql> grant select on companyhw.* to user_ro@localhost identified by "user_ro";
+mysql> show grants for user_ro@localhost;
++----------------------------------------------------------------------------------------------------------------+
+| Grants for user_ro@localhost                                                                                   |
++----------------------------------------------------------------------------------------------------------------+
+| GRANT USAGE ON *.* TO 'user_ro'@'localhost' IDENTIFIED BY PASSWORD '*089FFA116E666708BDCE121072293C3BC958C0D3' |
+| GRANT SELECT ON `companyhw`.* TO 'user_ro'@'localhost'                                                         |
++----------------------------------------------------------------------------------------------------------------+
+mysql> show grants for user_rw@localhost;
++----------------------------------------------------------------------------------------------------------------+
+| Grants for user_rw@localhost                                                                                   |
++----------------------------------------------------------------------------------------------------------------+
+| GRANT USAGE ON *.* TO 'user_rw'@'localhost' IDENTIFIED BY PASSWORD '*7B1C295ED76FD5A1A60930D9FA4788F26190CAEC' |
+| GRANT ALL PRIVILEGES ON `companyhw`.* TO 'user_rw'@'localhost'                                                 |
++----------------------------------------------------------------------------------------------------------------+
+</pre></td></tr></table>
+<br>
+You'll need to create MySQL user who can use application (username=tota, password=makedonija), use command for this:
+
+<table bgcolor="cccccc"><tr><td><pre>
+mysql> grant select on companyhw.* to tota@localhost identified by "makedonija";
+mysql> show grants for tota@localhost;
++-------------------------------------------------------------------------------------------------------------+
+| Grants for tota@localhost                                                                                   |
++-------------------------------------------------------------------------------------------------------------+
+| GRANT USAGE ON *.* TO 'tota'@'localhost' IDENTIFIED BY PASSWORD '*EFB6FA999B45C388F54D260DF780E19E11369D3C' |
+| GRANT SELECT ON `companyhw`.* TO 'tota'@'localhost'                                                         |
++-------------------------------------------------------------------------------------------------------------+
+</pre></td></tr></table>
+
+I believe at this point, a user can login and use the application. 
+<br>
+<b>Important:</b><br>
+I noticed some bugs here (security ones), and didn't have time to work on this. 
+Whoever has time is more than welcome to improve this application. 
+<br><br>
+Here are some screens of the application:<br><br>
+<img src="myhw_login.jpg"> <br><br>
+<img src="myhw_list_tables.jpg"> <br><br>
+<img src="myhw_search_hw_filter.jpg"> <br><br>
+<img src="myhw_custom_sqlquery.jpg"> <br><br>
+<img src="myhw_insert_hwmodel.jpg"> <br><br>
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+</body>
+</html>
+

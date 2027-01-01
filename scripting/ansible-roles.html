@@ -1,0 +1,154 @@
+<html>
+<head>
+<title> Ansible roles </title>
+<meta name="viewport" content="width=1200,user-scalable=no" />
+<meta http-equiv="content-type" content="text/html; charset=utf-8" />
+<meta name="description" content="ansible, roles, playbook, oracle, oci, cloud" />
+<meta name="keywords" content="ansible, roles, playbook, oracle, oci, cloud" />
+</head>
+
+<body>
+
+<br><a href="/index.htm"> Back to the main page </a><br>
+
+<h1> Ansible roles   </h1>
+
+<ul>
+<li><a href='#intro'> Intro </a></li>
+<li><a href='#setup'> Setup  </a></li>
+<li><a href='#ex'> Example </a></li>
+</ul>
+
+<h2 id="intro"> Intro </h2>
+
+Ansible role is like framework, basically directory, having variables, tasks, files, etc. 
+<br>
+A role is like a script function, that can be reused in script multiple times. 
+Same here, ansible role can be reused in playbook multiple times. 
+
+<h2 id="setup"> Setup </h2>
+
+The role is created with the command:
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+$ ansible-galaxy init &lt;role-name&gt;
+
+Ex:
+
+$ ansible-galaxy init role_iad
+- Role role_iad was created successfully
+</pre></td></tr></tbody></table>
+
+And directory created is:
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+$ tree role_iad
+role_iad
+|-- defaults
+|   |-- main.yml
+|-- files
+|-- handlers
+|   |-- main.yml
+|-- meta
+|   |-- main.yml
+|-- README.md
+|-- tasks
+|   |-- main.yml
+|-- templates
+|-- tests
+|   |-- inventory
+|   |-- test.yml
+|-- vars
+    |-- main.yml
+</pre></td></tr></tbody></table>
+
+
+<h2 id="ex"> Example </h2>
+
+This example provision OCI compute, one idea is to have a role for each region, this is role for IAD. 
+
+<br><br>The file <b> defaults/main.yml </b> is usually for variables that can be overwritten in playbook. 
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+---
+# defaults file for iad, this can be overwritten
+compartment_id: "ocid1.compartment.oc1..aaaa.........rrwa" 
+ad: "DSdu:US-ASHBURN-AD-1"
+shape: "VM.Standard2.8" 
+compute_name: "my-compute-test"
+subnet: "ocid1.subnet.oc1.iad.aaaaa..........p74va" 
+ip: "100.x.x.x"
+image: "ocid1.image.oc1.iad.aaaaaaa........6cara"   # OL-6.10
+</pre></td></tr></tbody></table>
+
+
+The file <b> vars/main.yml </b> is usually for variables that are not supposed to be overwritten in playbook. 
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+---
+# vars file for iad, this should not be overwritten
+profile: "DEFAULT"
+</pre></td></tr></tbody></table>
+
+The file <b> tasks/main.yml </b> is main task, which can also include other tasks.  
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+- name: Create OCI IAD compute
+  oracle.oci.oci_compute_instance:    # must start with oracle.oci (see oracle/oci-ansible-collections on github)
+     config_profile_name: "{{ profile }}"  # can be omitted for default profile, which is IAD
+     availability_domain: "{{ ad }}"
+     compartment_id: "{{ compartment_id }}"
+     shape: "{{ shape }}"
+     source_details:
+        source_type: image
+        image_id: "{{ image }}"
+     #preserve_boot_volume: no   # remove boot volume when compute is terminated, false is default
+     display_name: "{{ compute_name }}"  # compute name (it can differ from create_vnic_details.hostname_label)
+     create_vnic_details:
+        hostname_label: "{{ compute_name }}"   # FQDN of compute
+        private_ip: "{{ ip }}"  
+        subnet_id: "{{ subnet }}"   
+     # adding ssh public key
+     metadata: {
+        "ssh_authorized_keys": "ssh-rsa AAAABF0c.......+BK6ZSyCoWosR linux...virt"
+                }
+     freeform_tags: {"What": "SVN 1.6 in OCI IAD"}
+</pre></td></tr></tbody></table>
+
+Finally, there is playbook (file provision-compute-iad.yml) that calls role to provision OCI compute. 
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+---
+- name: Provision OCI-IAD Compute 
+  connection: local
+  hosts: localhost
+
+  roles: 
+    - role: role_iad
+      # if you want to overwrite default/main.yml variables
+      #ip: "x.x.x.x"
+      #compute_name: "some-hostname"
+...
+</pre></td></tr></tbody></table>
+
+To provision OCI IAD compute, run the command:
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+$ ansible-playbook provision-compute-iad.yml
+</pre></td></tr></tbody></table>
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+
+</body>
+</html>
+

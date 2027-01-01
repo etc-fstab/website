@@ -1,0 +1,144 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="nis, setup, map, yp, bind, unix, solaris, linux, system, administration">
+<title> NIS - info and setup  </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h3><font color=blue> What </font></h3>
+
+<p>NIS - Network Information Service, 
+allow distribution of administrative databases (maps) among other servers (master, slaves and clients)
+</p>
+
+See table for better understanding:<br>
+
+<table border=1>
+	<tr>
+	<td>Namespace</td>
+	<td>Flat </td>
+	</tr>
+	<tr>
+	<td>Data </td>
+	<td>2 column maps </td>
+	</tr>
+	<tr>
+	<td>Servers </td>
+	<td>Master and slave </td>
+	</tr>
+	<tr>
+	<td>Security </td>
+	<td>None  </td>
+	</tr>
+	<tr>
+	<td>Communication </td>
+	<td>RPC </td>
+	</tr>
+	<tr>
+	<td>Scale </td>
+	<td>LAN  </td>
+	</tr>
+</table>
+
+<h3><font color=blue> In more details </font></h3>
+
+<p> NIS Elements </p>
+
+<ul>
+<li> NIS domain - group of machines that share the maps  </li>
+<li> NIS daemons: makedbm, ypserv, ypbind, ypxfrd (high speed map transfer), rpc.yppasswd (passwd update daemon) and rpc.ypupdated (modify other maps)</li>
+<li> NIS utilities: makedbm, ypcat, ypinit, ypmatch, yppoll, yppush, ypset, ypwhich, ypxfr (see man pages)</li>
+<li> NIS maps - are kind of replacement for /etc files and are 2 column tables: key and information about key. Makefile is in /var/yp on master server, running make in that dir causes makedbm to modify maps from input files. </li>
+<li> NIS binding modes - Server list (/var/yp/binding/domainname/ypservers file has list of NIS servers) or Broadcast.</li>
+</ul>
+
+<p> Check on this also: </p>
+
+<ul>
+
+<li> ypserv daemon is running only on the server (handle request from clients and send info to them)  </li> 
+<li> ypbind daemon is running on all servers and clients (check ypservers file and initiate binding to fist server, or any other available)  </li> 
+<li> ypinit create maps from input files   </li> 
+<li> ypxfr pulls maps from remote server to local /var/yp/domain dir - you can run from crontab file  </li> 
+<li> ypxfrd daemon runs only on master server and provides services for ypxfr  </li> 
+<li> yppush copy new maps from master to slaves, run it on master  </li> 
+<li> yppoll tells which version of NIS is running on server  </li> 
+<li> ypcat example : ypcat group | grep vg-license  </li> 
+<li> ypmatch example : ypmatch vg-license group  </li> 
+</ul>
+
+<h3><font color=blue> Need some planning first </font></h3>
+
+<p> Planning NIS domain </p>
+
+<ul>
+<li> Limit domain name to max 32 characters  </li> 
+<li> For convenience, use your company name  </li> 
+<li> Create file /etc/defaultdomain with NIS domain name, like yourcompany.ca  </li> 
+<li> You can have only one master server, and many slave ones (you may want to have slaves in remote offices for example)  </li> 
+</ul>
+
+<h3><font color=blue> ... and preparation/installation </font></h3>
+
+<p> Preparing Master Server </p>
+
+<ul>
+<li> Don't use /etc as source files directory, since this is for local files on master server, so use for example /var/yp/etc  </li> 
+<li> So Makefile in /var/yp should have line DIR=/var/yp/etc  </li> 
+<li> /etc/passwd and /etc/shadow format can be used to build NIS maps, but copy them to /var/yp/etc and remove root account  </li> 
+<li> In Makefile setup PWDIR=/var/yp/etc  </li> 
+<li> Copy all required source files to /var/yp/etc (files are auto.home, auto.master, bootparams, ethers, group, hosts, ipnodes, netgroup, netmasks, networks, passwd, protocol, rpc, service, shadow, user_attr - note that this may not be same for everyone, like you)  </li> 
+<li> Convert these source files to ndbm format maps used by NIS. How? The ypinit calls make which uses Makefile in /var/yp and Makefile transform source files into ndbm format maps.  </li> 
+<li> Check /etc/nsswitch.conf file that looks how you want to look  </li> 
+<li> Fill /etc/hosts file with IP/names of all NIS servers  </li> 
+<li> Build new maps on master with : /usr/sbin/ypinit -m </li> 
+<li> If some of map files are not present you can get nonfatal error, deal with it according the situation.   </li> 
+<li> So ypinit will construct list of servers and run make which will call makedbm and create maps   </li> 
+<li> You can also copy /etc/nsswitch.nis to /etc/nsswitch.conf (if this works for your setup)  </li> 
+<li> There are three ways for start/stop NIS server:   </li> 
+  <ul>
+     <li> script /usr/lib/netsvc/yp/ypstart during boot process  </li> 
+     <li> svcadm enable/disable  </li> 
+     <li> ypstart, ypstop from CLI  </li> 
+  </ul>
+</ul>
+
+<p> Preparing Slave Server </p>
+
+<ul>
+<li> Add other NIS servers to /etc/hosts file  </li> 
+<li> First set it up as NIS client in order to get maps from master for the first time. Run : /usr/sbin/ypinit -c </li> 
+<li> You'll be prompted for list of NIS servers, enter name of local slave you are working on, then master, followed by other slaves.   </li> 
+<li> Start client with "svcadm enable -r svc:/network/nis/client"   </li> 
+<li> Make sure NIS is running, just restart with: ypstop ; ypstart  </li> 
+<li> Initialize machine as slave "ypinit -s nis_master_server"   </li> 
+</ul>
+
+<p> Preparing NIS client </p>
+
+<ul>
+<li> Add NIS servers to /etc/hosts file  </li> 
+<li> Make sure you populate /etc/defaultdomain with NIS domain name  </li> 
+<li> Reboot if needed, probably yes </li>
+<li> Run "/usr/sbin/ypinit -c"  </li> 
+<li> Start client with "svcadm enable -r svc:/network/nis/client"   </li> 
+<li> Add account to the bottom of /etc/passwd like +username  </li> 
+<li> The last file in /etc/passwd should be +:x:::::/no/shell  </li> 
+<li> Add + at the and of /etc/group file  </li> 
+<li> Add line to end of /etc/shadow file +username::::::::  </li> 
+<li> If required add machine to required netgroup  </li> 
+<li> Also if needed make sure autofs is running   </li> 
+</ul>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>

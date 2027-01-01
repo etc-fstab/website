@@ -1,0 +1,214 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="sendmail, unix, solaris, linux, system, administration, email, spam, mail, mta, msp">
+<title> Sendmail </title>
+</head>
+<body>
+
+<br>
+
+<a href="/index.htm"> Back to the main page </a> 
+<br /> 
+
+<h2><font color=blue> Sendmail </font></h2>
+
+<p>Everyone knows that Sendmail is huge and scary. But if someone explains you in details, you figure out you can master it. </p>
+
+<p>
+I don't work heavily with Sendmail, although I may in future. 
+So I write this article that can help me if I need to remind myself with some details about Sendmail 
+(hence this is more theoretical article with some examples on Solaris). 
+</p>
+<p>
+Most companies nowadays use Microsoft Exchange (for storing users' emails), but Sendmail is still present as relay between Exchanges. 
+There are tons of ways how this is implemented, like inbound and outbound relays, etc, etc. 
+</p>
+
+<p>Sendmail can work as MTA and MSP.  For each of them Sendmail uses separate configuration files and command line options. </p>
+<ul>
+<li> Mail Transfer Agent (receiving and processing emails that comes from other systems, listening on port TCP/25) </li>
+<li>Message Submission Process  (uses SMTP to submits emails from local users or cron jobs to defined MTA, which is usually MTA on same machine) </li>
+</ul>
+
+<h3> MTA (Mail Transfer Agent) </h3>
+
+<p>Here are sendmail processes on the test machine. </p>
+
+<table bgcolor=cccccc><tr><td><pre>
+> ps -ef | grep sendmail
+    root  4236 29935   0 08:54:37 pts/2       0:00 grep sendmail
+   smmsp   367     1   0   Sep 30 ?           0:03 /usr/lib/sendmail -Ac -q15m
+    <font color=red>root   362     1   0   Sep 30 ?           0:49 /usr/lib/sendmail -bd -q15m</font>
+</pre></td></tr></table>
+
+<p>I look at line with arguments "<b>-bd -q15m</b>". Things that tell me this is MTA process: </p>
+<ul>
+<li>Root is the owner of the process </li>
+<li>The switch <b>-b</b> defines operational mode and here is <b>d</b>, so <b>-bd</b> means the daemon listening on tcp/25 port for INCOMING emails </li>
+<li>Incoming emails that can't be delivered immediately, sendmail puts in the queue (directory /var/spool/mqueue), so <b>-q15m</b> says : try to re-deliver these emails every 15 minutes.</li>
+</ul>
+
+<p>The default configuration file for MTA is <b> sendmail.cf </b> (say the location may be in the directory /etc/mail/cf/cf/) </p>
+
+<p>Other files MTA is using are:</p>
+<ul>
+<li>/etc/mail/aliases (for distribution lists, emails to non-user accounts like root, etc)</li>
+<li>/etc/mail/local-host-names (list of domains and hostnames that are LOCAL for this MTA) </li>
+<li>/etc/mail/relay-domains (list of REMOTE domains that are okay to get relayed emails from this MTA) </li>
+<li>/etc/mail/mailertable (list of REMOTE domains that are okay to get forwarded emails from this MTA) </li>
+</ul>
+
+<p>So basically, when incoming email hits MTA, MTA think about it in 2 ways: </p>
+<ul>
+ <li>Is it for local domain? (/etc/mail/local-host-names) </li>
+ <li>Is it for remote domain? </li>
+    <ul>
+      <li>Remote domain I am responsible for (/etc/mail/mailertable) </li>
+      <li>Remote domain I just need to relay (/etc/mail/relay-domains) </li>
+    </ul>
+</ul>
+
+<h3> MSP (Mail Submission Process) </h3>
+
+<table bgcolor=cccccc><tr><td><pre>
+> ps -ef | grep sendmail
+    root  4236 29935   0 08:54:37 pts/2       0:00 grep sendmail
+   <font color=red>smmsp   367     1   0   Sep 30 ?           0:03 /usr/lib/sendmail -Ac -q15m</font>
+    root   362     1   0   Sep 30 ?           0:49 /usr/lib/sendmail -bd -q15m 
+</pre></td></tr></table>
+
+<p>I look at line with arguments "<b>-Ac -q15m</b>". Things that tell me this is MSP process: </p>
+<ul>
+<li> User smmsp is the owner of the process </li>
+<li> The switch <b> -Ac </b> tells sendmail to behave like MSP. </li>
+<li> The MSP sends newly created emails to MTA (most likely on the same machine), but for some reason this is not possible, the message is stored in /var/spool/clientmqueue. So <b>-q15m</b> says : check MTA availability every 15 minutes in order to clear the queue. Note: don't mix this with outgoing emails from MTA to outside of machine. </li>
+</ul>
+
+<p>The default configuration file for MSP is <b> submit.cf </b> (say the location may be in the directory /etc/mail/cf/cf/) </p>
+
+<p>The MSP and MTA is most likely same machine, but MTA can be different one. 
+Define MTA (for MSP) in the file submit.cf (see line like <b> D{MTAHost}[127.0.0.1] </b>) 
+</p>
+
+<h3> A life of newly created email </h3>
+<ul>
+<li>A new email is created (by user or by cron job) </li>
+<li>Sendmail runs process that is a MSP now </li>
+<li>Sendmail (in this case MSP) tries never loosing emails, so first copy message to /var/spool/clientmqueue directory </li>
+<li>After email is safely stored, MSP contact MTA (port tcp/25) </li>
+<li>If MTA is not available, MSP has -q15m, so try again in 15 min </li>
+<li>If MTA is okay, it gets email, stores it to /var/spool/mqueue directory and tries to send it further (to other MTA) </li>
+<li>Knowing that MTA stored email in its queue, the MSP removed that email from own <b> /var/spool/clientmqueue </b> </li>
+</ul>
+
+<h3> How MTA handles email   </h3>
+<ul>
+<li>	First choice is simple for MTA: is email local or not local. </li>
+<li>	LOCAL : Email is local if right side of email address [ right of @ ] matches: </li>
+  <ul>	
+   <li>The FQDN of machine itself </li>
+   <li>Hostname and domain names in the file /etc/mail/local-host-names </li>
+    <ul>
+      <li> The MTA sees a username (left part of email address) and asks /etc/aliases file if there is special action for this user </li>
+      <li> If not, MTA thinks this is user on the systems and email gets delivered to user's mailbox </li>
+    </ul>
+  </ul>
+<li>REMOTE : All other emails are not local, and MTA uses SMTP to route emails further </li>
+   <ul>
+   <li>The MTA does DNS lookup of email's host/domain [ right side of @ ] and request for MX record </li>
+   <li>The MTA uses SMTP to connect to that host (from MX record) </li>
+   <li>If MTA can't get MX record, the email is discarded  </li>
+   <li>After MTA sends email to remote MTA, the email is deleted from mail queue  </li>
+   <li>If remote MTA is not accessible, out MTA keeps email in mail queue (default is 5 days) and tries again and again (say every 1h if <b>-q1h</b>)  </li>
+   </ul>
+</ul>
+
+<h3> Configuration file </h3>
+
+<p>None nowadays is editing (sendmail|submit).cf file. Folks use macros to create .mc file and then run them through m4 program in order to create .cf file. </p>
+
+<p>Maybe like: </p>
+
+<table bgcolor=cccccc><tr><td><pre>
+m4 example.mc > example.cf
+cp example.cf sendmail.cf 
+</pre></td></tr></table> 
+
+<h3> More about LOCAL emails </h3>
+
+<p>
+The file <b> /etc/mail/local-host-names </b> has list of hosts/domains that are local for MTA. 
+This file used to be called sendmail.cw. 
+It's good it has been renamed; I guess people confuse this one with sendmail.cf. 
+So in order to use the file local-host-names, the feature <b> use_cw_file </b> is needed (now you know origin of this feature). 
+</p>
+
+<table bgcolor=cccccc><tr><td>
+FEATURE(`use_cw_file')
+</td></tr></table> 
+
+<h3> More about REMOTE emails </h3> 
+
+<p>There are two situations here: </p>
+<ul>
+<li>	Remote domain I am responsible for (/etc/mail/mailertable) </li>
+<li>	Remote domain I just need to relay (/etc/mail/relay-domains) </li>
+</ul>
+
+<u> Mailertable </u>
+
+<p>The mailertable file is database where you associate remote domain with physical (or virtual) machine, where email has to be forwarded. 
+Hence the <b> FEATURE(`mailertable') </b>is needed. </p>
+
+<p>So if MTA gets email for user1@etcfstab.com, it will forward it to machine matteo.lazyhunter.com (using SMTP).
+The <b> mailertable </b> file should has the line :  </p>
+
+<table bgcolor=cccccc><tr><td>
+googlyx.com &nbsp;&nbsp;&nbsp;&nbsp; smtp:matteo.lazyhunter.com
+</td></tr></table> 
+
+<p>Do not forget to create 'hash' type database from this text file. </p>
+
+<table bgcolor=cccccc><tr><td>
+makemap &nbsp; hash &nbsp; mailertable &nbsp; &lt; &nbsp; mailertable
+</td></tr></table> 
+
+<p>
+This is usually used when company acquires another company but still uses acquired domain to receive emails. 
+In above example, Lazyhunter acquired Googlux and accepts emails to the Googlux domain but sends them to email server in Lazyhunter domain.  
+</p> 
+
+<u> Relays </u> 
+
+<p>
+But what if acquired company is not integrated and still uses its own email server. In this case, we can relay emails to this server. 
+The file <b> relay-domains </b> should have: </p>
+
+<table bgcolor=cccccc><tr><td>
+etcfstab.com
+</td></tr></table> 
+
+<p>
+So now, email sent to user1@etcfstab.com will be relayed (by Lazyhunter email server) to email server responsible for etcfstab domain. 
+</p>
+
+<p>But <b> relay-domains </b> file is also used for outgoing relaying. If I add line .. </p>
+
+<table bgcolor=cccccc><tr><td>
+10.10.10
+</td></tr></table> 
+
+<p> .. this means that machines from this internal network are allowed to use our Sendmail to relay messages that are going out (to the Internet). </p>
+
+<img src="sendmail.jpg"> <br>
+ 
+
+<br>
+<a href="/index.htm"> Back to the main page </a>
+
+
+</body>
+</html>
+ 

@@ -1,0 +1,161 @@
+<html>
+
+<head>
+<meta name="description" content="ldap 389 directory server autofs nfs automount">
+<meta name="keywords" content="ldap, 389 directory server, redhat, oracle, linux, fedora, autofs, automount, ssh, key, nfs ">
+<title> Auto[mount|fs] with 389 Directory Server </title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2> Auto[mount|fs] with 389 Directory Server </h2>
+
+    
+<h3> NFS Server </h3>
+
+For this writing, the ZFS appliance hosts users' home directories.
+
+<table bgcolor=cccccc><tr><td><pre>
+# showmount -e zfs-storage | grep /export/home
+/export/home              (everyone)
+</pre></td></tr></table>
+
+<h4> AutoFS standalone configuration </h4>
+
+This is example of standalone AutoFS configuration on some server. 
+The main AutoFS file is <b> /etc/auto.master </b> and it refers to another file <b> /etc/auto.zfs-storage </b> 
+(this is Indirect Map which is used when mounting more filesystems with common path name prefix, like /home)
+
+<table bgcolor=cccccc><tr><td><pre>
+# cat /etc/auto.master
+/var/autofs/zfs-storage         /etc/auto.zfs-storage
+
+# cat /etc/auto.zfs-storage | grep home
+home        -vers=3,tcp     zfs-storage:/export/home
+</pre></td></tr></table>
+
+<h3> 389-ds Schema  </h3>
+
+The Autofs schema comes with default 389-ds installation and it's defines in 389-ds:/etc/dirsrv/slapd-389-ds/schema/60autofs.ldif
+
+<h3> Configuration of 389-ds  </h3>
+
+Simulate stand alone autofs configuration by creating OU (automountMap) that has "automount" entry. 
+This can be done via GUI, follow screenshots for creation OU (auto.master) and cn (/home).
+
+<br>
+<br>
+<img src="389-autofs1.jpg"> <br><br>
+<img src="389-autofs2.jpg"> <br><br>
+
+<table bgcolor=cccccc><tr><td><pre>
+[zare@389client ~]$ <b>ldapsearch -LLL -x -h 389-ds -b "dc=business,dc=com" objectclass="automountmap"</b>
+dn: <font color=red> ou=auto.master,ou=automount,dc=business,dc=com </font>
+ou: <font color=red> auto.master </font>
+objectClass: top
+objectClass: organizationalunit
+objectClass: automountmap
+
+dn: <font color=blue> ou=auto.home,ou=automount,dc=business,dc=com </font>
+ou: <font color=blue> auto.home </font>
+objectClass: top
+objectClass: organizationalunit
+objectClass: automountmap
+
+[zare@389client ~]$ <b>ldapsearch -LLL -x -h 389-ds -b "dc=business,dc=com" objectclass="automount"</b>
+dn: <font color=red> cn=/home,ou=auto.master,ou=automount,dc=business,dc=com </font>
+automountInformation: <font color=red> ldap:ou=auto.home,ou=automount,dc=business,dc=com </font>
+cn: /home
+objectClass: top
+objectClass: automount
+
+dn: <font color=blue> cn=*,ou=auto.home,ou=automount,dc=business,dc=com </font>
+automountInformation: <font color=blue> -fstype=nfs,rw,bg,intr,hard,nfsvers=3,tcp,noacl zfs-storage:/export/home/& </font>
+cn: *
+objectClass: top
+objectClass: automount
+</pre></td></tr></table>
+ 
+<h3> Client configuration  </h3>
+
+<h4> OL6 </h4>
+
+<ul>
+<li> A Ldap client can be configured with ... (say you can disable SELinux):</li>
+<table bgcolor=cccccc><tr><td><pre>
+	#yum -y install openldap-clients nss-pam-ldapd
+	#yum install authconfig
+	#authconfig --enableldap --enableldapauth --ldapserver=389-ds.business.com \
+	--ldapbasedn="dc=business,dc=com" --enablemkhomedir --update
+</pre></td></tr></table>
+<br><table bgcolor=cccccc><tr><td><pre>
+	# cat pam_ldap.conf | grep -v ^$ | grep -v ^#
+	base dc=business,dc=com
+	uri ldap://389-ds.business.com/
+	ssl no
+	tls_cacertdir /etc/openldap/cacerts
+	pam_password md5
+</pre></td></tr></table>
+<li> Comment all lines in the file /etc/auto.master </li>
+<li> /etc/nsswitch.conf file needs to have line "<b> automount: ldap </b>" </li>
+<li> The file <b> /etc/sysconfig/autofs </b> needs to read </li>
+<table bgcolor=cccccc><tr><td><pre>
+    MAP_OBJECT_CLASS="automountMap"
+    ENTRY_OBJECT_CLASS="automount"
+    MAP_ATTRIBUTE="ou"
+    ENTRY_ATTRIBUTE="cn"
+</pre></td></tr></table>
+<li> The file /etc/autofs_ldap_auth.conf needs to read </li>
+<table bgcolor=cccccc><tr><td><pre>
+    &lt;autofs_ldap_sasl_conf
+            usetls="yes"
+            tlsrequired="no"
+            authrequired="no"
+    /&gt;
+</pre></td></tr></table>
+</ul>
+
+ 
+
+To test, as root list info about configured automounter maps.
+
+<table bgcolor=cccccc><tr><td><pre>
+[root@389client /]# <b> automount -m </b>
+autofs dump map information
+===========================
+global options: none configured
+Mount point: /home
+source(s):
+  type: ldap
+  map: ldap:ou=auto.home,ou=automount,dc=business,dc=com
+  * | -fstype=nfs,rw,bg,intr,hard,nfsvers=3,tcp,noacl zfs-storage:/export/home/&
+</pre></td></tr></table>
+
+Another test is to SSH to a system.
+
+<table bgcolor=cccccc><tr><td><pre>
+zare@389client:~$ pwd
+/home/zare
+
+zare@389client:~$ df -h | grep home
+zfs-storage:/export/home/zare
+                      2.0T  2.0T   98G  96% /home/zare
+
+zare@389client:~$ mount | grep home
+zfs-storage:/export/home/zare on /home/zare type nfs (rw,intr,hard,nfsvers=3,tcp,noacl,sloppy,addr=10.x.x.x)
+</pre></td></tr></table>
+ 
+<h3> Password-less login  </h3>
+
+Thre is option to configure 389-ds to store users' public SSH keys.
+This work may not be needed in this case, since if a user has public keys in the file /home/&lt;username&gt;/.ssh/authorized_keys then user should be able to do password-less login. 
+
+<br><br>
+
+<a href="/index.htm"> Back to the main page </a><br>
+</body>
+</html>
+
+

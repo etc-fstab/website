@@ -1,0 +1,205 @@
+<html>
+          
+<head>
+<meta name="description" content="gitlab devops ci/cd linux ">
+<meta name="keywords" content="git, branch, gitlab, ci/cd, devops, source code">
+<title> GitLab CI/CD (shell executor example) </title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h1> GitLab CI/CD (shell executor example) </h1>
+
+<ul>
+  <li><a href='#Intro'>Brief introduction</a></li>
+  <li><a href='#gitlab-ci-yml'>.gitlab-ci.yml file </a></li>
+  <li><a href='#runner'>Gitlab runner</a></li>
+  <li><a href='#gitlab-server-cfg'>Gitlab server setup</a></li>
+  <li><a href='#gitlab-runner-cfg'>Gitlab runner setup</a></li>
+  <li><a href='#pipeline'>Pipeline</a></li>
+</ul>
+
+<h1 id="Intro"> Brief introduction </h1>
+
+<i>This page has very short and limited info, it's intended to be just quick "reminder" how to start with GitLab CI/CD (shell executor example). </i>
+<br><br>
+GitLab CI (Continuous Integration) and CD (Continuous Deployment) is GitLab service (this example is GitLab v14.0.1 on-prem), 
+this service in general builds, tests, deploys/delivers a "software/app" when a code is pused to GiLab. 
+<br>
+Scripts for building, testing, etc. are basically "jobs", jobs can be grouped in "stages" (run in specified order), 
+andf this is a pipeline. 
+
+<h2 id="gitlab-ci-yml">The file .gitlab-ci.yml</h2>
+
+GitLab offeres Auto DevOps (doesn't required this file), but if you want own CI/CD, this file has to be used.
+<br>
+The file .gitlab-ci.yml is CI/CD configuration, and has to be placed in the root of your gitlab repository (or project). 
+
+<h2 id="runner">GitLab Runner</h2>
+
+GitLab Runner application works with GitLab CI/CD to run jobs in a pipeline. 
+It doesn't run on GitLab server, but on some other machine, here in this example we use OracleLinux 8. 
+
+<br><br>
+The gitlab-runner is installed via yum/dnf from repository. 
+<table bgcolor=cccccc><tr><td><pre>
+[runner_gitlab-runner]
+name=runner_gitlab-runner
+baseurl=https://packages.gitlab.com/runner/gitlab-runner/ol/8/$basearch
+repo_gpgcheck=1
+gpgcheck=1
+enabled=1
+gpgkey=https://packages.gitlab.com/runner/gitlab-runner/gpgkey
+       https://packages.gitlab.com/runner/gitlab-runner/gpgkey/runner-gitlab-runner-4C80FB51394521E9.pub.gpg
+sslverify=1
+sslcacert=/etc/pki/tls/certs/ca-bundle.crt
+metadata_expire=300
+</pre></td></tr></table>
+
+<br>
+The installed version of gitlab-runner is v15.5.1, with installation of dependencies like git, git-core, perl-Git and similar. 
+It also creates gitlab-runner user and group. At the end, verify that gitlab-runner service is enabled and running. 
+See "gitlab-runner --help" for many of its commands/options. 
+
+
+<h2 id="gitlab-server-cfg">GitLab server setup</h2>
+
+Via GitLab web page, go to your Project (git repo) - Settings - CI/CD. Do not enable Auto DevOps. 
+<br> Expand Runners section. See info how to "Set up a specific runner manually". 
+Note URL and registration token (ex. spjXy5TgxV13kTjVXA). 
+
+<h2 id="gitlab-runner-cfg">GitLab runner setup </h2>
+
+Now, register gitlab runner on OL8 machine. 
+
+<table bgcolor=cccccc><tr><td><pre>
+[root@my-ol8 ~]# <b>gitlab-runner register --url https://my-gitlab.domain.com/ --registration-token spjXy5TgxV13kTjVXA</b>
+
+Runtime platform        arch=x86_64 os=linux version=15.5.1
+Running in system-mode.
+
+Enter the GitLab instance URL (for example, https://gitlab.com/):
+[https://my-gitlab.domain.com/]: <i>press enter to accept defaults</i>
+Enter the registration token:
+[spjXy5TgxV13kTjVXA]:
+Enter a description for the runner:
+[my-ol8]:
+Enter tags for the runner (comma-separated):
+<i>test, dev, qa (just some examples)</i>
+Enter optional maintenance note for the runner:
+<i>Runner for testing</i>
+Registering runner... succeeded    runner=spjXy_5T
+Enter an executor: ssh, virtualbox, instance, kubernetes, docker-ssh, parallels, shell, docker+machine, docker:
+<i>shell</i>
+Runner registered successfully. Feel free to start it, but if it's running already the config should be automatically reloaded!
+
+Configuration (with the authentication token) was saved in "/etc/gitlab-runner/config.toml"
+</pre></td></tr></table>
+
+<br>
+This runner now shows in GitLab server, Runners section, as "Available specific runners". 
+<br><br>
+Here <b>shell</b> executor is used, so OL8 machine will run jobs' scripts in the OS shell. 
+If we use docker executor, then OL8 will need to have Docker installed, and will run jobs inside containers.
+
+<br><br>The runner cfg file is /etc/gitlab-runner/config.toml. 
+
+<table bgcolor=cccccc><tr><td><pre>
+log_level = "debug"
+log_format = "text"
+concurrent = 1
+check_interval = 0
+
+[session_server]
+  session_timeout = 1800
+
+[[runners]]
+  name = "my-ol8.domain.com"
+  url = "https://my-gitlab.domain.com/"
+  id = 2832
+  token = "nwBZK1JS15netcL5aUrd"
+  token_obtained_at = 2022-11-18T16:46:47Z
+  token_expires_at = 0001-01-01T00:00:00Z
+  executor = "shell"
+</pre></td></tr></table>
+
+<br>
+The file can be manually edited, restart gitlab-runner service after edit, make sure it starts. 
+If not, must be some errors in toml file. 
+
+<h2 id="pipeline">Pipeline</h2>
+
+This is for shell executor. 
+<br>
+Gitlab runner (OL8) checks out code (it's some Ansible role) repo inside local directory /builds/some-tmp-name/group/project 
+(Example: <i> /builds/nwBZK1JS/0/LabOps/test-admin </i>), and tries to cd into it. 
+<br> From there it tries to run scripts with any arguments passed to it.
+<br><br>
+This is .gitlab-ci.yml file (simple example) with three stages, where only test stage (has two jobs) does some linting (of Ansible role code). 
+As per this code, the OL8 machine (runner) has python virtual environment, that we use for both yamllint and ansible-lint.  
+
+<table bgcolor=cccccc><tr><td><pre>
+---
+# GitLab predefined variables
+# https://docs.gitlab.com/ee/ci/variables/predefined_variables.html
+# Keywords for .gitlab-ci.yml
+# https://docs.gitlab.com/ee/ci/yaml/
+
+stages:
+  - <font color=blue>build
+  - test
+  - deploy</font>
+
+build-job:
+  stage: <font color=blue>build</font>
+  before_script:
+    - echo "My on-prem GitLab server version is $CI_SERVER_VERSION_MAJOR"
+    - echo "My GitLab project/repo is $CI_PROJECT_TITLE"
+    - echo "My Runner version is $CI_RUNNER_VERSION"
+  script:
+    - echo "Nothing to build!"
+
+yamllint-job:
+  stage: <font color=blue>test</font>
+  script:
+    - echo "Start my python virtual environment ..."
+    - source /python-venv/molecule/bin/activate
+    - echo "Start yamllint ..."
+    - yamllint .
+    - echo "Done with yamllint ..."
+
+ansible-lint-job:
+  stage: <font color=blue>test</font>
+  script:
+    - echo "Start again my python virtual environment ..."
+    - source /python-venv/molecule/bin/activate
+    - echo "Start ansible-lint ..."
+    - ansible-lint .
+    - echo "Done with ansible-lint ..."
+
+deploy-job:
+  stage: <font color=blue>deploy</font>
+  script:
+    - echo "Nothing to deploy ..."
+...
+</pre></td></tr></table>
+
+<br><br>
+This is when test job, linting check failed.
+<br>
+<img src="gitlab-ci-cd-job-fails.jpg">
+
+<br><br>
+See errors, correct then, git add/commit, git psuh, and this is passed pipeline. 
+<br>
+<img src="gitlab-ci-cd-passed-pipeline.jpg">
+
+<br><br>
+From this beginning, more advanced work can be done. 
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+</body>
+</html>

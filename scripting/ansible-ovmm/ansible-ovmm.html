@@ -1,0 +1,222 @@
+<html>
+          
+<head>
+<meta name="description" content="oracle cloud unix linux ansible ">
+<meta name="keywords" content="git, oracle, cloud, ansible, automation, linux">
+<title> Lifecycle management of a VM in OVMM pool using Ansible </title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h1> Lifecycle management of a VM in OVMM pool using Ansible </h1>
+<ul>
+<li><a href='#intro'>Intro</a></li>
+<li><a href='#installation'>Installation </a></li>
+<li><a href='#playbook'>Playbook </a></li>
+<li><a href='#create-vm'>Create a VM </a></li>
+ <ul class='toc-indentation'>
+   <li><a href='#idempotency'>Idempotency</a></li>
+ </ul>
+<li><a href='#delete-vm'>Delete a VM  </a></li>
+<li><a href='#startstop-vm'>Start and stop a VM </a></li>
+</ul>
+
+
+<h2 id='intro'> Intro </h2> 
+
+The custom Ansible module for this has been developed by Oracle.
+
+
+<h2 id='installation'> Installation </h2> 
+
+Download from  <a href="https://www.oracle.com/technetwork/server-storage/vm/downloads/ovm-tools-3604795.html"> OTN </a> 
+
+Ansible checks for the custom module in "library" subdirectory of the directory where a playbook is stored, hence place ovmm_vm.py in that location. 
+
+
+<h2 id='playbook'> Playbook </h2> 
+
+The playbook (named ca-zdudic3_present.yml) for a VM (named ca-zdudic3) to be present is:
+
+<pre><font color=blue>
+---
+- name: Create a VM on hw-ovm-pool pool
+  # no need to use inventory,
+  # this is host from where you run this playbook
+  hosts: localhost
+ 
+  tasks:
+ 
+    - name: Create a Virtual Machine
+      ovmm_vm:
+        state: present
+        name: ca-zdudic3
+        ovm_user: ovmm_user
+        ovm_pass: password
+        ovm_host: ovm-manager.company.com  # this is OVM Manager
+        ovm_port: 7002
+        server_pool: hw-ovm-pool # create in this pool
+        repository: HQ-Main
+        memory: 2048
+        vcpu_cores: 1
+        boot_order: PXE
+        networks: ['VLAN 318']  # make sure to use desired vlan
+        # root disk = 10G and second one 1G
+        disks: [['ca-zdudic3.img', 10737418240, 'HQ-Main'], ['ca-zdudic3_u01.img', 1073741824, 'HQ-Main']]
+ 
+      register: testout
+ 
+    - name: dump test output
+      debug:
+        msg: '{{ testout }}'
+</font></pre>
+
+
+<h2 id='create-vm'> Create a VM </h2> 
+
+Run the playbook to create a VM. The command is : 
+
+<pre>
+<b> <font color=red> ansible-playbook ca-zdudic3_present.yml </font></b>
+</pre>
+
+Warning about inventory can be ignored.  Expect to see this output.
+
+<pre><font color=blue>
+PLAY [Create a VM on hw-ovm-pool]
+*************************
+TASK [Gathering Facts]
+*************************************************
+ok: [localhost]
+TASK [Create a Virtual Machine]
+**************************************************
+changed: [localhost]
+TASK [dump test output]
+********************************************
+ok: [localhost] => {
+    "msg": {
+        "changed": true,
+        "failed": false,
+        "msg": "VM created",
+        "warnings": [
+            "Module did not set no_log for ovm_pass"
+        ]
+    }
+}
+ 
+PLAY RECAP
+**********************************************
+localhost       : ok=3    changed=1    unreachable=0    failed=0
+
+</font></pre>
+
+The VM is created.
+
+<br><br><img src="vmcreated1.png"><br><br>
+
+This description is automatically created.
+
+<br><br><img src="vmcreated2.png"><br>
+<br><br><img src="vmcreated3.png"><br>
+
+<h3 id='idempotency'> Idempotency </h3>
+
+An operation is idempotent if the result of performing it once is exactly the same as the result of performing it repeatedly without any intervening actions.
+<br>
+Run again
+
+<pre>
+<b> <font color=red> ansible-playbook ca-zdudic3_present.yml </font> </b> 
+</pre>
+
+it reads that the VM exist, reports its ID, and nothing has been changed.
+
+<pre><font color=blue>
+TASK [dump test output]
+*********************************
+ok: [localhost] => {
+    "msg": {
+        "changed": false,
+        "failed": false,
+        "msg": "VM exists and has id 0004fb0000060000f27871ab06175683",
+        "warnings": [
+            "Module did not set no_log for ovm_pass"
+        ]
+    }
+}
+ 
+PLAY RECAP
+*****************************************************************
+localhost       ok=3    changed=0    unreachable=0    failed=0
+</font></pre>
+
+
+<h2 id='delete-vm'> Delete a VM </h2> 
+
+The playbook for deleting a VM is:
+
+<pre><font color=blue>
+---
+- name: Delete a VM from hw-ovm-pool
+  hosts: localhost
+ 
+  tasks:
+ 
+    - name: Delete a Virtual Machine
+      ovmm_vm:
+        state: absent  
+        name: ca-zdudic3
+        ovm_user: ovmm_user
+        ovm_pass: password
+        ovm_host: ovm-manager.company.com
+        ovm_port: 7002
+ 
+      register: testout
+ 
+    - name: dump test output
+      debug:
+        msg: '{{ testout }}'
+
+</font></pre>
+
+Delete VM with command 
+
+<pre>
+<b> <font color=red> ansible-playbook  ca-zdudic3_delete.yml </font> </b>
+</pre>
+
+and result is
+
+<pre><font color=blue>
+ok: [localhost] => {
+    "msg": {
+        "changed": true,
+        "failed": false,
+        "msg": "VM Deleted",
+        "warnings": [
+            "Module did not set no_log for ovm_pass"
+        ]
+    }
+}
+</font></pre>
+<br><img src="vmdeleted1.png"><br><br>
+
+Run playbook again, and it's reported that  <font color=red> "VM doesn't exist" </font>
+
+
+<h2 id='startstop-vm'> Start and stop a VM </h2> 
+
+
+
+Playbooks for start and stop of the VM is like the one for deletion,except "state" is start and stop. 
+
+
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+</body>
+</html>
+
+

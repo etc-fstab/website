@@ -1,0 +1,350 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="dirvish, config, file, backup, web site, unix, solaris, linux, system, administration">
+<title> dirvish - script and config  </title>
+</head>
+
+<body>
+
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> Dirvish script and config file </font></h2>
+
+<h3>About Dirvish Main configuration script</h3>
+<pre>
+Master conf file for Dirvish is <b>/opt/csw/etc/dirvish/master.conf</b> (if you install Dirvish using pkg-get, this is most likely location). 
+
+Check dirvish.org for man pages about this conf file. 
+
+Most commonly used options for master.conf are: 
+
+<b><i> bank </i></b> : defines path to dirs containing vaults (FS), supports multiple banks
+
+<b><i> client </i></b> : specify client to backup (Usually, it's localhost in /opt/csw/etc/dirvish/master.conf and remote machine [that is backed up] in $VAULT/dirvish/default.conf) 
+
+<b><i> exclude </i></b> : what you want to exclude, maybe logs, lost+found, etc. 
+
+<b><i> expire-default </i></b>  : works if 'expire' is not used (see man page). This tells how long you want to keep backup.
+
+<b><i> expire-rules </i></b>  : tells rules for expiration.  
+
+<b><i> image-default </i></b>  : tells default image name, if you have one image per day, say your name is like: %Y-%m-%d
+
+<b><i> image-perm </i></b>  : tells image permissions, by default is 755
+
+<b><i> index </i></b>  : created index file containing list of all files in image, also defines how to compress it, like with gzip
+
+<b><i> meta-perm </i></b>  : tells permission of image meta-data files (this is security concern since logs have file names and they can have some sensitive info)
+
+<b><i> stats </i></b>  : rsync will report transfer statistics, 0 = yes
+
+<b><i> summary </i></b>  : short(default)/long summary format 
+
+<b><i> xdev </i></b>  : don't cross FS mount points 
+
+Example: 
+<table bgcolor=cccccc><tr><td><pre>
+/opt/csw/etc/dirvish&gt; cat master.conf
+# Master configuration file
+# For OS backup
+
+# Banks should be defined on different lines
+bank:
+        /backup/bankOS
+
+# Don't cross FS mount points 
+xdev: 1 
+
+# Create index file and compress it
+index: gzip
+
+# Try to handle sparse files efficiently
+sparse: 1
+
+# Secure (meta)-data
+image-perm: 700
+meta-perm: 600
+
+# Image name
+image-default: %Y-%m-%d-%Hh
+
+# Exclude temp files we really do not need to backup 
+exclude:
+        **/var/log/**
+        **/var/tmp/**
+        **/var/cron/*log
+        **/var/svc/log/**
+
+# Default expiration time, keep images for 10 days
+expire-default: +10 days
+
+# Expiration strategy
+expire-rule:
+        hr { 5-20 }                             +2 days
+        wd { 6 }                                +1 month
+        wd { 6 } md { 22-28 }                   +3 months
+        wd { 6 } md { 22-28 } mo { 6 }          +12 months
+        wd { 6 } md { 22-28 } mo { 12 }         never
+
+# Default client (=hostname) 
+client: hostname 
+</pre></td></tr></table>
+Let me explain more the expiration strategy.
+Note: just example for better understanding, don't buy the story for your production environment. 
+
+hr { 5-20 }                             +2 days      ---&gt; images taken between 5-20 h (any day) are kept only 2 days 
+wd { 6 }                                +1 month     ---&gt; images taken any other Fridays are kept 1 month
+wd { 6 } md { 22-28 }                   +3 months    ---&gt; images taken on last Friday (all other months) are kept 3 months 
+wd { 6 } md { 22-28 } mo { 6 }          +12 months   ---&gt; images taken on last Friday in June are kept 12 months  
+wd { 6 } md { 22-28 } mo { 12 }         never        ---&gt; images taken on last Friday in December are kept forever
+
+You see that the days of the week are numbered 1-Sunday .... 7-Saturday
+
+This calendar can help for better understanding of expiration strategy.
+
+<table border=1>
+
+<tr>
+<td>
+<table> 
+<tr><td>Jan</td>
+<tr><td>1</td> <td>2</td> <td>3</td> <td>4</td> <td>5</td> <td bgcolor=silver>6</td> <td>7</td></tr> 
+<tr><td>8</td> <td>9</td> <td>10</td> <td>11</td> <td>12</td> <td bgcolor=silver>13</td> <td>14</td></tr> 
+<tr><td>15</td> <td>16</td> <td>17</td> <td>18</td> <td>19</td> <td bgcolor=silver>20</td> <td>21</td></tr> 
+<tr><td>22</td> <td>23</td> <td>24</td> <td>25</td> <td>26</td> <td bgcolor=yellow>27</td> <td>28</td></tr> 
+<tr><td>29</td> <td>30</td> <td>31</td>
+</table>
+</td>
+<td>
+<table> 
+<tr><td>Feb</td>
+<tr><td>1</td> <td>2</td> <td>3</td> <td>4</td> <td>5</td> <td bgcolor=silver>6</td> <td>7</td></tr> 
+<tr><td>8</td> <td>9</td> <td>10</td> <td>11</td> <td>12</td> <td bgcolor=silver>13</td> <td>14</td></tr> 
+<tr><td>15</td> <td>16</td> <td>17</td> <td>18</td> <td>19</td> <td bgcolor=silver>20</td> <td>21</td></tr> 
+<tr><td>22</td> <td>23</td> <td>24</td> <td>25</td> <td>26</td> <td bgcolor=yellow>27</td> <td>28</td></tr> 
+<tr><td>29</td>
+</table>
+</td>
+<td>
+<table> 
+<tr><td>Mar</td>
+<tr><td>1</td> <td>2</td> <td>3</td> <td>4</td> <td>5</td> <td bgcolor=silver>6</td> <td>7</td></tr> 
+<tr><td>8</td> <td>9</td> <td>10</td> <td>11</td> <td>12</td> <td bgcolor=silver>13</td> <td>14</td></tr> 
+<tr><td>15</td> <td>16</td> <td>17</td> <td>18</td> <td>19</td> <td bgcolor=silver>20</td> <td>21</td></tr> 
+<tr><td>22</td> <td>23</td> <td>24</td> <td>25</td> <td>26</td> <td bgcolor=yellow>27</td> <td>28</td></tr> 
+<tr><td>29</td> <td>30</td> <td>31</td>
+</table>
+</td>
+</tr>
+
+
+<tr>
+<td>
+<table> 
+<tr><td>Apr</td>
+<tr><td>1</td> <td>2</td> <td>3</td> <td>4</td> <td>5</td> <td bgcolor=silver>6</td> <td>7</td></tr> 
+<tr><td>8</td> <td>9</td> <td>10</td> <td>11</td> <td>12</td> <td bgcolor=silver>13</td> <td>14</td></tr> 
+<tr><td>15</td> <td>16</td> <td>17</td> <td>18</td> <td>19</td> <td bgcolor=silver>20</td> <td>21</td></tr> 
+<tr><td>22</td> <td>23</td> <td>24</td> <td>25</td> <td>26</td> <td bgcolor=yellow>27</td> <td>28</td></tr> 
+<tr><td>29</td> <td>30</td> 
+</table>
+</td>
+<td>
+<table> 
+<tr><td>May</td>
+<tr><td>1</td> <td>2</td> <td>3</td> <td>4</td> <td>5</td> <td bgcolor=silver>6</td> <td>7</td></tr> 
+<tr><td>8</td> <td>9</td> <td>10</td> <td>11</td> <td>12</td> <td bgcolor=silver>13</td> <td>14</td></tr> 
+<tr><td>15</td> <td>16</td> <td>17</td> <td>18</td> <td>19</td> <td bgcolor=silver>20</td> <td>21</td></tr> 
+<tr><td>22</td> <td>23</td> <td>24</td> <td>25</td> <td>26</td> <td bgcolor=yellow>27</td> <td>28</td></tr> 
+<tr><td>29</td> <td>30</td> <td>31</td>
+</table>
+</td>
+<td>
+<table> 
+<tr><td>Jun</td>
+<tr><td>1</td> <td>2</td> <td>3</td> <td>4</td> <td>5</td> <td bgcolor=silver>6</td> <td>7</td></tr> 
+<tr><td>8</td> <td>9</td> <td>10</td> <td>11</td> <td>12</td> <td bgcolor=silver>13</td> <td>14</td></tr> 
+<tr><td>15</td> <td>16</td> <td>17</td> <td>18</td> <td>19</td> <td bgcolor=silver>20</td> <td>21</td></tr> 
+<tr><td>22</td> <td>23</td> <td>24</td> <td>25</td> <td>26</td> <td bgcolor=cyan>27</td> <td>28</td></tr> 
+<tr><td>29</td> <td>30</td> 
+</table>
+</td>
+</tr>
+
+<tr>
+<td>
+<table> 
+<tr><td>Jul</td>
+<tr><td>1</td> <td>2</td> <td>3</td> <td>4</td> <td>5</td> <td bgcolor=silver>6</td> <td>7</td></tr> 
+<tr><td>8</td> <td>9</td> <td>10</td> <td>11</td> <td>12</td> <td bgcolor=silver>13</td> <td>14</td></tr> 
+<tr><td>15</td> <td>16</td> <td>17</td> <td>18</td> <td>19</td> <td bgcolor=silver>20</td> <td>21</td></tr> 
+<tr><td>22</td> <td>23</td> <td>24</td> <td>25</td> <td>26</td> <td bgcolor=yellow>27</td> <td>28</td></tr> 
+<tr><td>29</td> <td>30</td> <td>31</td>
+</table>
+</td>
+<td>
+<table> 
+<tr><td>Aug</td>
+<tr><td>1</td> <td>2</td> <td>3</td> <td>4</td> <td>5</td> <td bgcolor=silver>6</td> <td>7</td></tr> 
+<tr><td>8</td> <td>9</td> <td>10</td> <td>11</td> <td>12</td> <td bgcolor=silver>13</td> <td>14</td></tr> 
+<tr><td>15</td> <td>16</td> <td>17</td> <td>18</td> <td>19</td> <td bgcolor=silver>20</td> <td>21</td></tr> 
+<tr><td>22</td> <td>23</td> <td>24</td> <td>25</td> <td>26</td> <td bgcolor=yellow>27</td> <td>28</td></tr> 
+<tr><td>29</td> <td>30</td> <td>31</td>
+</table>
+</td>
+<td>
+<table> 
+<tr><td>Sep</td>
+<tr><td>1</td> <td>2</td> <td>3</td> <td>4</td> <td>5</td> <td bgcolor=silver>6</td> <td>7</td></tr> 
+<tr><td>8</td> <td>9</td> <td>10</td> <td>11</td> <td>12</td> <td bgcolor=silver>13</td> <td>14</td></tr> 
+<tr><td>15</td> <td>16</td> <td>17</td> <td>18</td> <td>19</td> <td bgcolor=silver>20</td> <td>21</td></tr> 
+<tr><td>22</td> <td>23</td> <td>24</td> <td>25</td> <td>26</td> <td bgcolor=yellow>27</td> <td>28</td></tr> 
+<tr><td>29</td> <td>30</td> 
+</table>
+</td>
+</tr>
+
+<tr>
+<td>
+<table> 
+<tr><td>Oct</td>
+<tr><td>1</td> <td>2</td> <td>3</td> <td>4</td> <td>5</td> <td bgcolor=silver>6</td> <td>7</td></tr> 
+<tr><td>8</td> <td>9</td> <td>10</td> <td>11</td> <td>12</td> <td bgcolor=silver>13</td> <td>14</td></tr> 
+<tr><td>15</td> <td>16</td> <td>17</td> <td>18</td> <td>19</td> <td bgcolor=silver>20</td> <td>21</td></tr> 
+<tr><td>22</td> <td>23</td> <td>24</td> <td>25</td> <td>26</td> <td bgcolor=yellow>27</td> <td>28</td></tr> 
+<tr><td>29</td> <td>30</td> <td>31</td>
+</table>
+</td>
+<td>
+<table> 
+<tr><td>Nov</td>
+<tr><td>1</td> <td>2</td> <td>3</td> <td>4</td> <td>5</td> <td bgcolor=silver>6</td> <td>7</td></tr> 
+<tr><td>8</td> <td>9</td> <td>10</td> <td>11</td> <td>12</td> <td bgcolor=silver>13</td> <td>14</td></tr> 
+<tr><td>15</td> <td>16</td> <td>17</td> <td>18</td> <td>19</td> <td bgcolor=silver>20</td> <td>21</td></tr> 
+<tr><td>22</td> <td>23</td> <td>24</td> <td>25</td> <td>26</td> <td bgcolor=yellow>27</td> <td>28</td></tr> 
+<tr><td>29</td> <td>30</td> 
+</table>
+</td>
+<td>
+<table> 
+<tr><td>Dec</td>
+<tr><td>1</td> <td>2</td> <td>3</td> <td>4</td> <td>5</td> <td bgcolor=silver>6</td> <td>7</td></tr> 
+<tr><td>8</td> <td>9</td> <td>10</td> <td>11</td> <td>12</td> <td bgcolor=silver>13</td> <td>14</td></tr> 
+<tr><td>15</td> <td>16</td> <td>17</td> <td>18</td> <td>19</td> <td bgcolor=silver>20</td> <td>21</td></tr> 
+<tr><td>22</td> <td>23</td> <td>24</td> <td>25</td> <td>26</td> <td bgcolor=red>27</td> <td>28</td></tr> 
+<tr><td>29</td> <td>30</td> <td>31</td>
+</table>
+</td>
+</tr>
+</table> 
+Note: the calendar is just for example as you can see it's not real proper layout. 
+<table border=1>
+<tr><td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; </td> <td> images taken between 5-20 h (any day) are kept only 2 days</td></tr>
+<tr><td bgcolor=silver> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td> <td> images taken any other Fridays are kept 1 month</td></tr>
+<tr><td bgcolor=yellow> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td> <td> images taken on last Friday (all other months) are kept 3 months </td></tr>
+<tr><td bgcolor=cyan> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td> <td> images taken on last Friday in June are kept 12 months </td></tr>
+<tr><td bgcolor=red>  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; </td><td>images taken on last Friday in December are kept forever</td></tr>
+</table>
+</pre>
+<h3> Vault (FS) configuration file </h3>
+<pre>
+Each vault has its own conf file, <b>$VAULT/dirvish/default.conf</b>   
+
+In $VAULT/dirvish/default.conf you may want to place "tree" for specific FS, pre/post scripts, and excluded directories for that FS.  
+
+It can look like this for /var
+<table bgcolor=cccccc><tr><td><pre>
+# client is remote host that is backed up on our dirvish server
+#
+# If there is no 'client' here, that means that we backup localhost's /var
+# In this case, client is specified in /opt/csw/etc/dirvish/master.conf
+client: remote_hostname
+
+# we backup client's /var FS
+tree:   /var
+exclude:
+        /tmp/**
+        /log/**
+        /cron/*log
+        /yp/ypxfr.log
+</pre></td></tr></table></pre>
+<h3>The command <i>dirvish</i></h3>
+<pre>
+The command dirvish creates a backup image of vault (FS). 
+
+The image is a directory containing: 
+
+- <b>transfer log</b> - output of pre/post commands and rsync log with modified files with statistics
+- <b>summary</b> - show how image was created and how to manage it
+- <b>tree</b> - copy of FS
+- <b>rsync_error</b> - if there is transfer error 
+
+Tips: 
+
+Check verion: 
+
+# <b>dirvish --version</b>
+dirvish version 1.2
+
+Create initial image from source FS (since there is no any reference image in this moment)
+
+# <b>dirvish --vault /var --init</b>
+ 
+See what would have happened if you run backup on FS /var:
+
+# <b>dirvish --vault /var --no-run</b>
+
+Basically dirvish reads config files: 
+
+1. /opt/csw/etc/dirvish/master.conf
+2. $VAULT/dirvish/default.conf
+</pre>
+<h3>The command <i>dirvish-expire</i></h3>
+<pre>
+The command dirvish-expire deletes expired images. 
+
+The command checks image's summary file and looks for field like "Expire: +2 days".
+
+If field says the image expired, the command will delete the image.  
+
+Tip: use <b>dirvish-expire --no-run</b> to see what would have happened, no real action will be performed. 
+
+# <b>dirvish-expire --no-run</b>
+Expiring images as of 2009-09-08 16:11:24
+VAULT:BRANCH    IMAGE           CREATED           EXPIRED
+root:default    2009-09-06-12h  2009-09-06 12:06  +2 days == 2009-09-08 12:01
+var:default     2009-09-06-12h  2009-09-06 12:08  +2 days == 2009-09-08 12:08
+
+During expiration, you can notice 'remove' command works hard to expire/delete the image. 
+
+# ps -ef
+rm -rf /backup/bank0/root/2009-09-06-12h/tree
+</pre>
+<h3>History file </h3>
+<pre>
+In the directory $VAULT/dirvish/ there is the file <b>default.hist</b>
+
+It gives you: image name, when it is created, image reference for this image (from where non changed files are copied) and when image will expire. 
+
+Something like this: 
+<table bgcolor=cccccc><tr><td><pre>
+#IMAGE  		CREATED 		REFERECE        EXPIRES 
+2009-09-03-18h  	2009-09-03 18:07:00     2009-09-03-13h  +1 month == 2009-10-03 18:06:14
+2009-09-03-23h  	2009-09-03 23:06:49     2009-09-03-18h  +1 month == 2009-10-03 23:06:02
+2009-09-04-00h  	2009-09-04 00:06:54     2009-09-03-23h  +10 days == 2009-09-14 00:06:12
+2009-09-04-06h  	2009-09-04 06:07:21     2009-09-04-00h  +2 days == 2009-09-06 06:06:37
+2009-09-04-12h  	2009-09-04 12:06:59     2009-09-04-06h  +2 days == 2009-09-06 12:06:14
+</pre></td></tr></table>
+</pre>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+
+</body>
+</html>

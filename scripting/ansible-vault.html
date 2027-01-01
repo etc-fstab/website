@@ -1,0 +1,139 @@
+<html>
+          
+<head>
+<meta name="description" content="oracle cloud unix linux ansible oci ldap">
+<meta name="keywords" content="git, oracle, cloud, ansible, vault, ansible vault, linux, playbook">
+<title> Ansible vault </title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h1> Ansible vault </h1>
+<ul>
+<li><a href='#intro'> Intro</a></li>
+<li><a href='#code'> Role code </a></li>
+<li><a href='#actions'> Actions </a></li>
+</ul>
+
+<h2 id='intro'> Intro </h2> 
+
+Ansible vault is used to encrypt variables and files. 
+The use case is that you want to have code in source code remote repo (ex. git), so secret/password are encrypted there. 
+<br> In this demo, we'll use vault to encrypt user's password.  
+
+<h2 id='code'> Role code </h2> 
+
+There is the role "user", which creates local user. 
+
+<br> The vars/main.yml contains user's password, example:
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+---
+mypassword: "$6$MShlKf---TGBeyVcMg.jEw4w7/"
+</pre></td></tr></tbody></table>
+
+<br> The tasks/main.yml reads role's tasks. The 2nd task uses variable 'mypassword'.
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+---
+- name: Add vault-group group
+  group:
+    name: vault-group
+    state: present
+    gid: 60000
+- name: Add user vault-user
+  user:
+    name: vault-user
+    uid: 600000
+    group: vault-group
+    comment: User to test ansible-vault
+    shell: /bin/bash
+    home: /tmp/vault-user
+    password: "{{ mypassword }}"
+</pre></td></tr></tbody></table>
+
+<h2 id='actions'> Actions </h2> 
+
+<h3> Creating hashed password </h3>
+
+This is one of ways to create hashed password (ex. my-passwd). 
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+$ ansible all -i localhost, -m debug -a "msg={{ 'my-passwd' | password_hash('sha512') }}"
+
+localhost | SUCCESS => {
+    "msg": "$6$F/h8ASFD5........oAGhASt/"
+}
+</pre></td></tr></tbody></table>
+
+<h3> Encrypt a file </h3>
+
+Example, encrypt variable main file, provide *vault* password. 
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+$ ansible-vault encrypt user/vars/main.yml
+
+New Vault password:  &lt; my-vault-passwd &gt;
+Confirm New Vault password: &lt; my-vault-passwd &gt;
+Encryption successful
+</pre></td></tr></tbody></table>
+
+<h3> Decrypt a file </h3>
+
+Example, decrypt variable main file, provide *vault* password. 
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+$ ansible-vault decrypt user/vars/main.yml
+
+Vault password: &lt; my-vault-passwd &gt;
+Decryption successful
+</pre></td></tr></tbody></table>
+
+<h3>  View encrypted file </h3>
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+  <tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+$ ansible-vault view user/vars/main.yml
+Vault password:
+</pre></td></tr></tbody></table>
+
+<h3>  Rekey (change encryption key) </h3>
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+$ ansible-vault rekey user/vars/main.yml
+Vault password:
+New Vault password:
+Confirm New Vault password:
+Rekey successful
+</pre></td></tr></tbody></table>
+
+<h3>  Edit encrypted file </h3>
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+$ ansible-vault edit user/vars/main.yml
+Vault password:
+</pre></td></tr></tbody></table>
+
+<h3>  Run playbook after files is encrypted </h3>
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+$ ansible-playbook -i inventory  user.yml --ask-vault-pass
+Vault password:
+</pre></td></tr></tbody></table>
+
+<h3> Run playbook with vault passwd in file </h3>
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+$ ansible-playbook -i inventory  user.yml --vault-password-file=.vault-secret
+</pre></td></tr></tbody></table>
+
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+</body>
+</html>

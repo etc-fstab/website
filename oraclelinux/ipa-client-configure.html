@@ -1,0 +1,70 @@
+<html>
+            
+<head>
+<meta name="description" content="unix solaris linux ">
+<meta name="keywords" content="Free IPA, LDAP, IdM, Identiry">
+<title> Configure FreeIPA v4.4 client  </title>
+</head>
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h1> Configure FreeIPA v4.4 client </h1>
+
+<h2> FreeIPA client </h2>
+
+Install ipa-client rpms and configure client with:
+<pre>
+<p style="border:1px;  border-style:solid; border-color:darkred; border-background:red; padding: 1em">
+# /usr/sbin/ipa-client-install --domain=dom.com --realm=DOM.COM --ntp-server=10.x.x.x
+</p>
+</pre>
+
+<h2> Automount </h2>
+
+Configure automount : 
+<pre>
+<p style="border:1px;  border-style:solid; border-color:darkred; border-background:red; padding: 1em">
+# ipa-client-automount --location=&lt;automount_location&gt;
+</p>
+</pre>
+
+Inspect the file /etc/nsswitch.conf since it's very possible that "automount:" is missing sss. If this is true, add it.
+<pre>
+<p style="border:1px;  border-style:solid; border-color:darkred; border-background:red; padding: 1em">
+automount:  files sss
+</p>
+</pre>
+And restart autofs service. 
+
+<br><br> Review SUDO and HBAC [host base access control] policy. 
+
+<h2> Re-enroll the client </h2>
+
+This is the use case:
+<ul>
+    <li> Host has been enrolled </li>
+    <li> Keytab file has been backed up </li>
+    <li> Host has been re-installed with the same name </li>
+    <li> Host has to be re-enrolled using saved keytab file </li>
+</ul>
+<pre>
+<p style="border:1px;  border-style:solid; border-color:darkred; border-background:red; padding: 1em">
+1] backup /etc/krb5.keytab to another host
+
+2] re-image the host, with same hostname and ipa-client RPM installed
+
+3] restore krb5.keytab to /root/
+
+4] run: 
+
+ipa-client-install --domain=dom.com --realm=DOM.COM --ntp-server=10.x.x.x --keytab /root/krb5.keytab --unattended
+</p>
+</pre>
+
+<br><br><a href="/index.htm"> Back to the main page </a><br><br>
+</body>
+</html>
+
+
+

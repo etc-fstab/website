@@ -1,0 +1,394 @@
+<html>
+    
+        
+<head>
+<meta name="description" content="unix solaris linux ">
+<meta name="keywords" content="oracle virtual box, linux, vagrant, devops">
+<title> Oracle Virtual Box on OL7.5 </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h1> Oracle Virtual Box on OL7.5 </h1>
+<ul>
+<li><a href='#InstallonOL7VM'>Install on OL7 VM</a></li>
+<li><a href='#Installonphysicalhardware,ol7.5'>Install on physical hardware, ol7.5 </a>
+ <ul class='toc-indentation'>
+   <li><a href='#VBoxManage'>VBoxManage</a>
+     <ul class='toc-indentation'>
+        <li><a href='#SupportedOS'>Supported OS</a></li>
+        <li><a href='#CreateaVM'>Create a VM</a></li>
+        <li><a href='#VMs properties'>VM's properties</a></li>
+        <li><a href='#Virtualnetworkadapter'>Virtual network adapter</a></li>
+        <li><a href='#AttachvirtualmediatoVM'>Attach virtual media to VM</a>
+           <ul class='toc-indentation'>
+              <li><a href='#Createnewvirtualharddisk'>Create new virtual hard disk</a></li>
+              <li><a href='#Addastoragecontroller'>Add a storage controller</a></li>
+              <li><a href='#Attachharddisktocontroller'>Attach hard disk to controller</a></li>
+           </ul>
+        <li><a href='#InstallguestOSintoVM'>Install guest OS into VM</a></li>
+        <li><a href='#ImportingVMVBoxtemplates'>Importing VM VBox templates</a></li>
+        <li><a href='#DeleteVM'>Delete VM</a></li>
+      </ul>
+   <li><a href='#GuestAdditionsSoftware'>Guest Additions Software</a></li>
+ </ul>
+</ul>
+
+
+<h2 id="InstallonOL7VM">Install on OL7 VM</h2>
+
+Install from yum repo, addson.
+<table bgcolor=cccccc><tr><td><pre>
+yum install VirtualBox-5.2
+</pre></td></tr></table>
+
+Configure the VBox
+<table bgcolor=cccccc><tr><td><pre>
+# <b> rcvboxdrv setup </b>
+vboxdrv.sh: Stopping VirtualBox services.
+vboxdrv.sh: Building VirtualBox kernel modules.
+vboxdrv.sh: Starting VirtualBox services. vboxdrv.sh: failed: <font color=red>Running VirtualBox in a Xen environment is not supported. 
+
+</font>
+</pre></td></tr></table>
+
+
+<h2 id="Installonphysicalhardware,ol7.5">Install on physical hardware, ol7.5 </h2>
+
+<ul>
+<li>OL7.5 installed with GUI</li>
+<li>Install software</li></ul>
+<table bgcolor=cccccc><tr><td><pre>
+yum install VirtualBox-5.2
+yum install gcc make perl
+yum install kernel-uek-devel
+</pre></td></tr></table>
+
+<ul><li>Configure</li></ul>
+<table bgcolor=cccccc><tr><td><pre>
+#<strong> rcvboxdrv setup</strong>
+vboxdrv.sh: Stopping VirtualBox services.
+vboxdrv.sh: Building VirtualBox kernel modules.
+vboxdrv.sh: Starting VirtualBox services.
+</pre></td></tr></table>
+
+<ul><li>Start VBox</li></ul><p>
+<table bgcolor=cccccc><tr><td><pre>
+# <strong>VirtualBox</strong>
+Qt FATAL: QXcbConnection: Could not connect to display
+Aborted (core dumped)
+</pre></td></tr></table>
+
+
+<ul>
+<li>Install VNC server (tigervnc-server-1.8.0-5.el7.x86_64)
+<li>Configure it</li>
+<li>Use vnc viewer to connect to vnc server </li>
+<li>Now you can start VBox, and see VirtualBox Manager</li>
+</ul>
+
+<img src="vbox.jpg" >
+
+<h3 id="VBoxManage">VBoxManage</h3>
+
+This is CLI manager.
+
+<table bgcolor=cccccc><tr><td><pre>
+# <strong>VBoxManage</strong>
+Oracle VM VirtualBox Command Line Management Interface Version 5.2.0
+Usage:
+VBoxManage [&lt;general option&gt;] &lt;command&gt;
+General Options:
+[-v|--version]            print version number and exit
+[-q|--nologo]          suppress the logo
+[--settingspw &lt;pw&gt;]       provide the settings password
+[--settingspwfile &lt;file&gt;] provide a file containing the settings password
+[@&lt;response-file&gt;]        load arguments from the given response file (bourne style)
+</pre></td></tr></table>
+
+<h4 id="SupportedOS">Supported OS</h4>
+
+<table bgcolor=cccccc><tr><td><pre>
+# <strong>VBoxManage list  ostypes | grep Description | grep Solaris</strong>
+Description: Oracle Solaris 10 5/09 and earlier (32-bit)
+Description: Oracle Solaris 10 5/09 and earlier (64-bit)
+...
+</pre></td></tr></table>
+
+We'll use Oracle_64 OS type.
+
+<h4 id="CreateaVM">Create a VM</h4>
+
+VM's name is only mandatory argument. 
+But we also want to register VM, which is importing VM's definition into VBox. 
+Also add os type. VM is still empty with no cpu. ram ,disk.
+
+<table bgcolor=cccccc><tr><td><pre>
+# <strong>VBoxManage createvm --name ca-zdudic3 --register --ostype Oracle_64</strong>
+Virtual machine 'ca-zdudic3' is created and registered.
+UUID: 2b373d3e-9d70-478a-b50f-f7209698e89a
+Settings file: '/root/VirtualBox VMs/ca-zdudic3/ca-zdudic3.vbox' (this XML file is created)
+</pre></td></tr></table>
+
+For example, edit VM via GUI, like adding description, and this XML file will be updated.
+
+<table bgcolor=cccccc><tr><td><pre>
+# <strong>VBoxManage list vms</strong>
+&quot;ca-zdudic3&quot; {2b373d3e-9d70-478a-b50f-f7209698e89a}</pre></td></tr></table>
+</pre></td></tr></table>
+
+<h4 id="VMs properties">VM's properties</h4>
+
+<table bgcolor=cccccc><tr><td><pre>
+# <strong>VBoxManage showvminfo ca-zdudic3</strong>
+Name:    ca-zdudic3
+Groups:          /
+Guest OS:        Oracle (64-bit)
+UUID:            2b373d3e-9d70-478a-b50f-f7209698e89a
+Config file:     /root/VirtualBox VMs/ca-zdudic3/ca-zdudic3.vbox
+Snapshot folder: /root/VirtualBox VMs/ca-zdudic3/Snapshots
+Log folder:      /root/VirtualBox VMs/ca-zdudic3/Logs
+Hardware UUID:   2b373d3e-9d70-478a-b50f-f7209698e89a
+Memory size:     128MB
+...
+</pre></td></tr></table>
+
+Modify VM, add more cpu/mem/vram.
+
+<table bgcolor=cccccc><tr><td><pre>
+# <strong>VBoxManage modifyvm  ca-zdudic3 --cpus 2 --memory 1024 --vram 256</strong>
+# <strong>VBoxManage showvminfo ca-zdudic3</strong>
+...
+Memory size:     1024MB
+VRAM size:     256MB
+Number of CPUs:  2
+</pre></td></tr></table>
+
+
+<h4 id="Virtualnetworkadapter">Virtual network adapter</h4>
+
+
+Common networking modes are:
+<table border="1">
+<tr>
+  <th></th>
+  <th>vm<->host</th>
+  <th>vm1<->vm2</th>
+  <th>vm->internet</th>
+  <th>vm<-internet</th>
+</tr>
+<tr align=center>
+  <td>host only </td>
+  <td>+ </td>
+  <td>+ </td>
+  <td>- </td>
+  <td>- </td>
+</tr>
+<tr align=center>
+  <td>internal </td>
+  <td>- </td>
+  <td>+ </td>
+  <td>- </td>
+  <td>- </td>
+</tr>
+<tr align=center>
+  <td>bridge </td>
+  <td>+ </td>
+  <td>+ </td>
+  <td>+ </td>
+  <td>+ </td>
+</tr>
+<tr align=center>
+  <td>NAT </td>
+  <td>- </td>
+  <td>- </td>
+  <td>+ </td>
+  <td>port forwarding </td>
+</tr>
+</table>
+
+Let's use bridge mode, this is host's interface.
+
+<table bgcolor=cccccc><tr><td><pre>
+# <strong>ip addr s enp1s0f0</strong>
+2: enp1s0f0: &lt;BROADCAST,MULTICAST,UP,LOWER_UP&gt; mtu 1500 qdisc mq state UP group default qlen 1000
+inet 10.211.11.10/21 brd 10.211.15.255 scope global noprefixroute dynamic enp1s0f0
+</pre></td></tr></table>
+
+Create VNIC on the VM, in bridge mode, in this example, vnic will get IP from DHCP server. 
+
+<table bgcolor=cccccc><tr><td><pre>
+# <strong>VBoxManage modifyvm ca-zdudic3  --nic1 bridged --bridgeadapter1 enp1s0f0</strong>
+# <strong>VBoxManage showvminfo ca-zdudic3 | grep &quot;NIC 1&quot;</strong>
+NIC 1:   MAC: 08002711AA17, Attachment: Bridged Interface 'enp1s0f0', Cable connected: on, 
+Trace: off (file: none), Type: 82540EM, Reported speed: 0 Mbps, Boot priority: 0, Promisc Policy: deny, Bandwidth group: none
+</pre></td></tr></table>
+
+<h4 id="AttachvirtualmediatoVM">Attach virtual media to VM</h4>
+
+<h5 id="Createnewvirtualharddisk"><u>Create new virtual hard disk</u></h5>
+
+
+Default is VDI, size in MB (12G here), variant is standard 
+(it's like sparce, small initial size that grows as usage increase).
+
+<table bgcolor=cccccc><tr><td><pre>
+# <strong>VBoxManage createhd --filename "/root/VirtualBox VMs/ca-zdudic3/ca-zdudic3.vdi" --size 12288 --variant Standard</strong>
+0%...10%...20%...30%...40%...50%...60%...70%...80%...90%...100%
+Medium created. UUID: e5ca1452-55e7-444a-9232-2cbe88592436
+</pre></td></tr></table>
+
+<h5 id="Addastoragecontroller"><u>Add a storage controller</u></h5>
+
+This storage controller will be used with previously created hard disk.
+
+<table bgcolor=cccccc><tr><td><pre>
+# <strong>VBoxManage storagectl ca-zdudic3 --name "SATA_controller" --add sata --bootable on</strong>
+</pre></td></tr></table>
+
+
+<h5 id="Attachharddisktocontroller"><u>Attach hard disk to controller</u></h5>
+
+
+At the end, attach disk to controller.
+
+<table bgcolor=cccccc><tr><td><pre>
+# <strong>VBoxManage storageattach ca-zdudic3 --storagectl SATA_controller --port 0 --type hdd --medium &quot;/root/VirtualBox VMs/ca-zdudic3/ca-zdudic3.vdi&quot;</strong>
+</pre></td></tr></table>
+
+SATA controller can have up to 30 hard disks, IDE controller can have 4 (one is usually DVD drive).
+
+<h4 id="InstallguestOSintoVM">Install guest OS into VM</h4>
+
+
+<p>Let's install ubuntu-18.04, hence first we need to attach iso image to SATA controller, use port 1. 
+The iso has been placed into /opt directory.
+
+<table bgcolor=cccccc><tr><td><pre>
+# <strong>VBoxManage storageattach ca-zdudic3 --storagectl SATA_controller --port 1 --type dvddrive --medium /opt/ubuntu-18.04-desktop-amd64.iso</strong>
+</pre></td></tr></table>
+
+
+Now start VM with this command, it starts GUI, so you can complete installation of ubuntu.
+
+<table bgcolor=cccccc><tr><td><pre>
+# <strong>VBoxManage startvm ca-zdudic3</strong> 
+</pre></td></tr></table>
+
+<br><br><img src="ubuntuinstall.jpg" >
+
+<br><br>The OS is installed, detach ISO and start using the VM. 
+
+<br><br><img src="newvm.jpg" >
+
+<br><br>To power it off.
+
+
+<table bgcolor=cccccc><tr><td><pre>
+# <strong>VBoxManage controlvm ca-zdudic3 poweroff</strong>
+0%...10%...20%...30%...40%...50%...60%...70%...80%...90%...100%
+</pre></td></tr></table>
+
+
+<h4 id="ImportingVMVBoxtemplates">Importing VM VBox templates</h4>
+
+Download some VBox template (DOC-1002902.ova), 
+check  <a href="http://www.oracle.com/technetwork/server-storage/linux/downloads/vm-for-hol-1896500.html" 
+
+target=_blank_>http://www.oracle.com/technetwork/server-storage/linux/downloads/vm-for-hol-1896500.html</a>
+
+<br><br>
+Do dry run and check output to get idea about options to use during import!
+
+<table bgcolor=cccccc><tr><td><pre>
+# <strong>VBoxManage import DOC-1002902.ova --dry-run</strong>
+0%...10%...20%...30%...40%...50%...60%...70%...80%...90%...100%
+Interpreting /opt/DOC-1002902.ova..
+OK.
+</pre></td></tr></table>
+
+<br>Now import it:
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b> VBoxManage import DOC-1002902.ova --vsys 0 --memory 8192 --cpus 2 --eula accept </b>
+
+0%...10%...20%...30%...40%...50%...60%...70%...80%...90%...100%
+Interpreting /opt/DOC-1002902.ova...
+OK.
+Disks:
+  vmdisk2 137438953472  -1  http://www.vmware.com/interfaces/specifications/vmdk.html#streamOptimized  
+  D  OC-1002902-disk1.vmdk   -1      -1
+
+Virtual system 0:
+ 0: Suggested OS type: &quot;Oracle_64&quot;
+    (change with &quot;--vsys 0 --ostype &lt;type&gt;&quot;; use &quot;list ostypes&quot; to list all possible values)
+ 1: Suggested VM name &quot;DOC-1002902&quot;
+    (change with &quot;--vsys 0 --vmname &lt;name&gt;&quot;)
+ 2: Product (ignored): Docker
+ 3: Vendor (ignored): Oracle
+ 4: Version (ignored): 1.10
+ 5: ProductUrl (ignored): https://community.oracle.com/docs/DOC-1002902
+ 6: VendorUrl (ignored): http://oracle.com
+ 7: Description &quot;arn how to customize a Docker container image and use it to instantiate application 
+    instances across different Linux servers. 
+    This article describes how to create a Dockerfile, how to allocate runtime resources to containers, 
+   and how to establish a communication channel between two containers 
+  (for example, between web server and database containers).&quot;
+    (change with &quot;--vsys 0 --description &lt;desc&gt;&quot;)
+ 8: End-user license agreement (accepted)
+ 9: No. of CPUs specified with --cpus: 2
+10: Guest memory specified with --memory: 8192 MB
+11: Sound card (appliance expects &quot;&quot;, can change on import)
+    (disable with &quot;--vsys 0 --unit 11 --ignore&quot;)
+12: USB controller
+    (disable with &quot;--vsys 0 --unit 12 --ignore&quot;)
+13: Network adapter: orig NAT, config 6, extra slot=0;type=NAT
+14: CD-ROM
+    (disable with &quot;--vsys 0 --unit 14 --ignore&quot;)
+15: IDE controller, type PIIX4
+    (disable with &quot;--vsys 0 --unit 15 --ignore&quot;)
+16: IDE controller, type PIIX4
+    (disable with &quot;--vsys 0 --unit 16 --ignore&quot;)
+17: SATA controller, type AHCI
+    (disable with &quot;--vsys 0 --unit 17 --ignore&quot;)
+18: Hard disk image: source image=DOC-1002902-disk1.vmdk, 
+   target path=/root/VirtualBox VMs/DOC-1002902/DOC-1002902-disk1.vmdk, controller=17;channel=0
+    (change target path with &quot;--vsys 0 --unit 18 --disk path&quot;;
+    disable with &quot;--vsys 0 --unit 18 --ignore&quot;)
+0%...10%...20%...30%...40%...50%...60%...70%...80%...90%...100%
+Successfully imported the appliance.
+</pre></td></tr></table>
+
+Now you can start the VM.
+
+<br><br><img src="secondvm.jpg" >
+
+<h4 id="DeleteVM">Delete VM</h4>
+
+Power off, unregistered and delete.
+
+<table bgcolor=cccccc><tr><td><pre>
+# VBoxManage controlvm  "gettingstartedvagrant_default_1535393838184_70910" poweroff
+0%...10%...20%...30%...40%...50%...60%...70%...80%...90%...100%
+
+# VBoxManage unregistervm --delete  "gettingstartedvagrant_default_1535393838184_70910"
+0%...10%...20%...30%...40%...50%...60%...70%...80%...90%...100%
+</pre></td></tr></table>
+
+
+<h3 id="GuestAdditionsSoftware">Guest Additions Software</h3>
+
+Comes with VBox in the file /usr/share/virtualbox/VBoxGuestAdditions.iso
+
+<br><br><a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>
+
+
+

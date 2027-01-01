@@ -1,0 +1,37 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="nis, yp, bind, map, unix, solaris, linux, system, administration">
+<title> Getting NIS map info </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h3><font colot=blue> Getting NIS map information </font> </h3>
+
+<ul> 
+
+<li> List of all values in a map - <i> ypcat map_name  </i> </li>
+<li> List both key and value in a map - <i> ypcat -k map_name </i></li>
+<li> List all map nicknames - any of below </li>
+ <ul>
+  <li> <i> ypcat -x </i></li>
+  <li> <i> ypmatch -x </i></li>
+  <li> <i> ypwhich -x </i></li>
+ </ul>
+<li> List all maps and their master - <i>  ypwhich -m </i></li>
+<li> To match a key with a entry in a map - <i> ypmatch key map_name (example: <font color=blue> ypmatch username passwd </font>) </i></li>
+<li> Searching for item, try - <i> ypcat map_name | grep item (example: <font color=blue> ypcat netgroup | grep hostname </font>) </i></li>
+
+</ul>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>

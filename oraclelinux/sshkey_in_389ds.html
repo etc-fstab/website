@@ -1,0 +1,158 @@
+<html>
+
+<head>
+<meta name="description" content="ldap 389 directory server ssh key">
+<meta name="keywords" content="ldap, 389 directory server, redhat, oracle, linux, ssh, key, nfs ">
+<title> SSH Key in 389 Directory Server </title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2> SSH Key in  389 Directory Server </h2>
+
+    
+<h3> Server </h3>
+
+Schema is defined in the file 98openssh-ldap.ldif and placed in directory /etc/dirsrv/slapd-389-ds/schema/
+
+<table bgcolor=cccccc><tr><td><pre>
+# openssh-ldap schema for 389
+# note, it's bit different then for openldap
+dn: cn=schema
+#
+attributetypes: ( 1.3.6.1.4.1.24552.500.1.1.1.13
+        NAME 'sshPublicKey'
+        DESC 'MANDATORY: OpenSSH Public key'
+        EQUALITY octetStringMatch
+        SYNTAX 1.3.6.1.4.1.1466.115.121.1.40
+        )
+#
+objectclasses: ( 1.3.6.1.4.1.24552.500.1.1.2.0
+        NAME 'ldapPublicKey' SUP top AUXILIARY
+        DESC 'MANDATORY: OpenSSH LPK objectclass'
+        MUST uid
+        MAY sshPublicKey
+        )
+</pre></td></tr></table>
+
+<br>
+Verify ownership and permissions.
+
+<table bgcolor=cccccc><tr><td><pre>
+[root@389-ds schema]# chown ldapadmin:ldapadmin 98openssh-ldap.ldif ; chmod 440 98openssh-ldap.ldif
+</pre></td></tr></table>
+
+<br>
+Restart dirsrv service.
+
+<table bgcolor=cccccc><tr><td><pre>
+[root@389-ds schema]# service dirsrv restart
+Shutting down dirsrv:
+    ca-eval-389-1...                [  OK  ]
+Starting dirsrv:
+    ca-eval-389-1...                [  OK  ]
+</pre></td></tr></table>
+
+<br>
+Or
+
+<table bgcolor=cccccc><tr><td><pre>
+[root@389-ds schema]# systemctl restart dirsrv.target
+[root@389-ds schema]# systemctl status dirsrv.target
+  dirsrv.target - 389 Directory Server
+   Loaded: loaded (/usr/lib/systemd/system/dirsrv.target; enabled; vendor preset: disabled)
+   Active: active since Fri 2016-05-13 11:47:22 PDT; 2s ago
+May 13 11:47:22 389-ds systemd[1]: Reached target 389 Directory Server.
+May 13 11:47:22 389-ds systemd[1]: Starting 389 Directory Server.
+</pre></td></tr></table>
+
+<br>Relogin to the Console is needed in order to see new ObjectClasses and Attributes.
+<br><br>
+<img src="sshkey-389ds-1.jpg"> <br><br>
+<img src="sshkey-389ds-2.jpg"> <br><br>
+
+<br>User's keys can be added via the GUI, first add ObjectClass, then add Attribute.  
+<br><br>
+<img src="sshkey-389ds-3.jpg"> <br><br>
+<img src="sshkey-389ds-4.jpg"> <br><br>
+
+<br>A user's key can also be added via CLI, for example create file username-changesshkey.ldif that reads:
+
+<table bgcolor=cccccc><tr><td><pre>
+dn: uid=zare,l=amer,dc=business,dc=com
+changeType: modify
+add: sshPublicKey
+sshPublicKey: ssh-rsa AAAAB3NzaC1yc2EAAAABIwAAAQEAwXSh2Ho6ujRA7vEL.......Tu1dKm0twFcj+bb611moU1Ynw== zare@server1
+sshPublicKey: ssh-rsa AAAAB3NzaC1yc2EAAAABJQAAAIEA+iO5Ujd+uYhW9PBNy.........OrnhB+O6Ets59Ad/O8= rsa-key-20150217
+</pre></td></tr></table>
+
+<br>And modify ldap entry by running the command:
+ 
+
+<table bgcolor=cccccc><tr><td><pre>
+[root@389-ds tmp]# ldapmodify -x -W -D "cn=Directory Manager" -f username-changesshkey.ldif
+Enter LDAP Password:
+modifying entry "uid=zare,l=amer,dc=business,dc=com"
+</pre></td></tr></table>
+
+
+<h3> Client </h3>
+
+RPMs needed for client: openldap-clients, pam_ldap, openldap, nss-pam-ldapd, arp-util-ldap, openldap-devel.
+Use comamnd "authconfig" to configure authentication resources.
+
+<table bgcolor=cccccc><tr><td><pre>
+# yum install authconfig
+# authconfig --enableldap --enableldapauth --ldapserver=389-ds.business.com --ldapbasedn="dc=business,dc=com" --enablemkhomedir --update
+</pre></td></tr></table>
+
+<br>The /etc/openldap/ldap.conf needs:
+
+<table bgcolor=cccccc><tr><td><pre>
+BASE    dc=business,dc=com
+URI     ldap://389-ds.business.com
+</pre></td></tr></table>
+
+<br>The /etc/nsswitch.conf needs:
+
+<table bgcolor=cccccc><tr><td><pre>
+passwd:     files ldap
+shadow:     files ldap
+group:      files ldap
+</pre></td></tr></table>
+
+<br>The /etc/ssh/sshd_config needs:
+
+<table bgcolor=cccccc><tr><td><pre>
+PubkeyAuthentication yes
+AuthorizedKeysCommand /usr/local/bin/get-sshkey-from-ldap.sh
+</pre></td></tr></table>
+
+<br>The script "get-sshkey-from-ldap.sh" reads:
+
+<table bgcolor=cccccc><tr><td><pre>
+#!/bin/sh
+ ldapsearch -x '(&(objectClass=ldapPublicKey)(uid='"$1"'))' 'sshPublicKey' | \
+    sed -n '/^ /{H;d};/sshPublicKey:/x;$g;s/\n *//g;s/sshPublicKey: //gp'
+</pre></td></tr></table>
+
+<br>... and this is how SSHD query user's public key from Ldap. 
+To test this script, run it with user account as argument, you should see user's key(s).
+
+
+<table bgcolor=cccccc><tr><td><pre>
+# /usr/local/bin/get-sshkey-from-ldap.sh zare
+ssh-rsa AAAAB3NzaC1yc2EAAAABIwAAAQEAwXSh2H...shortened...8ksoySiZCzomKuHgpehLDX27o3stqXSCTu1dKm0twFcj+bb611moU1Ynw==
+ssh-rsa AAAAB3NzaC1yc2EAAAABJQAAAIEA+iO5Ujd...shortened ...XyfdbXGoffRM238f/vpqGvYCWIk9ccbxt95etl4OrnhB+O6Ets59Ad/O8=
+</pre></td></tr></table>
+
+
+<br><br>
+
+<a href="/index.htm"> Back to the main page </a><br>
+</body>
+</html>
+
+

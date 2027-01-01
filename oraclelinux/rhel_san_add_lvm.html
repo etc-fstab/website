@@ -1,0 +1,599 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="linux, redhat, san add, lvm, volume manager, system administration, multipath">
+<title> RedHat Linux SAN Add - LVM  </title>
+</head>
+
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h1><font color=blue> RedHat Linux SAN Add - LVM </font></h1>
+
+<h2> <font color=#DF01D7> Examine a current system </font> </h2>
+
+First, get some info of the LVM on the system. In examples below, used storages can be XP, EVA, 3PAR (manufactured by HP and Hitachi). 
+<br>So you'll need to have RPMs, like <b>xpinfo</b>, <b>evainfo</b> and <b>HP3PARInfo</b>.
+<br><br>
+ 
+<table bgcolor=cccccc><tr><td><pre>
+# pvs ; vgs ; lvs
+</pre></td></tr></table>
+<br>
+
+Check files system type (ext3 or etx4) from /etc/fstab file.  
+
+Example: 
+<table bgcolor=cccccc><tr><td><pre>
+# cat /etc/fstab | grep vg01
+/dev/vg01/lvol01        /app       ext3    defaults        1 2
+/dev/vg01/lvol02        /data      ext3    defaults        1 2
+</pre></td></tr></table>
+<br>
+
+Use xplist to see current LUNs from XP storage. 
+
+<table bgcolor=cccccc><tr><td><pre>
+# xplist -h
+usage: xplist [-adhnvVl]
+  where:
+    -H             dont display header
+    -a             show all devs
+    -d             dump in comma seperated format
+    -n             sort devs by name
+    -v             display version
+    -V             display volume
+    -l             display lunid
+    -h             this listing
+
+# <b>xplist -aVl </b>
+Device     Volume  Size    LUN   Port   CU:LDev  Type       Serial #
+====================================================================
+/dev/sda    vg01   65536   000   CL3E   08:c8    OPEN-V     00018595
+/dev/sdb    vg01   65536   000   CL4E   08:c8    OPEN-V     00018595
+</pre></td></tr></table>
+<br>
+
+Note: The CU:LDev in this example tells you this is same LUN, so no understanding of multipath.  
+
+<br>
+Use xplist for more details of LUN, also to determine XP Array name, model.
+
+<table bgcolor=cccccc><tr><td><pre> 
+# <b>xplist</b>
+Device               Size        Port   CU:LDev  Type       Serial #
+====================================================================
+/dev/sdb             65536       CL4E   08:c8    OPEN-V     00018595
+
+# <b>xpinfo</b>
+
+Device File : /dev/sda              <font color=red>Model : XP24000</font>
+       Port : CL3E                  <font color=red>Serial # : 00018595</font>
+Host Target : 00                    Code Rev : 6008
+  Array LUN : 00                    Subsystem : 000c
+    <font color=red>CU:LDev : 08:c8</font>                 CT Group : ---
+       Type : OPEN-V                CA Volume : SMPL
+       <font color=red>Size : 65536 MB</font>              BC0 (MU#0) : SMPL
+       ALPA : cc                    BC1 (MU#1) : SMPL
+    Loop Id : 11                    BC2 (MU#2) : SMPL
+    SCSI Id : ---
+ RAID Level : <font color=red>RAID5</font>                  RAID Type  : ---
+ RAID Group : 1-7                   ACP Pair : 1
+ Disk Mechs : R0006   R0106   R0206   R0306
+     FC-LUN : 000048a3000008c8        Port WWN : 50060e800548a324
+HBA Node WWN: 200000e08b8e75a8     HBA Port WWN: 210000e08b8e75a8
+ Vol Group  : ---                  Vol Manager : ---
+Mount Points: ---
+  DMP Paths : ---
+  SLPR : 0                        CLPR : 0
+</pre></td></tr></table>
+<br>
+
+If Veritas file system is used, native RHEL multipath can be disabled, but with LVM let's use it. 
+Say you want to backup /etc/multipath.conf 
+
+<br><br>
+Also backup LVM metadata for specific VG
+
+<br>
+Example (backup metadata for vg01 in the ASCII file)
+<table bgcolor=cccccc><tr><td><pre> 
+# vgcfgbackup -v -f /etc/lvm/backup/vg01.Aug.02.2013 vg01
+</pre></td></tr></table>
+<br>
+
+The backup can be viewing ASCII file or using vgcfgrestore command with .list option. 
+
+<table bgcolor=cccccc><tr><td><pre>  
+# vgcfgrestore -f /etc/lvm/backup/vg01.Aug.02.2013 --list vg01
+</pre></td></tr></table>
+
+  
+<h2> <font color=#DF01D7> Discovery of new LUNs </font></h2>
+
+Once new LUNs are presented to a system, discover them by rescanning the system. 
+
+<table bgcolor=cccccc><tr><td><pre> 
+# <b> for i in `ls -la /sys/class/fc_host | grep host| sort | awk '{print $9}' | cut -d\t -f2` </b>
+> do
+> echo "Perform Loop Inialization Protocol LIP FC adapter host${i} to rescan fabric."
+> <b> echo "1" > /sys/class/fc_host/host${i}/issue_lip </b>
+> done
+
+Perform Loop Inialization Protocol LIP FC adapter host3 to rescan fabric.
+Perform Loop Inialization Protocol LIP FC adapter host4 to rescan fabric.
+Perform Loop Inialization Protocol LIP FC adapter host5 to rescan fabric.
+Perform Loop Inialization Protocol LIP FC adapter host6 to rescan fabric.
+</pre></td></tr></table>
+<br>
+
+Or install <b> sg3_utils </b> RPM (this is utilities for Linux's SCSI generic driver devices + raw devices).
+Installations gets you script <b> /usr/bin/rescan-scsi-bus.sh </b> so run it to scan for new LUNs.
+
+<br><br>
+With HP Proliant server, you may have and use below tool:
+
+<table bgcolor=cccccc><tr><td><pre> 
+# /usr/local/bin/hp_rescan -h
+hp_rescan: rescans LUNs on device mapper managed FC adapters
+Usage: hp_rescan -a|-i|-l
+-a: rescan all adapters
+-i: rescan a specific adapter instance
+-l: lists all FC adapters
+-h: help
+
+# <b> hp_rescan -a </b>
+Issuing LIP to FC adapter host0 to rescan fabric...
+Issuing LIP to FC adapter host1 to rescan fabric...
+Issuing LIP to FC adapter host2 to rescan fabric...
+Issuing LIP to FC adapter host3 to rescan fabric...
+Issuing LIP to FC adapter host4 to rescan fabric...
+Issuing LIP to FC adapter host5 to rescan fabric...
+
+# /usr/local/bin/hp_rescan -l
+----------------------------------------------------------------
+Adapter        WWN                    Speed          LinkState
+----------------------------------------------------------------
+host0          0x210000e08b8e75a8     2 Gbit         Online
+host1          0x210100e08bae75a8     unknown        Online
+host2          0x210000e08b8e26ad     2 Gbit         Online
+host3          0x210100e08bae26ad     unknown        Online
+host4          0x210000e08b8ebcb7     unknown        Online
+host5          0x210100e08baebcb7     unknown        Online
+----------------------------------------------------------------
+</pre></td></tr></table>
+<br>
+
+
+
+<u> What is your RHEL system is VMware guest </u>
+
+<br><br>In this case, a virtual or raw LUN is added using vSphere Client. To scan both RDM (Raw Device Mapping) or Virtual disks:
+
+<table bgcolor=cccccc><tr><td><pre> 
+# for d in /sys/class/scsi_host/host*/scan; do echo $d ; done
+# for d in /sys/class/scsi_host/host*/scan; do echo "- - -" > ${d} ; done
+</pre></td></tr></table>
+<br>
+
+After increasing Virtual disk via vSphere Client, run:
+<table bgcolor=cccccc><tr><td><pre> 
+# for d in /sys/block/sd*/device/rescan; do echo "1" > $d; done  
+</pre></td></tr></table>
+<br>
+
+If adding dedicated virtual disk, use fdisk to see new virtual local disks. 
+Also use below command to scan for all devices visible to LVM2 
+
+<table bgcolor=cccccc><tr><td><pre> 
+# <b> lvmdiskscan </b>
+...
+/dev/sdb  [50.00 GiB] LVM physical volume ----&gt; existing 
+/dev/sdd  [210.00 GiB] -----&gt;  just added dedicated virtual disk
+..
+9 disks
+23 partitions
+2 LVM physical volume whole disks
+1 LVM physical volume
+</pre></td></tr></table>
+<br>
+
+The dedicated virtual disk for VM can be also increased via vSphere Client (instead of adding new one). After increasing size do:
+
+<table bgcolor=cccccc><tr><td><pre> 
+# for d in /sys/block/sd*/device/rescan; do echo "1" > $d; done  
+
+# pvdisplay <disk_name> 
+	
+Example: pvdisplay /dev/sdc
+
+# <b> pvresize /dev/sdc </b>
+  Physical volume "/dev/sdc" changed
+  1 physical volume(s) resized / 0 physical volume(s) not resized
+</pre></td></tr></table>
+
+
+<h2> <font color=#DF01D7>  Adding new LUNs to existing Volume Group (VG) </font></h2>
+
+
+Add new LUNs to multipath, example of multipaths section  from /etc/multipath.conf  
+
+<table bgcolor=cccccc><tr><td><pre> 
+multipaths {
+        multipath {
+                wwid    360060e800548a300000048a3000003dc
+                alias   dedicated-64G-000
+                path_grouping_policy multibus
+        }
+</pre></td></tr></table>
+<br>
+
+After multipath is configured, the block device that represents LUN is located in directory /dev/mapper
+<br>
+Reload the multipath daemon:
+<table bgcolor=cccccc><tr><td><pre> 
+# service multipathd reload
+</pre></td></tr></table>
+<br>
+
+May have to Flush Multipath and rerun restart command: 
+<table bgcolor=cccccc><tr><td><pre> 
+# multipathd -F ; service multipathd restart
+</pre></td></tr></table>
+<br>
+
+Now prepare new LUNs for LVM use (create Physical Volume). <br>
+
+<br>
+<font color=red><b> [ Local & S2S Cluster ] </b></font> - Do on each node
+
+<br><br>Example for physical server:
+<table bgcolor=cccccc><tr><td><pre>
+# <b> pvcreate </b> /dev/mapper/dedicated-16G-001
+</pre></td></tr></table>
+
+<br>Example for VMware guest:
+<table bgcolor=cccccc><tr><td><pre>
+# <b> pvcreate </b> /dev/sdX
+# pvs
+</pre></td></tr></table>
+<br>
+
+Now, a VG can be extended. <br><br>
+ 
+<font color=red><b> [Local & S2S Cluster] </b></font> - Do ONLY on master node (where corresponding file system is mounted)
+
+<br><br>Example for physical server:
+<table bgcolor=cccccc><tr><td><pre>
+# <b> vgextend vg01 /dev/mapper/dedicated-16G-001 </b>
+</pre></td></tr></table>
+<br>
+
+Example for VMWare gust:
+<table bgcolor=cccccc><tr><td><pre>
+# <b> vgextend vg01 /dev/sdX </b>
+</pre></td></tr></table>
+<br>
+
+Verify:
+<table bgcolor=cccccc><tr><td><pre>
+# vgs 
+</pre></td></tr></table>
+
+
+
+<h2> <font color=#DF01D7> Growing a LUN </font></h2>
+
+
+For Site to Site (Metrocluster) Cluster 
+<ul>
+<li> Break replication on Storage side </li>
+<li> On each node in both sites, follow the appropriate resize process </li>
+<li> Restart replication  on Storage side </li>
+<li> Verify failover (VCS or Serviceguard cluster) </li>
+</ul>
+
+So once LUN has been grown on Storage side, rescan SAN layer
+
+<table bgcolor=cccccc><tr><td><pre>
+#/usr/bin/rescan-scsi-bus.sh  
+
+OR
+
+#  for i in `ls -la /sys/class/fc_host | grep host| sort | awk '{print $9}' | cut -d\t -f2` 
+> do
+> echo "Perform Loop Inialization Protocol LIP FC adapter host${i} to rescan fabric."
+>  echo "1" &gt; /sys/class/fc_host/host${i}/issue_lip 
+> done
+
+# xplist
+Device       Size    Port   CU:LDev  Type       Serial #
+=============================================================
+/dev/sdh     71680   CL4J   <font color=blue>21:72</font>    OPEN-V     00066681 <--LUN extended and new size is 70G
+/dev/sdi     69632   CL4L   21:73    OPEN-V     00066681
+/dev/sdf     69632   CL6L   21:74    OPEN-V     00066681
+/dev/sdg     69632   CL6J   21:75    OPEN-V     00066681
+</pre></td></tr></table>
+<br>
+
+Multipath also needs to see new size of grown LUN. 
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b> multipath -ll </b>
+mpatha (3600508b1001cda26cffc03380cdfbfce) dm-3 HP,LOGICAL VOLUME
+size=279G features='1 queue_if_no_path' hwhandler='0' wp=rw
+`-+- policy='round-robin 0' prio=1 status=active
+  `- 0:0:0:0 sda 8:0   active ready running
+dedicated-68G-003 (360060e80160479000001047900002175) dm-2 HP,OPEN-V
+size=68G features='1 queue_if_no_path' hwhandler='0' wp=rw
+`-+- policy='round-robin 0' prio=1 status=active
+  |- 2:0:1:0 sdc 8:32  active ready running
+  `- 3:0:1:0 sdg 8:96  active ready running
+dedicated-68G-002 (360060e80160479000001047900002174) dm-1 HP,OPEN-V
+size=68G features='1 queue_if_no_path' hwhandler='0' wp=rw
+`-+- policy='round-robin 0' prio=1 status=active
+  |- 2:0:0:0 sdb 8:16  active ready running
+  `- 3:0:0:0 sdf 8:80  active ready running
+dedicated-68G-001 (360060e80160479000001047900002173) dm-4 HP,OPEN-V
+size=68G features='1 queue_if_no_path' hwhandler='0' wp=rw
+`-+- policy='round-robin 0' prio=1 status=active
+  |- 2:0:3:0 sde 8:64  active ready running
+  `- 3:0:3:0 sdi 8:128 active ready running
+<font color=blue>dedicated-68G-000 (360060e80160479000001047900002172) dm-0 HP,OPEN-V</font> &lt;- this is extended, multipath still sees old 68G  
+<font color=blue>size=68G features='1 queue_if_no_path' hwhandler='0' wp=rw 
+`-+- policy='round-robin 0' prio=1 status=active </font>
+  <font color=blue>|- 2:0:2:0 <b>sdd</b> 8:48  active ready running </font> &lt;- first SAN path
+  <font color=blue>`- 3:0:2:0 <b>sdh</b> 8:112 active ready running </font> &lt;- second SAN path
+</pre></td></tr></table>
+<br>
+
+Rescan SCSI layer
+
+<table bgcolor=cccccc><tr><td><pre>
+# echo "1" > /sys/block/<font color=blue>sdd</font>/device/rescan
+# echo "1" > /sys/block/<font color=blue>sdh</font>/device/rescan
+</pre></td></tr></table>
+<br>
+
+Resize multipath
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b> multipathd -k </b>
+multipathd> help
+multipath-tools v0.4.9 (04/04, 2009)
+CLI commands reference:
+ list|show paths
+ list|show paths format $format
+ list|show status
+ list|show daemon
+ list|show maps|multipaths
+ list|show maps|multipaths status
+ list|show maps|multipaths stats
+ list|show maps|multipaths format $format
+ list|show maps|multipaths topology
+ list|show topology
+ list|show map|multipath $map topology
+ list|show config
+ list|show blacklist
+ list|show devices
+ list|show wildcards
+ add path $path
+ remove|del path $path
+ add map|multipath $map
+  remove|del map|multipath $map
+ switch|switchgroup map|multipath $map group $group
+ reconfigure
+ suspend map|multipath $map
+ resume map|multipath $map
+ resize map|multipath $map
+ disablequeueing map|multipath $map
+ restorequeueing map|multipath $map
+ disablequeueing maps|multipaths
+ restorequeueing maps|multipaths
+ reinstate path $path
+ fail path $path
+ paths count
+ forcequeueing daemon
+ restorequeueing daemon
+ quit|exit
+
+multipathd> <b>resize multipath dedicated-68G-000 </b>
+ok
+multipathd> quit
+</pre></td></tr></table>
+<br>
+
+Verify new size of multipath
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>multipath -ll dedicated-68G-000</b>
+dedicated-68G-000 (360060e80160479000001047900002172) dm-0 HP,OPEN-V
+<font color=blue>size=70G</font> features='1 queue_if_no_path' hwhandler='0' wp=rw  <- Now shows 70G
+`-+- policy='round-robin 0' prio=1 status=active
+  |- 2:0:2:0 sdd 8:48  active ready running
+  `- 3:0:2:0 sdh 8:112 active ready running
+</pre></td></tr></table>
+<br>
+
+Resize Physical Volume
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>pvresize /dev/mapper/dedicated-68G-000 </b>
+  Physical volume "/dev/mapper/dedicated-68G-000" changed
+  1 physical volume(s) resized / 0 physical volume(s) not resized
+
+# <b>pvdisplay /dev/mapper/dedicated-68G-000 </b>
+  --- Physical volume ---
+  PV Name          /dev/mapper/dedicated-68G-000
+  VG Name          vg01
+  PV Size          <font color=blue>70.00 GiB</font> / not usable 3.31 MiB  <- shows 70G
+  Allocatable      yes
+  PE Size          4.00 MiB
+  Total PE         17919
+  Free PE          639
+  Allocated PE     17280
+  PV UUID          xlYZ7n-majJ-AMsS-LgMD-0dKu-47dY-svbIR0
+</pre></td></tr></table>
+<br>
+
+Verify new size using fdisk:
+
+<table bgcolor=cccccc><tr><td><pre>
+# fdisk -l /dev/mapper/dedicated-68G-000
+
+Disk /dev/mapper/dedicated-68G-000: <font color=blue>70.0 GB, 73014444032 bytes</font> <-new size 70G
+255 heads, 63 sectors/track, 10704 cylinders
+Units = cylinders of 16065 * 512 = 8225280 bytes
+Sector size (logical/physical): 512 bytes / 512 bytes
+I/O size (minimum/optimal): 512 bytes / 512 bytes
+Disk identifier: 0x00000000
+</pre></td></tr></table>
+<br>
+
+Backup /etc/multipath.conf and change multipath alias (to show 70G, not 68G), then reload multipath daemon
+
+<table bgcolor=cccccc><tr><td><pre>
+# service multipathd reload
+Reloading multipathd:            [  OK  ]
+
+# pvs
+  PV                            VG   Fmt  Attr PSize   PFree
+  /dev/mapper/dedicated-68G-001 vg01 lvm2 a--  68.00g 508.00m
+  /dev/mapper/dedicated-68G-002 vg01 lvm2 a--  68.00g 508.00m
+  /dev/mapper/dedicated-68G-003 vg01 lvm2 a--  68.00g 508.00m
+  <font color=blue>/dev/mapper/dedicated-70G-000 vg01 lvm2 a--  70.00g   2.50g</font> <--looks good, shows 70G
+  /dev/mapper/mpathap5          vg00 lvm2 a--  246.62g 218.81g
+
+#  vgs
+  VG   #PV #LV #SN Attr   VSize   VFree
+  vg00   1   6   0 wz--n- 246.62g 218.81g
+  vg01   4   5   0 wz--n- 273.98g   3.98g  &lt;--- shows extra free space
+</pre></td></tr></table>
+<br>
+
+
+<h2> <font color=#DF01D7> Extension of LVM Logical Volumes (lvol) - online </font></h2>
+
+<font color=red><b> [Local & S2S Cluster] </b></font> - Do ONLY on master node (where corresponding file system is mounted)
+
+<br><br>Example of extending volume to 60G:
+<table bgcolor=cccccc><tr><td><pre>
+# lvextend -L60G /dev/vg01/lvol01
+</pre></td></tr></table>
+<br>
+
+Example of add 40G to lvol01   
+<table bgcolor=cccccc><tr><td><pre>
+# lvextend -L+40G /dev/vg01/lvol01
+</pre></td></tr></table>
+<br>
+
+
+Resizing of file system is also needed. Resize should work on mounted filesystem with kernel 2.6 and ext3.
+<table bgcolor=cccccc><tr><td><pre>
+# resize2fs /dev/vg01/lvol1
+</pre></td></tr></table>
+<br>
+
+Note: Logical volume can be reduced only if its corresponding file system is un-mounted. 
+
+
+<h2> <font color=#DF01D7>  Mirroring of Logical Volumes and releasing old LUNs  </font></h2>
+
+Examples are for physical server, since multipath is configured. <br><br>
+
+<font color=red><b>  [Local & S2S Cluster]  </b></font> - Do ONLY on master node (where corresponding file system is mounted)
+
+<br><br>
+This mirrors current data to provided PVs (may run this in background):
+
+<table bgcolor=cccccc><tr><td><pre>
+# lvconvert -m1 /dev/$VG/$LV --corelog /dev/mapper/$DISK_00 /dev/mapper/$DISK_01
+</pre></td></tr></table>
+<br>
+
+This removes provided PVs from mirror:
+
+<table bgcolor=cccccc><tr><td><pre>
+# lvconvert -m0 /dev/$VG/$LV /dev/mapper/disk(s)_to_be_removed 
+</pre></td></tr></table>
+<br>
+
+Removing old PVs from VG
+
+<table bgcolor=cccccc><tr><td><pre>
+# vgreduce vg01 /dev/mapper/disk(s)_to_be_removed
+
+# vgreduce vg01 /dev/mapper/dedicated-4G-000 /dev/mapper/dedicated-4G-001
+  Removed "/dev/dm-0" from volume group "vg01"
+ Removed "/dev/dm-1" from volume group "vg01"
+</pre></td></tr></table>
+<br>
+
+Removing old LUNs from LVM
+
+<table bgcolor=cccccc><tr><td><pre>
+# pvremove /dev/mapper/dedicated-4G-000 /dev/mapper/dedicated-4G-001 
+  Labels on physical volume "/dev/mapper/dedicated-4G-000" successfully wiped
+  Labels on physical volume "/dev/mapper/dedicated-4G-001" successfully wiped
+</pre></td></tr></table>
+<br>
+
+Finally remove old LUNs from /etc/multipath.conf  and reload the multipath daemon
+
+<br>
+The SAN team can reclaim old LUNs.
+<br>
+
+<h2> <font color=#DF01D7> Creating new VG from new LUN </font></h2>
+
+Create Physical Volume:
+
+<br>Physical 
+<table bgcolor=cccccc><tr><td><pre>
+# pvcreate /dev/mapper/device_name_1
+</pre></td></tr></table>
+<br>
+
+Vmware client:
+<table bgcolor=cccccc><tr><td><pre>
+# pvcreate /dev/device_name_1
+</pre></td></tr></table>
+<br>
+
+Create Volume group
+
+<table bgcolor=cccccc><tr><td><pre>
+# vgcreate vg# /dev/mapper/device_name_1 
+</pre></td></tr></table>
+<br>
+
+Create Logical Volume
+<table bgcolor=cccccc><tr><td><pre>
+#lvcreate vg# --name lvol# --size size_#
+</pre></td></tr></table>
+<br>
+
+Note: If you see error: <br>
+Not activating vg03/lvol01 since it does not pass activation filter. <br>
+  Failed to activate new LV.
+<br><br>
+
+Make sure vg03 exist in the file <b> /etc/lvm/lvm.conf </b> in the line <b>volume_list = [ "vg00", "vg01", "vg02", "vg03" ]</b>
+
+
+<br><br>
+Create file system, and have entries in /etc/fstab
+<table bgcolor=cccccc><tr><td><pre>
+# mkfs -t ext4 /dev/vg#/lvol# 
+</pre></td></tr></table>
+<br>
+
+<br><br><a href="/index.htm"> Back to the main page </a><br><br>
+
+</body>
+</html>
+

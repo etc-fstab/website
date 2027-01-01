@@ -1,0 +1,45 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux ">
+<meta name="keywords" content="script, root, console, unix, solaris, linux,  system, administration">
+<title> shell script - check is user is working from console </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+
+<h2> The script for checking if user is working (logged on) on console </h2>
+
+<pre>
+
+#!/bin/sh	
+#	
+#check if user is logged on the console	
+#	
+
+if [ `who am i |awk '{print $2}'` = "console" ]	
+ then	<br>
+        echo	
+        echo "Okay, you are on the console so we can continue"	
+        echo	
+ else	
+        echo	
+        echo "Sorry, this script requires that you work from the console "	
+        echo	
+fi	
+
+exit 0	
+
+
+</pre>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>

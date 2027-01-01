@@ -1,0 +1,124 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="dirvish, backup, web site, unix, solaris, linux, system, administration">
+<title> dirvish - disk backup solution  </title>
+</head>
+
+<body>
+
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> Dirvish </font></h2>
+
+<h3>What is this? </h3>
+<pre>
+Dirvish is disk base (use disks to maintain multiple copies of source file trees), rotating network backup system. 
+
+Ideally, place dervish server in other location/building, especially if you work in Silicon Valley (where you can be hit by earthquake any moment). 
+
+You can still backup on tapes, like from dervish server during working hours, so you don't have any downtime or other inconvenience. 
+
+Dirvish uses rsync so network traffic load should not be an issue. 
+</pre>
+<h3>Some tips about capacity </h3>
+<pre>
+These depends widely of how long you keep backup, but say that for rotation backup s/w like this one, you need 2-3 times the size of file system you backup. 
+
+Dirvish structure: 
+
+1. <b>Banks</b> are places (like directory) where you store ONLY vaults. 
+2. <b>Vault</b> is repository (backup place) for FS. It contains images. It also has configuration info in directory <b>$VAULT/dirvish</b>   
+3. <b>Image</b> is complete duplicate (in specific time) of a FS (most likely you will have one image per day) 
+
+Note: 
+only unchanged regular files are shared between images, while device nodes, symlinks, directories will be recreated for each image. 
+So vault will have much more inodes that source FS. 
+</pre>
+<h3>And compression?</h3>
+<pre>
+There is no compression here, otherwise Dirvish cannot transparently restore files. 
+Files are already shared between images plus many applications already store data in compressed formats.  
+</pre>
+<h3>Restoration</h3>
+<pre>
+An image is complete copy of FS, so restoration is just "copy what you need back". 
+
+Make sure to preserve ownership, permissions and modification time of restored files (you may want to use rsync or scp). 
+
+Another idea is sharing and read-only export (NFS/Samba) of backup location. 
+</pre>
+<h3>Requirements for Dirvish</h3>
+<pre>
+Dirvish is some kind of Perl wrapper for rsync. So you need this stuff.  
+</pre>
+<h3>How to install it?</h3>
+<pre>
+The easiest way to install dervish is using pkg-get and grab it from blastwave.org. The version they offer is 1.2.1
+<table bgcolor=cccccc><tr><td><pre>
+/var/sadm/pkg/CSWdirvish&gt; cat pkginfo
+CLASSES=none
+BASEDIR=/
+LC_CTYPE=en_US.ISO8859-1
+LC_NUMERIC=en_US.ISO8859-1
+LC_TIME=en_US.ISO8859-1
+LC_COLLATE=en_US.ISO8859-1
+LC_MESSAGES=C
+LC_MONETARY=en_US.ISO8859-1
+TZ=US/Pacific
+PATH=/sbin:/usr/sbin:/usr/bin:/usr/sadm/install/bin
+OAMBASE=/usr/sadm/sysadm
+ARCH=all
+PKG=CSWdirvish
+NAME=dirvish - a fast, disk based, rotating network backup system
+VERSION=1.2.1
+CATEGORY=applications
+VENDOR=http://www.dirvish.org/ packaged for CSW by Joshua Buysse
+HOTLINE=http://www.blastwave.org/bugtrack/
+EMAIL=buysse@blastwave.org
+PSTAMP=apollo20050525140111
+PKGINST=CSWdirvish
+PKGSAV=/var/sadm/pkg/CSWdirvish/save
+INSTDATE=Jul 02 2009 19:44
+</pre></td></tr></table>
+Files of interest
+
+/opt/csw/sbin&gt; ls
+-rwxr-xr-x   1 root     bin        28477 May 25  2005 <font color=blue>dirvish</font>
+-rwxr-xr-x   1 root     bin        10748 May 25  2005 <font color=blue>dirvish-expire</font>
+-rwxr-xr-x   1 root     bin        10505 May 25  2005 <font color=blue>dirvish-locate</font>
+-rwxr-xr-x   1 root     bin         8176 May 25  2005 <font color=blue>dirvish-runall</font>
+</pre>
+<h3>About Dirvish configuration script</h3>
+<pre>
+Master conf file for Dirvish is <b>/opt/csw/etc/dirvish/master.conf</b> (if you install Dirvish using pkg-get, this is most likely location). 
+
+Each vault (FS) has its own conf file, <b>$VAULT/dirvish/default.conf</b>   
+</pre>
+<h3>Pre and Post configuration script</h3>
+<pre>
+These scripts are run before and after the Dirvish run itself. 
+
+The scripts run for each vault (File System) in next order:
+ <i>pre-server
+ pre-client
+ dirvish --vault=$VAULT
+ post-client
+ post-server</i>
+
+Tips:
+1. Place these scripts in master.conf file and run them for each vault
+2. Place these scripts in $VAULT/dirvish/default.conf file and run them for that specific FS
+
+Note: pre-client and post-client scripts must reside and be executed on client (not Dirvish server). 
+</pre>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+
+</body>
+</html>

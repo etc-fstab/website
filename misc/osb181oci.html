@@ -1,0 +1,134 @@
+<html>
+          
+<head>
+<meta name="description" content="oracle cloud OCI unix linux Object Storage OSB Secure Backup">
+<meta name="keywords" content="oracle cloud OCI unix linux Object Storage OSB Secure Backup">
+<title> OSB 18.1 support for OCI Object storage  </title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h1> OSB 18.1 support for OCI Object storage  </h1>
+<ul>
+ <li><a href='#intro'> Intro </a></li>
+ <li><a href='#install'> Install </a></li>
+ <li><a href='#authobj'> Authentication object </a></li>
+ <li><a href='#device'> OCI device  </a></li>
+ <li><a href='#backup'> Backup </a></li>
+ <li><a href='#restore'> Restore </a></li>
+</ul>
+<h2 id='intro'> Intro </h2> 
+
+This is Oracle Secure Backup (OSB) version 18.1 that supports OCI Object Storage (including Archive Storage). 
+
+<h2 id='install'> Install </h2> 
+
+Download the zip file (V984288-01.zip) from Oracle site and unzip it in a working directory. 
+Go to install location (ex. /opt) and start installation (run file "setup"). Select that you install "Admin server and client", and
+provide password for keystore and Admin. After install is completed, start service "observiced". Now login to OSB web interface. 
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+<img src="osb-login.JPG">
+</pre></td></tr></tbody></table>
+
+<h2 id='authobj'> Authentication object  </h2> 
+
+An authentication object for OCI has to be configured first, so OSB can authenticate to OCI. 
+The authentication object contains information such as the public key fingerprint, private key file, identity domain, and tenancy information, basically same thing a user has in ~/.oci/config.
+<br>
+Add an authentication object via Web interface: <b>Configure - Basic - Authentications</b>. 
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+<img src="osb_authentication.JPG">
+</pre></td></tr></tbody></table>
+
+With obtool, you can list authentication objects, example:
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+$ /opt/bin/obtool
+ob> lsauth
+admin-iad
+admin-lhr
+admin-phx
+</pre></td></tr></tbody></table>
+
+<h2 id='device'> OCI device </h2> 
+
+Now add new OCI device via web interface:  <b> Configure - Basic - Devices </b>.
+Use appropriate authentication object for a region (OCI Ashburn, Phoenix, London, etc)
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+<img src="osb-oci-device.JPG">
+</pre></td></tr></tbody></table>
+
+<br> OSB will create OCI Bucket, it's "Container" from the image above. 
+ 
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+<img src="oci-bucket.JPG">
+</pre></td></tr></tbody></table>
+
+To list devices via CLI:
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+ob> lsdev
+disk pool           disk01           in service
+cloud storage       oci-backup       in service
+</pre></td></tr></tbody></table>
+
+<h2 id='backup'> Backup </h2> 
+
+A dataset file describes the data to back up.
+<br>
+Go to : <b> Backup - Settings -Datasets </b>. Add dataset type "File" named "localhost", that reads (backup /osb directory):
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+include host zdudic3 # my OSB admin and mediaserver machine)
+include path /osb    # backup /osb directory on zdudic3 host
+</pre></td></tr></tbody></table>
+
+<br>File is present in the directory /opt/admin/config/dataset. Use "Backup Now" to back it up on OCI object storage.
+<br> Objects in Bucket don't have friendly name, and number is bigger then real number of files, 
+but OSB will properly read files and show their names.  
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+<img src="backup-objects.JPG">
+</pre></td></tr></tbody></table>
+
+<h2 id='restore'> Restore </h2> 
+
+Restore can be catalog-based or raw. In a catalog-based restore, you browse the catalog for the objects to be restored. 
+In a raw restore, you must have independent knowledge of storage location (volume ID and backup image file number) of a backup.
+Example of restore:
+<ul>
+    <li> Delete whole directory /osb </li>
+    <li> Restore - Backup Catalog </li>
+    <li> Browse options - select your host </li>
+    <li> List all files and directories - select Yes </li>
+    <li> Click Browse </li>
+    <li> Select files to restore, click "Add" </li>
+    <li> On next screen, select device (OCI object storage), review restore path, select Preview </li>
+    <li> If looks good, click OK (to go back to previous screen) </li>
+    <li> Click OK </li>
+    <li> Restore - Go </li>
+</ul>
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+<img src="osb-restore-job.JPG">
+</pre></td></tr></tbody></table>
+
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+</body>
+</html>

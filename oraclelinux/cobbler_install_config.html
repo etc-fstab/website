@@ -1,0 +1,92 @@
+<html>
+
+
+<head>
+<meta name="description" content="unix solaris linux ">
+<meta name="keywords" content="oxe, cobbler, ol6, linux, system, administration, dhcp, tftp ">
+<title> Cobbler 2.6 install and config on OL6  </title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2> Cobbler 2.6 install and config on OL6 </h2>
+
+Cobbler is Linux boot and installation server. Here is the basic Cobbler installation and configuration. 
+
+<br>Get the RPMs from: http://download.opensuse.org/repositories/home:/libertas-ict:/cobbler26/RedHat_RHEL-6/noarch/ and install them. 
+<ul>
+<li> Django14-1.4.20-1.el6.noarch.rpm (needed for cobbler-web) </li>
+<li> cobbler-web-2.6.9-7.1.noarch.rpm </li>
+<li> cobbler-2.6.9-7.1.noarch.rpm </li>
+<li> koan-2.6.9-7.1.noarch.rpm </li>
+</ul>
+
+<br>
+Have SELinux in permissive mode, so file /etc/selinux/config will need to have the line: SELINUX=permissive
+<br>
+<br>
+The file <b> /etc/cobbler/settings </b> is the main cobbler settings file. 
+These settings can also be edited via the web interface. 
+<br><br>
+<img src="cobbler-settings.jpg"> <br>
+<br>
+<br>For example to setup the root password that new machine gets during kickstart, use openssl to get hashed password.
+<br><br>
+<table bgcolor=cccccc><tr><td><pre>
+[root@cobbler-admin cobbler]# openssl passwd -1
+Password: <i> mypasswd </i> &lt;- make it stronger. 
+Verifying - Password: <i> mypasswd </i>
+$1$vjo7U1t1$wrmEHWg5i/FottBcWWYDA1
+</pre></td></tr></table>
+
+<br>Then place hashed password in the settings file as value for default_password_crypted
+<br><br>
+Another important setting is to have cobbler server's IP as values for "server" and "next_server". 
+<br>Note: "next_server" is TFTP server, which is here the same server as Cobbler
+<br><br>
+The directory <b> /var/www/cobbler/ks_mirror/ </b> is where all distributions and repository files are copied, so have it big in size. Possibly have symbolic link /var/www/cobbler to some NFS location.
+<br> <br>
+<table bgcolor=cccccc><tr><td><pre>
+[root@cobbler-admin]# ls -la /var/www/cobbler
+lrwxrwxrwx 1 root root 4 Jul 29 10:39 /var/www/cobbler -&gt; /u01
+
+[root@cobbler-admin]# df -h /u01
+Filesystem Size Used Avail Use% Mounted on
+nfs-server:/export/ca-cobbler-admin_u01
+ 100G 15G 86G 15% /u01
+</pre></td></tr></table>
+ 
+<br> To check the cobbler installations and configuration, run the command "cobbler check" (fix errors like installing missing RPMs or follow any other suggestions from the check command). The check can also be performed via the web interface.
+<br><br>
+The sync option has purpose of creating/rewriting configurations files in TFTP root (/var/lib/tftboot directory), but it's not used often because after editing objects (profiles/systems), Cobbler runs sync in background and update all needed files.   
+<br><br>
+Cobble user management is done in files like /etc/cobbler/modules.conf, /etc/cobbler/users.conf and /etc/cobbler/users.digest
+<br>
+For a user to use the Cobbler, it's not needed to create a shell account. Use htdigest command to create a password for HTTP user. 
+<br><br>
+<table bgcolor=cccccc><tr><td><pre>
+[root@cobbler-admin]# htdigest  /etc/cobbler/users.digest "Cobbler" zd
+</pre></td></tr></table>
+<br> 
+Then add the output line (looks like: <i> zd:Cobbler:a2c8560c91c893c243cf9e294f496368 </i>) to the file /etc/cobbler/users.digest
+
+<br><br>
+Management of the Cobbler service is like managing any other service. 
+<br><br>
+<table bgcolor=cccccc><tr><td><pre>
+[root@cobbler-admin]# chkconfig --list cobblerd
+cobblerd 0:off 1:off 2:off 3:on 4:on 5:on 6:off
+
+[root@cobbler-admin]# service cobblerd status
+cobblerd (pid 2153) is running...
+</pre></td></tr></table>
+
+<br>The Cobbler web interface is accessible at: http://&lt;cobbler-hostname&gt;/cobbler_web
+
+<br>
+
+<br><br><a href="/index.htm"> Back to the main page </a><br>
+</body>
+</html>

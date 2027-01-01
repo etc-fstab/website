@@ -1,0 +1,504 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="web site, backup, unix, solaris, linux, mysql, database, system, administration">
+<title> MySQL hardware database  </title>
+</head>
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> MySQL hardware database </font></h2>
+<pre>
+
+Everyone needs a database. Even as teenager I needed one at home for my Vinyl LP (Long Play) Records. 
+
+So here is the one, very simple database. 
+
+Let's first see <a href="hwdbdiagram.jpg" target="_blank">the diagram </a>that explains database tables, its columns and relationship between tables.  
+
+The purpose of this article is like very quick and basic introduction to creating MySQL database. 
+But even simple, this example database (for hardware and software) can still be used for small organization or say, non- profit agency. 
+And it can be foundation for more complex database you can develop by yourself. 
+
+The example is done with MySQL version shown below: 
+
+<table bgcolor=cccccc><tr><td><pre>
+/opt/webstack/mysql/5.1/bin> <b>mysqladmin -u root -p version</b>
+Enter password:
+mysqladmin  Ver 8.42 Distrib 5.1.30, for sun-solaris2.10 on sparc
+Copyright 2000-2008 MySQL AB, 2008 Sun Microsystems, Inc.
+This software comes with ABSOLUTELY NO WARRANTY. This is free software,
+and you are welcome to modify and redistribute it under the GPL license
+Server version          5.1.30-log
+Protocol version        10
+Connection              Localhost via UNIX socket
+UNIX socket             /tmp/mysql.sock
+Uptime:                 20 hours 45 min 19 sec
+Threads: 2  Questions: 52  Slow queries: 0  Opens: 19  Flush tables: 1  Open tables: 12  Queries per second avg: 0.0
+</pre></td></tr></table>
+
+As you can see, it's fresh installation with default three databases. 
+
+<table bgcolor=cccccc><tr><td><pre>
+mysql> <b>show databases;</b>
++--------------------+
+| Database           |
++--------------------+
+| information_schema |
+| mysql              |
+| test               |
++--------------------+
+3 rows in set (0.00 sec)
+</pre></td></tr></table>
+
+Let's create our database, named companyhw. 
+
+<table bgcolor=cccccc><tr><td><pre>
+mysql> <b>CREATE DATABASE companyhw;</b>
+Query OK, 1 row affected (0.09 sec)
+
+mysql> show databases;
++--------------------+
+| Database           |
++--------------------+
+| information_schema |
+| companyhw          |
+| mysql              |
+| test               |
++--------------------+
+4 rows in set (0.01 sec)
+</pre></td></tr></table>
+
+To start working with new database, you have to "switch" to it like below. As you can see there is no any table.  
+
+<table bgcolor=cccccc><tr><td><pre>
+mysql> <b>use companyhw;</b>
+Database changed
+
+mysql> <b>show tables;</b>
+Empty set (0.00 sec)
+</pre></td></tr></table>
+
+Basically, tables are simple. 
+
+1. There is the primary key, unique integer number (INT), cannot be negative (UNSIGNED) and null (NOT NULL), increments its value by 1 ( AUTO_INCREMENT).
+2. Other data is just VARCHAR type ( string, I setup max 100 characters, longer ones will be trancuated).
+
+<table bgcolor=cccccc><tr><td><pre>
+mysql> <b>CREATE TABLE office ( office_id INT UNSIGNED NOT NULL PRIMARY KEY AUTO_INCREMENT, officename VARCHAR(100));</b>
+Query OK, 0 rows affected (0.03 sec)
+
+mysql> <b>show tables;</b>
++---------------------+
+| Tables_in_companyhw |
++---------------------+
+| office              |
++---------------------+
+1 row in set (0.00 sec)
+
+mysql> <b>describe office;</b>
++------------+------------------+------+-----+---------+----------------+
+| Field      | Type             | Null | Key | Default | Extra          |
++------------+------------------+------+-----+---------+----------------+
+| office_id  | int(10) unsigned | NO   | PRI | NULL    | auto_increment |
+| officename | varchar(100)     | YES  |     | NULL    |                |
++------------+------------------+------+-----+---------+----------------+
+2 rows in set (0.01 sec)
+</pre></td></tr></table>
+
+It's more clear entering table in more lines as below, with finishing with <b>;</b> 
+
+<table bgcolor=cccccc><tr><td><pre>
+mysql> <b>CREATE TABLE rack (
+    -> rack_id INT UNSIGNED NOT NULL PRIMARY KEY AUTO_INCREMENT,
+    -> rackname VARCHAR(100));</b>
+Query OK, 0 rows affected (0.02 sec)
+</pre></td></tr></table>
+
+Some tables contain key(s) that are primary key for other tables. 
+
+Example: vendor contact table has primary key from vendor table. Yes, there are more persons that are contact (work for) say, Dell. 
+
+So data type for this <font color=red> foreign key </font> is INT, UNSIGNED and NOT NULL. 
+
+<table bgcolor=cccccc><tr><td><pre>
+mysql> <b>CREATE TABLE vendor_contact (
+    -> vendcont_it INT UNSIGNED NOT NULL PRIMARY KEY AUTO_INCREMENT,
+    -> <font color=red>vendor_id INT UNSIGNED NOT NULL,</font>
+    -> vcname VARCHAR(100),
+    -> vcphone VARCHAR(100),
+    -> vcfax VARCHAR(100),
+    -> vcemail VARCHAR(100));</b>
+Query OK, 0 rows affected (0.05 sec)
+</pre></td></tr></table>
+
+Also <font color=blue> default value </font> can be assigned to data, say you start buying only one license of software.  
+
+<table bgcolor=cccccc><tr><td><pre>
+mysql> <b>CREATE TABLE software (
+    -> software_id INT UNSIGNED NOT NULL PRIMARY KEY AUTO_INCREMENT,
+    -> swname VARCHAR(100),
+    -> swlicense VARCHAR(100),
+    -> <font color=blue>swquantity INT UNSIGNED DEFAULT 1,</font>
+    -> swcomment VARCHAR(100),
+    -> manufacturer_id INT UNSIGNED NOT NULL,
+    ->  vendor_id INT UNSIGNED NOT NULL);</b>
+Query OK, 0 rows affected (0.01 sec)
+
+mysql> <b>describe software;</b>
++-----------------+------------------+------+-----+---------+----------------+
+| Field           | Type             | Null | Key | Default | Extra          |
++-----------------+------------------+------+-----+---------+----------------+
+| software_id     | int(10) unsigned | NO   | PRI | NULL    | auto_increment |
+| swname          | varchar(100)     | YES  |     | NULL    |                |
+| swlicense       | varchar(100)     | YES  |     | NULL    |                |
+| swquantity      | int(10) unsigned | YES  |     | 1       |                |
+| swcomment       | varchar(100)     | YES  |     | NULL    |                |
+| manufacturer_id | int(10) unsigned | NO   |     | NULL    |                |
+| vendor_id       | int(10) unsigned | NO   |     | NULL    |                |
++-----------------+------------------+------+-----+---------+----------------+
+7 rows in set (0.01 sec)
+</pre></td></tr></table>
+
+All tables are created: 
+
+<table bgcolor=cccccc><tr><td><pre>
+mysql> <b>show tables;</b>
++---------------------+
+| Tables_in_genesyshw |
++---------------------+
+| hardware            |
+| hwmodel             |
+| hwstatus            |
+| manufacturer        |
+| office              |
+| rack                |
+| software            |
+| team                |
+| vendor              |
+| vendor_contact      |
++---------------------+
+10 rows in set (0.01 sec)
+</pre></td></tr></table>
+
+Quick check can be done with: 
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>mysqlcheck -u root -p companyhw</b>
+Enter password:
+companyhw.hardware                                 OK
+companyhw.hwmodel                                  OK
+companyhw.hwstatus                                 OK
+companyhw.hwswlink                                 OK
+companyhw.manufacturer                             OK
+companyhw.office                                   OK
+companyhw.officeracklink                           OK
+companyhw.rack                                     OK
+companyhw.software                                 OK
+companyhw.team                                     OK
+companyhw.vendor                                   OK
+companyhw.vendor_contact                           OK
+</pre></td></tr></table>
+
+NOTE: 
+
+Default MySQL engine is MyISAM. 
+
+MySQL represents each table with .frm format definition. 
+
+For MyISAM tables, storage engine creates data (.MYD) and index (.MYI) files.  
+
+So your database files are as below: 
+
+<table bgcolor=cccccc><tr><td><pre>
+/var/opt/webstack/mysql/5.1/data/companyhw> ls
+total 246
+drwx------   2 mysql    mysql       1024 Dec 22 14:44 .
+drwxr-x--x   5 mysql    mysql        512 Dec 22 10:52 ..
+-rw-rw----   1 mysql    mysql         65 Dec 22 10:52 db.opt
+-rw-rw----   1 mysql    mysql       9078 Dec 22 14:42 hardware.frm
+-rw-rw----   1 mysql    mysql          0 Dec 22 14:42 hardware.MYD
+-rw-rw----   1 mysql    mysql       1024 Dec 22 14:51 hardware.MYI
+-rw-rw----   1 mysql    mysql       8608 Dec 22 14:29 hwmodel.frm
+-rw-rw----   1 mysql    mysql          0 Dec 22 14:29 hwmodel.MYD
+-rw-rw----   1 mysql    mysql       1024 Dec 22 14:51 hwmodel.MYI
+-rw-rw----   1 mysql    mysql       8608 Dec 22 14:28 hwstatus.frm
+-rw-rw----   1 mysql    mysql          0 Dec 22 14:28 hwstatus.MYD
+-rw-rw----   1 mysql    mysql       1024 Dec 22 14:51 hwstatus.MYI
+Etc, until you see all tables!
+</pre></td></tr></table>
+
+The myisamchk utility gets information about your database tables and also checks them. 
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>myisamchk -d hardware</b>
+
+MyISAM file:         hardware
+Record format:       Packed
+Character set:       latin1_swedish_ci (8)
+Data records:        0  Deleted blocks:       0
+Recordlength:                  640
+
+table description:
+Key Start Len Index   Type
+1   2     4   unique  unsigned long
+</pre></td></tr></table>
+
+Another way to check table and optimize if needed:
+
+<table bgcolor=cccccc><tr><td><pre>
+mysql> <b>CHECK TABLE hardware EXTENDED;</b>
++--------------------+-------+----------+----------+
+| Table              | Op    | Msg_type | Msg_text |
++--------------------+-------+----------+----------+
+| companyhw.hardware | check | status   | OK       |
++--------------------+-------+----------+----------+
+1 row in set (0.01 sec)
+
+mysql> <b>OPTIMIZE TABLE hardware;</b>
++--------------------+----------+----------+-----------------------------+
+| Table              | Op       | Msg_type | Msg_text                    |
++--------------------+----------+----------+-----------------------------+
+| companyhw.hardware | optimize | status   | Table is already up to date |
++--------------------+----------+----------+-----------------------------+
+1 row in set (0.00 sec)
+</pre></td></tr></table>
+
+Okay, now we have database and want to add some data, as well as search for it. 
+
+<table bgcolor=cccccc><tr><td><pre>
+mysql> <b>INSERT INTO office  SET officename='DCO';</b>
+Query OK, 1 row affected (0.01 sec)
+
+mysql> <b>INSERT INTO office  SET officename='MVO';</b>
+Query OK, 1 row affected (0.00 sec)
+
+mysql> <b>INSERT INTO office  SET officename='MARKHAM';</b>
+Query OK, 1 row affected (0.00 sec)
+
+mysql> <b>SELECT * FROM office;</b>
++-----------+------------+
+| office_id | officename |
++-----------+------------+
+|         1 | DCO        |
+|         2 | MVO        |
+|         3 | MARKHAM    |
++-----------+------------+
+3 rows in set (0.00 sec)
+
+mysql> <b>SELECT officename FROM office;</b>
++------------+
+| officename |
++------------+
+| DCO        |
+| MVO        |
+| MARKHAM    |
++------------+
+3 rows in set (0.01 sec)
+
+mysql> <b>SELECT officename FROM office
+    -> WHERE office_id=3;</b>
+Empty set (0.04 sec)
+
++------------+
+| officename |
++------------+
+| MARKHAM    |
++------------+
+1 row in set (0.00 sec)
+</pre></td></tr></table>
+
+How about replacing data?
+
+<table bgcolor=cccccc><tr><td><pre>
+mysql> <b>SELECT * FROM rack;</b>
++---------+----------+
+| rack_id | rackname |
++---------+----------+
+|       1 | A1       |
+|       2 | A2       |
+|       3 | A3       |
+|       4 | A4       |
+|       5 | A5       |
+|       6 | A6       |
+|       7 | A7       |
+<font color=red>|       8 | C1       |</font>
++---------+----------+
+8 rows in set (0.00 sec)
+
+mysql> <b>REPLACE INTO rack 
+	SET rack_id='8', rackname='A8';</b>
+Query OK, 2 rows affected (0.00 sec)
+
+mysql> SELECT * FROM rack;
++---------+----------+
+| rack_id | rackname |
++---------+----------+
+|       1 | A1       |
+|       2 | A2       |
+|       3 | A3       |
+|       4 | A4       |
+|       5 | A5       |
+|       6 | A6       |
+|       7 | A7       |
+<font color=red>|       8 | A8       |</font>
++---------+----------+
+8 rows in set (0.00 sec)
+</pre></td></tr></table>
+
+Check another way to replace values in a row. 
+Note that REPLACE wants to insert new data, but when specifying existing primary key, the old data is replaced with new one. 
+
+<table bgcolor=cccccc><tr><td><pre>
+mysql> <b>select * from vendor;</b>
++-----------+--------------+----------------+--------------+-------------+-----------+--------------+------------+-------------+--------------+
+| vendor_id | vendorname   | vendorphone    | vendorfax    | vendoremail | vendorwww | vendorstreet | vendorcity | vendorstate | vendorpostal |
++-----------+--------------+----------------+--------------+-------------+-----------+--------------+------------+-------------+--------------+
+|         1 | Mojo Systems | 1-866-230-MOJO | 206-568-3010 | <font color=red>NULL        | NULL      | NULL         | NULL       | NULL        | 98144        |</font>
++-----------+--------------+----------------+--------------+-------------+-----------+--------------+------------+-------------+--------------+
+1 row in set (0.00 sec)
+
+mysql> <b>REPLACE INTO vendor
+    -> VALUES (1, 'Mojo Systems', '1-866-230-MOJO', '206-568-3010',
+    -> 'rjanson@gotomojo.com', 'www.gotomojo.com', '2411 South Walker St.', 'Seattle', 'WA', '98144');</b>
+Query OK, 2 rows affected (0.01 sec)
+
+mysql> select * from vendor;
++-----------+--------------+----------------+--------------+----------------------+------------------+-----------------------+------------+-------------+--------------+
+| vendor_id | vendorname   | vendorphone    | vendorfax    | vendoremail          | vendorwww        | vendorstreet          | vendorcity | vendorstate | vendorpostal |
++-----------+--------------+----------------+--------------+----------------------+------------------+-----------------------+------------+-------------+--------------+
+|         1 | Mojo Systems | 1-866-230-MOJO | 206-568-3010 | <font color=red>rjanson@gotomojo.com | www.gotomojo.com | 2411 South Walker St. | Seattle    | WA          | 98144        |</font>
++-----------+--------------+----------------+--------------+----------------------+------------------+-----------------------+------------+-------------+--------------+
+1 rows in set (0.00 sec)
+</pre></td></tr></table>
+
+Let's now use JOIN and get data from 2 tables at once (using simple Inner Join). 
+
+There is table with vendors and vendor contacts. 
+Vendor table doesn't have contact name, and vendor_contact table shows vendor_id (foreign key) but now vendor name. 
+So JOIN helps me that in one search I see where people work. 
+
+<table bgcolor=cccccc><tr><td><pre>
+mysql> <b>select * from <font color=blue>vendor</font>;</b>
++-----------+--------------+----------------+--------------+----------------------+------------------+-----------------------+------------+-------------+--------------+
+| <font color=green>vendor_id</font> | <font color=blue>vendorname</font>   | vendorphone    | vendorfax    | vendoremail          | vendorwww        | vendorstreet          | vendorcity | vendorstate | vendorpostal |
++-----------+--------------+----------------+--------------+----------------------+------------------+-----------------------+------------+-------------+--------------+
+|         <font color=green>1</font> | <font color=blue>Mojo Systems</font> | 1-866-230-MOJO | 206-568-3010 | rjanson@gotomojo.com | www.gotomojo.com | 2411 South Walker St. | Seattle    | WA          | 98144        |
+|         <font color=green>4</font> | <font color=blue>Sun</font>          | NULL           | NULL         | NULL                 | NULL             | NULL                  | NULL       | NULL        | NULL         |
+|         <font color=green>5</font> | <font color=blue>open source</font>  | NULL           | NULL         | NULL                 | NULL             | NULL                  | NULL       | NULL        | NULL         |
++-----------+--------------+----------------+--------------+----------------------+------------------+-----------------------+------------+-------------+--------------+
+3 rows in set (0.01 sec)
+
+mysql> <b>select * from <font color=red>vendor_contact</font>;</b>
++-------------+-----------+---------------+--------------+-------+-------------------+
+| vendcont_it | <font color=green>vendor_id</font> | <font color=red>vcname</font>        | vcphone      | vcfax | vcemail           |
++-------------+-----------+---------------+--------------+-------+-------------------+
+|           1 |         <font color=green>1</font> | <font color=red>Ben MacDonald</font> | NULL         | NULL  | bmac@gotomojo.com |
+|           2 |         <font color=green>4</font> | <font color=red>Allen Lee</font>     | 415.608.8548 | NULL  | allen.lee@sun.com |
+|           3 |         <font color=green>4</font> | <font color=red>Ramil Nick</font>    | 650-863-2491 | NULL  | NULL              |
+|           4 |         <font color=green>4</font> | <font color=red>Amor</font>          | 650-296-0461 | NULL  | NULL              |
++-------------+-----------+---------------+--------------+-------+-------------------+
+4 rows in set (0.01 sec)
+
+mysql> <b>select <font color=red>vendor_contact.vcname</font>, <font color=blue>vendor.vendorname</font>
+    -> from vendor
+    -> inner join vendor_contact
+    -> on  <font color=red>vendor_contact</font>.<font color=green>vendor_id</font> = <font color=blue>vendor</font>.<font color=green>vendor_id</font>;</b>
++---------------+--------------+
+| <font color=red>vcname</font>        | <font color=blue>vendorname</font>   |
++---------------+--------------+
+| <font color=red>Ben MacDonald</font> | <font color=blue>Mojo Systems</font> |
+| <font color=red>Allen Lee</font>     | <font color=blue>Sun</font>          |
+| <font color=red>Ramil Nick</font>    | <font color=blue>Sun</font>          |
+| <font color=red>Amor</font>          | <font color=blue>Sun</font>          |
++---------------+--------------+
+4 rows in set (0.06 sec)
+</pre></td></tr></table>
+
+Another search with JOIN tells me location of servers.  
+
+<table bgcolor=cccccc><tr><td><pre>
+mysql> <b>select rack.rackname, hardware.hwcomment 
+    -> from rack
+    -> inner join hardware
+    -> on rack.rack_id = hardware.rack_id;</b>
++----------+-----------+
+| rackname | hwcomment |
++----------+-----------+
+| A3       | java      |
+| A3       | castro    |
+| A4       | gerda     |
+| C10      | agate     |
+| C11      | camel     |
++----------+-----------+
+5 rows in set (0.01 sec)
+</pre></td></tr></table>
+
+<u><b>MySQL backup</b></u>
+
+Quick way to backup database is:
+
+<table bgcolor=cccccc><tr><td><pre>
+# mysqldump -u root -p --opt companyhw > companyhw.sql
+</pre></td></tr></table>
+
+Backup (which is company.sql file) contains SQL statements to re-create tables and populate them with data). 
+
+--opt is shorthand for many options like:  
+--add-drop-table
+ --add-locks 
+--create-options 
+--disable-keys 
+--extended-insert 
+--lock-tables 
+--quick
+ --set-charset 
+(check man page for more explanations). 
+
+Ops, I just deleted my databases. 
+
+<table bgcolor=cccccc><tr><td><pre>
+mysql> <b>DROP DATABASE
+    -> companyhw;</b>
+Query OK, 10 rows affected (0.43 sec)
+</pre></td></tr></table>
+
+Let's restore it.
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>mysql --verbose -u root -p companyhw < companyhw.sql</b>
+Enter password:
+ERROR 1049 (42000): Unknown database 'companyhw'
+</pre></td></tr></table>
+
+Hm, so I need first manually to create database "companyhw". 
+
+<table bgcolor=cccccc><tr><td><pre>
+mysql> <b>CREATE DATABASE companyhw;</b>
+Query OK, 1 row affected (0.09 sec)
+</pre></td></tr></table>
+
+Try same command now again: 
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b> mysql --verbose -u root -p companyhw &lt; companyhw.sql </b>
+Enter password:
+--------------
+/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */
+--------------
+/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */
+Etc
+</pre></td></tr></table>
+
+And the database is back to the business. 
+</pre>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>

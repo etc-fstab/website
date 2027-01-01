@@ -1,0 +1,127 @@
+<html>
+          
+<head>
+<meta name="description" content="sonarqube linux ci/cd shell python docker">
+<meta name="keywords" content="sonarqube linux ci/cd shell python docker">
+<title> SonarQube </title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h1> SonarQube </h1>
+
+<ul>
+  <li><a href='#intro'>Intro </a></li>
+  <li><a href='#installation'>Installation</a></li>
+  <li><a href='#inspect'>Inspect code</a></li>
+    <ul class='toc-indentation'>
+      <li><a href='#project'>Project</a>
+      <li><a href='#scanner'>Scanner</a>
+      <li><a href='#inspect'>Inspect and analyze</a>
+    </ul>
+  <li><a href='#review'>Review results</a></li>
+</ul>
+
+<h2 id="intro"> Intro </h2>
+
+SonarQube is the platform for inspection and analysis of a computer code.
+This page is how to quickly start with it, with some simple examples. 
+
+<h2 id="installation">Installation</h2>
+
+It's great when a vendor provides Docker image of an application. 
+On your host, which runs Docker engine, create a container by running sonarqune official image (hosted on DockerHub). 
+
+<table bgcolor=cccccc><tr><td><pre>
+$ <b>docker run -d --name sonarqube -e SONAR_ES_BOOTSTRAP_CHECKS_DISABLE=true -p 9000:9000 sonarqube:latest</b>
+
+$ docker images
+REPOSITORY   TAG       IMAGE ID       CREATED      SIZE
+sonarqube    latest    db451e99d133   6 days ago   563MB
+
+$ docker ps
+CONTAINER ID  IMAGE            COMMAND                 CREATED   STATUS PORTS                                     
+68e92ac80d39  sonarqube:latest "/opt/sonarqube/bin..  #h ago    Up #h  0.0.0.0:9000-&gt;9000/tcp, :::9000-&gt;9000/tcp
+</pre></td></tr></table>
+
+<br>
+Once the container is up, log in to SonarQube, it's http://my-hostname.mydomain.com:9000
+<br><br>Login administrator credentials and admin / admin  
+<br>Now read the documentation, and try SonarQube. 
+
+<br><br>
+<img style="border:5px solid green;" src="sonarqube-install.jpg">
+
+<h2 id="inspect">Inspect code</h2>
+
+<h3 id="project">Project</h3>
+
+First 'create a project'. Provide project display name, and project key.
+SonarQube inspects project, which is actually inspects a code. Here, it's python code. 
+
+<h3 id="scanner">Scanner</h3>
+
+SonarScanner is like client, here I install it on another machine, OracleLinux 9. 
+<br>
+Download sonar-scanner-cli-4.7.0.2747-linux.zip (it's December 2022), unzip it, 
+and cd to unzipped folder sonar-scanner-4.7.0.2747-linux. 
+
+<br><br>Edit <b>conf/sonar-scanner.properties</b> file to read:
+<br>
+<table bgcolor=cccccc style="border:2px solid green;"><tr><td><pre>
+# this is my SonarQube platform
+sonar.host.url=http://my-hostname.mydomain.com:9000
+#
+# project to inspect, with simple key
+sonar.projectKey=zdkey
+</pre></td></tr></table>
+
+<h3 id="inspect">Inspect and analyze</h3>
+My project (code) is accessible from scanner host (OL9), hence go to it's folder and run scanner. 
+
+<table bgcolor=cccccc style="border:2px solid green;"><tr><td><pre>
+$ cd /project-path
+
+$ <b>${sonar-scanner-install-fodler}/bin/sonar-scanner -Dsonar.login=admin -Dsonar.password=admin-passwd</b>
+
+INFO: Scanner configuration file: /root/sonar-scanner-4.7.0.2747-linux/conf/sonar-scanner.properties
+INFO: Project root configuration file: NONE
+INFO: SonarScanner 4.7.0.2747
+INFO: Java 11.0.14.1 Eclipse Adoptium (64-bit)
+INFO: Linux 5.15.0-0.30.19.el9uek.x86_64 amd64
+INFO: User cache: /root/.sonar/cache
+WARN (note this): Property 'sonar.password' is deprecated. 
+It will not be supported in the future. 
+Please instead use the 'sonar.login' parameter with a token.
+WARN(note this): Your code is analyzed as compatible with python 2 and 3 by default. 
+This will prevent the detection of issues specific to python 2 or python 3. 
+You can get a more precise analysis by setting a python ver in configuration via parameter "sonar.python.version"
+...shortened...
+INFO: ANALYSIS SUCCESSFUL, you can find the results at: http://my-hostname.mydomain.com:9000/dashboard?id=zdkey
+INFO: Note that you will be able to access the updated dashboard once the server has processed the submitted analysis report
+INFO: More about the report processing at http://my-hostname.mydomain.com:9000/api/ce/task?id=AYVM2Dqz1nIHVz3KGj2J
+INFO: Analysis total time: 10.181 s
+INFO: ------------------------------------------------------------------------
+INFO: EXECUTION SUCCESS
+INFO: ------------------------------------------------------------------------
+INFO: Total time: 11.850s
+INFO: Final Memory: 27M/94M
+INFO: ------------------------------------------------------------------------
+</pre></td></tr></table>
+
+
+<h2 id="review">Review resulats</h2>
+
+Now review SonarQube dashboard, and look for problem. Here there are lots of code smell. 
+<br>
+In SonarQube, the 'Code Smell' is maintainability issue that makes code difficult to maintain.
+
+<br><br>
+<img style="border:5px solid green;" src="sonarqube-code-smell.jpg">
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+</body>
+</html>

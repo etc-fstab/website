@@ -1,0 +1,123 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="nis, setup, map, yp, bind, unix, solaris, linux, system, administration">
+<title> DNS - quick facts </title>
+</head>
+
+
+<body>
+
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h3><font color=blue> What </font></h3>
+
+DNS - Domain Name System is naming service that allows machines to be identified with names instead of IP addresses. <br><br>
+
+DNS name space is bunch of machines that use this service and name spaces are divided in <u> hierarchy of domains </u>.
+Each domain must have primary DNS server. It's always good to have one or more secondary ones. <br><br>
+
+See table for better understanding:<br>
+
+<table border=1>
+	<tr>
+	<td>Namespace</td>
+	<td>Hierarchical </td>
+	</tr>
+	<tr>
+	<td>Data </td>
+	<td>Files and resource records </td>
+	</tr>
+	<tr>
+	<td>Servers </td>
+	<td>Primary and secondary </td>
+	</tr>
+	<tr>
+	<td>Security </td>
+	<td>None  </td>
+	</tr>
+	<tr>
+	<td>Communication </td>
+	<td>TCP/IP </td>
+	</tr>
+	<tr>
+	<td>Scale </td>
+	<td>Global </td>
+	</tr>
+</table>
+
+<h3><font color=blue> What is Solaris "doing" with BIND/DNS </font></h3>
+
+Solaris 10 is coming with BIND version 9. <br>
+Now you are getting 2 packages:
+<ul>
+<li> SUNWbind - BIND DNS Name server and tools </li>
+<li> SUNWbindr - BIND Name server Manifest </li>
+</ul>
+
+
+Of course you know that now you use Service Management Facility (SMF) to manage BIND. <br><br>
+
+The command <b> svcs -l </b> tells on which files DNS client and server depends (as dependency on other services). <br>
+
+<pre>
+svcs -l dns/client
+<i> dependency   require_all/none file://localhost/etc/resolv.conf (online) </i>
+
+svcs -l dns/server
+<i> dependency   require_all/none file://localhost/etc/named.conf (online) </i>
+
+</pre>
+
+BIND 9 is now controlled by rndc. 
+
+You can create <b> /etc/rndc.key </b> file with command <b> rndc-confgen -a </b> (this file defines default command channel and authentication key allowing rndc to communicate with named). <br>
+
+If you run only <b> rndc-confgen </b>, it will print sample of rndc.conf  (so you can copy that stuff and manually create the file). <br>
+
+<br>In file <b> /etc/named.conf </b> you need entries for rndc, like:
+
+<table bgcolor=cccccc border=0>
+<tr><td>
+<pre>
+controls { inet * allow { any; } keys { "rndc-key"; }; };
+
+key "rndc-key" {
+        algorithm hmac-md5;
+        secret "UMWJYK6kgii30Mj3xWfUQg==";
+};
+</pre>
+</td></tr></table> 
+
+<br>The command <b> rndc status </b> gives you status of the server, like below: 
+
+<pre><i>
+number of zones: 1
+debug level: 0
+xfers running: 0
+xfers deferred: 0
+soa queries in progress: 0
+query logging is OFF
+recursive clients: 57/2048
+tcp clients: 0/100
+server is up and running
+</i></pre>
+
+Run only <b> rndc </b> to see other options. <br><br>
+
+Strange that there is no man page for named.conf
+
+<pre><i>
+# man -s 4 named.conf
+No entry for named.conf in section(s) 4 of the manual.
+</i></pre>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>

@@ -1,0 +1,38 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="nis, add, user, unix, solaris, linux, system, administration">
+<title> Adding NIS user to NIS domain  </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h3><font color=blue> Adding NIS user to NIS domain </font></h3>
+
+<ul>
+
+<li> Add new user: <i> useradd username </i> (creates entries in /etc/passwd and /etc/shadow on the Master)    </li>
+<li> Create initial user's password: <i> passwd username </i> (necessary since useradd creates locked account so you need to unlock it)    </li>
+<li> So these are entries to local host, you need to copy them to say /var/yp/etc/passwd and shadow file (these are map input files)    </li>
+<li> Make sure Makefile correctly specifies directory where password input files are.      </li>
+<li> For security reasons you may consider deleting entries from /etc/passwd and /etc/shadow files, since you don't need user to login on Master   </li>
+<li> Delete them using <i> userdel username </i>    </li>
+<li> And now since password input file is ready, update passwd maps by running <i> make </i>    </li>
+<li> Example: <i> cd /var/yp/etc ; /usr/ccs/bin/make passwd   </i> </li>
+
+</ul>
+
+<br> Note: 
+you can allow users to change their passwords running 'passwd username' but don't forget to start the rpc.yppasswd daemon on the Master.  <br><br>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>

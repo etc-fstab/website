@@ -1,0 +1,186 @@
+<html>
+          
+<head>
+<meta name="description" content="redhat leapp in-place oracle cloud OCI unix linux">
+<meta name="keywords" content="redhat, leapp in-place, oracle, cloud, OCI, unix, linux">
+<title> Leapp tool for Linux in-place upgrade </title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h1> Leapp tool for Linux in-place upgrade </h1>
+<ul>
+<li><a href='#intro'> Intro</a></li>
+<li><a href='#test'> Test host </a></li>
+<li><a href='#prep'> In-place upgrade preparation </a></li>
+    <ul>
+        <li><a href='#os-update'> Current OS update </a></li>
+        <li><a href='#install'> Install Leapp </a></li>
+        <li><a href='#check'> Pre-upgrade check </a></li>
+    </ul>
+<li><a href='#upgrade'> Upgrade </a></li>
+<li><a href='#post'> Post upgrade review  </a></li>
+</ul>
+
+<h2 id='intro'> Intro </h2> 
+
+Leapp is the utility for Linux (here Oracle Linux) in-place upgrades. The in-place upgrade is type of OS upgrade where earlier version (ex. OL7) is replaced with newer version (ex. OL8) without removing the earlier version first. The installed applications and utilities (this may vary), along with the OS configurations, are incorporated into the new version. This is different than traditional "clean install" upgrade, and data migration. 
+<br>
+Current supported upgrades should be OL 7 to 8, and OL 8 to 9. 
+
+<h2 id='test'> Test host </h2> 
+
+I'll be using the OCI Compute OL 7.9 (Image: Oracle-Linux-7.9-2024.01.23-0), and attempt in-place upgrade to OL 8.10. The host runs various applications like Apache Web server and Cobbler. I'll see how are they going to be upgraded. 
+
+
+<h2 id='prep'> In-place upgrade preparation </h2> 
+
+<h3 id='os-update'>  Current OS update </h3>
+
+First update your current OL 7, run "yum update", you want to be on latest 7.9 (it's June 2024) 
+
+<h3 id='install'>  Install Leapp </h3>
+
+Ensure you have Leapp yum repository, example baseurl=https://yum.oracle.com/repo/OracleLinux/OL7/leapp/x86_64
+<br>
+Install leapp-upgrade-el7toel8 package. Many other dependencies will be included.
+
+<h3 id='check'>  Pre-upgrade check </h3>
+
+For the pre-upgrade check, ensure there is 2 to 3 G in /var/lib/leapp folder. 
+It should be enough space for leapp.db and other files. 
+
+To generates preliminary pre-upgrade report, run the command: 
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+$ leapp preupgrade
+</pre></td></tr></tbody></table>
+
+<br>
+There will be message that upgrade is inhibited by some of problems, resolve them first. 
+In this example, potential resolutions are: <br><br>
+
+- Since ksplice does in-memory updates, reboot the host to implement on-disk updates. <br>
+- Un-mount NFS shares. It maybe your home, log out, and login as root. <br>
+- Missing yum repository, we'll provide them in next run.<br>
+- Missing answers for un-attended upgrade. See /var/log/leapp/leapp-report.txt for resolution. You can provide answers in the file /var/log/leapp/answerfile.<br>
+
+<br>
+The previous preliminary check is not mandatory, it's just convenient to resolve 'easy' problem upfront.
+Now run final check: <br><br>
+- Specify target (ex. 8.10, likely Leapp will go for it by default)<br>
+- Specify yum repositories for OL8. Do educated guess for what you need: <br>
+- If you use ksplice, ensure you have its repo.<br>
+- If kernel is UEK, you'll need that one also.<br>
+- Here we have EPEL, since Cobbler should be there. <br>
+- For variety of other tools, you may need addons. <br><br>
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+$ leapp preupgrade  \
+  --target 8.10  \
+  --enablerepo ol8_baseos_latest --enablerepo ol8_UEKR6 \
+  --enablerepo ol8_addons --enablerepo ol8_ksplice \
+  --enablerepo ol8_appstream --enablerepo ol8_EPEL \
+  --enablerepo ol8_oci_included
+</pre></td></tr></tbody></table> 
+
+Later leapp versions don't have target option, try this:
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+$ leapp preupgrade  \
+  --oraclelinux \ 
+  --enablerepo ol8_baseos_latest --enablerepo ol8_UEKR6 \
+  --enablerepo ol8_addons --enablerepo ol8_ksplice \
+  --enablerepo ol8_appstream --enablerepo ol8_EPEL \
+  --enablerepo ol8_oci_included
+</pre></td></tr></tbody></table> 
+<br>
+If there is no major problems, expect to see successful check finish with report: 
+<pre><i>
+Debug output written to /var/log/leapp/leapp-preupgrade.log
+============================================================
+                           REPORT
+============================================================
+A report has been generated at /var/log/leapp/leapp-report.json
+A report has been generated at /var/log/leapp/leapp-report.txt
+============================================================
+                       END OF REPORT
+============================================================
+Answerfile has been generated at /var/log/leapp/answerfile
+</i></pre>
+
+<br>
+Review Risk Factor Levels in the file /var/log/leapp/leapp-report.txt. The level can be high, medium, low and info.
+<br>
+The Leapp documentation reads that 'high' = "Very likely to result in a deteriorated system state". 
+<br>
+Some of high risks are "Diff in Python ver and support in OL8", "Some OL 7 pkgs have not been upgraded", "Packages not signed by Oracle found on host", and they may not be so risky for your use case. 
+
+<h2 id='upgrade'> Upgrade </h2> 
+
+Finally, run the upgrade. Replace the option 'preupgrade' with 'upgrade'.
+<br>
+Ensure you have the console connection, and follow the upgrade progress on the host's console.
+<br>
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+$ leapp upgrade  \
+  --target 8.10  \
+  --enablerepo ol8_baseos_latest --enablerepo ol8_UEKR6 \
+  --enablerepo ol8_addons --enablerepo ol8_ksplice \
+  --enablerepo ol8_appstream --enablerepo ol8_EPEL \
+  --enablerepo ol8_oci_included
+</pre></td></tr></tbody></table> 
+
+<br>
+At this point, you are required to reboot the host. Follow the progress on the console. 
+
+<pre><i>
+Transaction test succeeded.
+Complete!
+====> * add_upgrade_boot_entry
+        Add new boot entry for Leapp provided initramfs.
+A reboot is required to continue. Please reboot your system.
+Debug output written to /var/log/leapp/leapp-upgrade.log
+============================================================
+                           REPORT
+============================================================
+A report has been generated at /var/log/leapp/leapp-report.json
+A report has been generated at /var/log/leapp/leapp-report.txt
+============================================================
+                       END OF REPORT
+============================================================
+Answerfile has been generated at /var/log/leapp/answerfile
+</i></pre>
+
+
+<h2 id='post'> Post upgrade review </h2> 
+
+This is the time to find out if you are satisfied with in-place upgrade. 
+<br>
+In case of OCI compute, you'll still see OL7 image, but that's understandable. 
+<br><br>
+For the OS itself, the upgrade has been almost successful. Note next:
+<br>
+- Some ol7 packages haven't been removed. Remove them with "dnf remove". <br>
+- If ol7 package is filtered out by exclude filtering argument in /etc/yum.conf, remove this exclude line, and remove the package via 'dnf remove'.<br>
+- Remove ol7 yum repos (if any) from /etc/yum.repos.d<br>
+- Run "dnf update", but likely no action is needed. <br>
+- The host's SSH keys remains same. <br>
+- Check applications: <br>
+- In case of Cobbler server, the Cobbler application wasn't upgraded from v2 to v3. This major upgrade is not supported by application (v2 available only on OL7, and v3 only on OL8), hence Leapp cannot help here. <br>
+- For example, Apache web server was successfully upgraded from 2.4.6 (latest for OL7)  to 2.4.37 (latest for OL8). <br>
+
+<br>
+Overall, it's good. 
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+</body>
+</html>

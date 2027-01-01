@@ -1,0 +1,103 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux ">
+<meta name="keywords" content="github, gitlab, git, version control system, unix, solaris, linux, system, administration">
+<title> Edit a file and commit to remote GitLab repo </title>
+</head>
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2> <font color=blue> Edit a file and commit to remote GitLab repo </font> </h3>
+
+    
+
+<h3> Edit the file </h3>
+
+
+ 
+<h3> See the difference you made with the command : <font color=purple>   git diff </font></h3>
+
+    
+<table bgcolor=cccccc><tr><td><pre>
+# <b>git diff sync-oss-internal </b>
+diff --git a/sync-oss-internal b/sync-oss-internal
+index b84df40..9ae3788 100755
+--- a/sync-oss-internal
++++ b/sync-oss-internal
+@@ -1,4 +1,11 @@
+ #!/bin/sh
++#
++# project is sysadmins / ca-rsync-admin
++# https://some-doc1
++# https://some-doc2
++#
++
+ LC_ALL=C
+ DISPLAY=
+ TERM=vt100
+</pre></td></tr></table><br>
+    
+
+<h3> See the status with :  <font color=purple> git status </font></h3>
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b> git status </b>
+# On branch master
+# Changed but not updated:
+#   (use "git add <file>..." to update what will be committed)
+#   (use "git checkout -- <file>..." to discard changes in working directory)
+#
+#       modified:   sync-oss-internal
+#
+no changes added to commit (use "git add" and/or "git commit -a")
+</pre></td></tr></table><br>
+
+<ul>
+    <li> Add file to the staging are with : <b> git add &lt;filename&gt; </b> </li>
+    <li> If you want to edit file more, get it back from staging area with : <b> git reset &lt;filename&gt; </b> </li>
+    <li> Once happy with editing, commit the file to local repo with : <b> git commit &lt;filename&gt; </b> </li>
+     <li> Add & commit can be done via one command : <b> git commit -a </b> </li>
+    <li> Other useful commands are: </li>
+      <ul>
+         <li> git log </li>
+         <li> git show &lt;commit id&gt; </li>
+      </ul>
+</ul>
+
+<h3> Finally push to remote, 
+the syntax is : <font color=purple> git push &lt;REMOTENAME&gt; &lt;BRANCHNAME&gt; </font>  </h3>
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b> git push </b>
+Counting objects: 5, done.
+Delta compression using up to 2 threads.
+Compressing objects: 100% (2/2), done.
+Writing objects: 100% (3/3), 520 bytes, done.
+Total 3 (delta 1), reused 0 (delta 0)
+To git@&lt;gitlab-host&gt;company.ca:sysadmins/rsync-admin.git
+   f80e400..a7b32e3  master -> master
+
+# <b>git push</b>
+Everything up-to-date
+</pre></td></tr></table><br>
+
+
+<h3> See results via web UI </h3>
+
+<img src="editfileandcommittoremotegitlab1.jpg"><br><br>
+<img src="editfileandcommittoremotegitlab2.jpg"><br><br>
+<img src="editfileandcommittoremotegitlab3.jpg"><br><br>
+
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>
+
+

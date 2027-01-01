@@ -1,0 +1,65 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="mount, dvd, unix, solaris, linux, system, administration">
+<title> Why filesystem is busy  </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h3> <font color=blue> Find why filesystem is busy   </font> </h3>
+
+<p>
+Sometime a filesystem has to be un-mounted and it cannot, because it's busy. This script shows what processes are using it.
+And once you know this, you can probably kill processes, if it's okay, un-mount the filesystem.</p>
+
+<table bgcolor=cccccc><tr><td><pre>
+#!/bin/sh
+#set -x
+
+programname=`/usr/bin/basename $0`
+usage() {
+        echo "Usage: ${programname} filesystem" ; exit 1
+}
+
+# --- check if there is argument (filesystem)
+[ $# != 1 ] && usage
+
+# -- also check if argument is filesystem, maybe it's just directory
+argument=`df $1 | awk '{print $1}'`
+if [ ${argument} != $1 ]; then
+        echo "Argument must be filesystem, and no trailing /" ; exit 2
+fi
+
+# find number of processes using filesystem
+number_of_processes=`fuser -cu $1 2&gt;/dev/null | wc -w`
+# get list of those processes
+list_of_processes=`fuser -cu $1 2&gt;/dev/null`
+
+# --- maybe filesystem is not busy
+if [ ${number_of_processes} -eq 0 ]; then
+        echo "The filesysetm $1 is not busy" ; exit 0
+fi
+
+echo "The filesystem $1 is busy because ${number_of_processes} process(es) are using it!"
+
+echo "     UID   PID  PPID   C    STIME TTY         TIME CMD"
+for process in ${list_of_processes}
+do
+        echo "`ps -fp ${process} | tail -1`"
+done
+exit 0
+</pre></td></tr></table>
+
+<br><br>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>

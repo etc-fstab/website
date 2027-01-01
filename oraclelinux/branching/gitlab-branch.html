@@ -1,0 +1,235 @@
+<html>
+          
+<head>
+<meta name="description" content="unix solaris linux ">
+<meta name="keywords" content="git, branch, branching, source code">
+<title> Start using GitLab branching</title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h1> Start using GitLab branching </h1>
+<ul>
+<li><a href='#Introduction'>Introduction</a></li>
+<li><a href='#Workingdirectory'>Working directory </a>
+ <ul class='toc-indentation'>
+   <li><a href='#Branch'>Branch (new feature or bug fix)</a>
+   <li><a href='#Pushtogitlab'>Push the branch to GitLab </a>   
+   <li><a href='#Testdeployment'>Test deployment of branch</a>
+   <li><a href='#Merging'>Merging </a>
+   <li><a href='#Deletebranch'>Delete branch </a>
+ </ul>
+<li><a href='#Finaldeployment'>Final deployment </a>
+</ul>
+
+
+<h1 id="Introduction"> Introduction </h1>
+
+For example, let's use the project for creating LDAP home. <br>
+Files for this project are managed by the GitLab repo, example: 
+https://myrepo.domain.com.domain.com/sysadmins/mkipahome
+<br>
+This tool is to be run from the directory <b>prod-server:/usr/local/bin/mkipahome</b>
+<br>
+During script contribution and bug fixes, no changes should be made directly in 
+<b>prod-server:/usr/local/bin/mkipahome </b>
+directory. 
+<br><u>Any files in /usr/local/bin/mkipahome and not in GitLab can be removed without warning!</u>
+
+<h1 id="Workingdirectory">Working directory</h1>
+
+The repo should be cloned and worked on in a local, working directory, likely it's user's ~/&lt;project&gt; directory, on host <font color=blue> myworkstation. </font>
+<br>
+Create a local clone
+
+<table bgcolor=cccccc><tr><td><pre>
+[zdudic@myworkstation project] git clone git@myrepo.domain.com.domain.com:sysadmins/mkipahome.git
+</pre></td></tr></table>
+
+<h2 id="Branch">Branch (new feature or bug fix)</h2>
+
+Use branches to keep track of specific sets of changes. This creates new local branch.
+
+<table bgcolor=cccccc><tr><td><pre>
+git checkout -b &lt;new_branch&gt;
+
+Example: 
+[zdudic@<font color=blue>myworkstation</font> project] git checkout -b email-feature
+</pre></td></tr></table>
+
+A branch will keep all your changes together. Commit your changes to your local branch often.
+<table bgcolor=cccccc><tr><td><pre>
+git add &lt;new file&gt;
+
+git commit -m "description"
+</pre></td></tr></table>
+
+<ul>
+
+<li> Changes are now only in &lt;new branch> branch, not in master. </li>
+<li> If you can (on system where you work), test script while in &lt;new branch> branch, like run it with -h (to show help), or something similar. </li>
+<li> If you cannot test on workstation, then push &lt;new branch> to origin (GitLab server), you'll test later on deployment server. </li>
+</ul>
+
+<h2 id="Pushtogitlab"> Push the branch to GitLab </h2>
+
+When changes are tested and ready for deployment, push to remote repo (to "origin").
+
+<br>
+<table bgcolor=cccccc><tr><td><pre>
+git push origin &lt;new_branch&gt;
+
+Example:
+[zdudic@<font color=blue>myworkstation</font> mkipahome] git push origin email-feature
+Counting objects: 5, done.
+Delta compression using up to 2 threads.
+Compressing objects: 100% (3/3), done.
+Writing objects: 100% (3/3), 427 bytes, done.
+Total 3 (delta 1), reused 0 (delta 0)
+remote:
+remote: To create a merge request for email-feature, visit:
+remote:   https://myrepo.domain.com.domain.com/sysadmins/mkipahome/merge_requests/new?merge_request%5Bsource_branch%5D=email-feature 
+remote:
+To git@myrepo.domain.com:sysadmins/mkipahome.git
+ * [new branch]      email-feature -> email-feature
+</pre></td></tr></table>
+
+<br>
+The new branch has been pushed to GitLab, this is 'graph' page.
+<br><br>
+<img src="pushbranch.png">
+
+<h2 id="Testdeployment">Test deployment of branch</h2>
+
+
+Go to 'deployment place', like <font color=red>prod-server</font>:/usr/local/bin/mkipahome, check out to your branch (this has to be done first) and run <b>'git pull'</b> to bring down your changes.
+
+<table bgcolor=cccccc><tr><td><pre>
+git checkout -b &lt;new branch>
+git pull git@myrepo.domain.com.domain.com:sysadmins/mkipahome.git &lt;new branch>
+
+Example
+
+[zdudic@<font color=red>prod-server</font> mkipahome] git checkout -b email-feature
+Switched to a new branch 'email-feature'
+ 
+[zdudic@<font color=red>prod-server</font> mkipahome] git branch
+* email-feature
+  master
+ 
+[zdudic@<font color=red>prod-server</font> mkipahome] git pull git@myrepo.domain.com.domain.com:sysadmins/mkipahome.git email-feature
+remote: Enumerating objects: 5, done.
+remote: Counting objects: 100% (5/5), done.
+remote: Compressing objects: 100% (3/3), done.
+remote: Total 3 (delta 1), reused 0 (delta 0)
+Unpacking objects: 100% (3/3), done.
+From myrepo.domain.com.domain.com:sysadmins/mkipahome
+ * branch            email-feature -> FETCH_HEAD
+Updating ac32924..1d4856b
+Fast-forward
+ mkipahome.py | 5 +++++
+ 1 file changed, 5 insertions(+)
+</pre></td></tr></table>
+
+<br>
+This puts your new changes into deployment. Test and if something is wrong, go back to master branch with <b> 'git checkout master' </b>. 
+<br><br>
+If things are very wrong, branch can be deleted from deployment server. <br>
+Use "<b> git branch -[d|D] &lt;branch_name> </b>" command. 
+
+<br>
+<table bgcolor=cccccc><tr><td><pre>
+Example:
+[zdudic@<font color=red>prod-server</font> mkipahome] git branch -d email-feature
+error: The branch 'email-feature' is not fully merged.
+If you are sure you want to delete it, run 'git branch -D email-feature'.
+ 
+[zdudic@<font color=red>prod-server </font> mkipahome] git branch -D email-feature
+Deleted branch email-feature (was 1d4856b).
+</pre></td></tr></table>
+
+<h2 id="Merging">Merging</h2>
+
+If you are happy with your changes go back to you local repo (~/&lt;project>) and merge your branch to the master.
+<table bgcolor=cccccc><tr><td><pre>
+git checkout master
+git branch
+git merge --no-ff &lt;new_branch>
+git push
+
+Example:
+
+[zdudic@<font color=blue>myworkstation</font> mkipahome] git branch
+  email-feature
+* master
+ 
+[zdudic@<font color=blue>myworkstation</font> mkipahome] git merge --no-ff email-feature
+Merge made by recursive.
+ mkipahome.py |    5 +++++
+ 1 files changed, 5 insertions(+), 0 deletions(-)
+ 
+[zdudic@<font color=blue>myworkstation</font> mkipahome] git push
+Counting objects: 1, done.
+Writing objects: 100% (1/1), 228 bytes, done.
+Total 1 (delta 0), reused 0 (delta 0)
+To git@myrepo.domain.com:sysadmins/mkipahome.git
+   ac32924..d93763e  master -> master
+</pre></td></tr></table>
+
+<br>
+<img src="mergebranch.png">
+
+<h2 id="Deletebranch">Delete branch</h2>
+
+Delete your branch since it is no longer needed. 
+The branch can be deleted directly from GitLab, via web interface. 
+<br>
+Or from working directory with commands: 
+<br><br>
+
+<table bgcolor=cccccc><tr><td><pre>
+[zdudic@<font color=blue>myworkstation</font> mkipahome] git branch -d &lt;new_branch>
+
+[zdudic@<font color=blue>myworkstation</font> mkipahome] git push origin --delete &lt;new_branch>
+</pre></td></tr></table>
+
+<br>
+<img src="deletebranch.png">
+
+<h1 id="Finaldeployment">Final deployment</h1>
+
+Return to <font color=red> prod-server</font>:/usr/local/bin/mkipahome (deployment place) and switch to master branch.
+<br><br>
+
+<table bgcolor=cccccc><tr><td><pre>
+[zdudic@<font color=red>prod-server</font> mkipahome] git checkout master
+</pre></td></tr></table>
+
+<br>
+Pull latest from GitLab, and don't care if some local changes are lost, users have been warned that anything not in GitLab will be removed. This can be run as cronjob, maybe daily !?
+<br>
+<table bgcolor=cccccc><tr><td><pre>
+[zdudic@<font color=red>prod-server</font> mkipahome] git pull
+</pre></td></tr></table>
+<br>
+You should now be on the master branch and complete.
+
+If you want to delete some of branches, use:
+<br>
+<table bgcolor=cccccc><tr><td><pre>
+git branch -d &lt;branch_name>
+</pre></td></tr></table>
+
+<br>
+And if branch is not merged.
+<table bgcolor=cccccc><tr><td><pre>
+git branch -D &lt;branch_name>
+</pre></td></tr></table>
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+</body>
+</html>
+

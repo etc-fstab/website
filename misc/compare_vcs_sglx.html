@@ -1,0 +1,1189 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="linux, redhat, quorum, lock lun, serviceguard, sglx, system administration">
+<title> Compare VCS and SGLX   </title>
+</head>
+
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h1><font color=blue> Compare VCS (Veritas cluster) and SGLX (Serviceguard cluster on Linux) </font></h1>
+
+<h2> <font color=#DF01D7> SGLX overview </font> </h2>
+
+The <u> Serviceguard for Linux </u> is HP business continuity solution, where your application runs in cluster environment, application can failover between nodes,
+so you have app always running, with very short downtime while app fails over. 
+ 
+
+<h3> Cluster quorum </h3>
+
+<p> When SGLX fails, it reforms itself with the surviving nodes. Each node has one vote. 
+During cluster reformation, nodes that can communicate with each other, regroup and reform a cluster. 
+A cluster can be reformed only if the cluster quorum condition is achieved and this is when more than 50% of nodes running previously is available to form the cluster. 
+</p>
+
+<h3> Split brain  </h3>
+<p> This is situation when SGLX fails and exactly 50% of nodes is running. So some method is needed to break a tie. 
+This method guarantees that only one half can form a cluster and the other half will be shutdown. 
+It is a cluster lock. Either Lock LUN or Quorum Server can be configured as cluster lock. 
+Of course this is must in the clusters with only two nodes.
+</p>
+
+<h3> Lock LUN (for SGLX with up to 4 nodes) </h3>
+
+<p> Lock LUN acts as a quorum arbitration method, it's shared external storage LUN (among nodes), say 1G size. 
+During split brain situation, nodes races to obtain lock on Lock LUN. Once lock is obtained, it's marked so other nodes recognize the Lock LUN is taken. 
+My drawing shows Lock LUN 2-node cluster, when there is communication loss between nodes, both nodes race to get lock and node 2 wins, and node 1 can reboot.  
+</p>
+
+<img src="sglx_locklun.jpg">
+
+
+<p> To get running configuration of SGLX run : <b> cmgetconf | grep -v ^# | grep -v ^$ </b> </p>
+The example can be
+<table bgcolor=cccccc><tr><td><pre>
+CLUSTER_NAME            cluster_name
+HOSTNAME_ADDRESS_FAMILY         IPV4
+NODE_NAME               node-1
+  NETWORK_INTERFACE     bond0
+    HEARTBEAT_IP        16.44.128.142
+  NETWORK_INTERFACE     bond1
+    HEARTBEAT_IP        16.44.140.83
+  <font color=red>CLUSTER_LOCK_LUN      /dev/sdd </font>
+NODE_NAME               node-2
+  NETWORK_INTERFACE     bond0
+    HEARTBEAT_IP        16.44.128.143
+  NETWORK_INTERFACE     bond1
+    HEARTBEAT_IP        16.44.140.84
+  <font color=red>CLUSTER_LOCK_LUN      /dev/sdd </font>
+MEMBER_TIMEOUT          14000000
+AUTO_START_TIMEOUT      600000000
+NETWORK_POLLING_INTERVAL        2000000
+SUBNET 16.44.128.0
+  IP_MONITOR OFF
+SUBNET 16.44.140.0
+  IP_MONITOR OFF
+MAX_CONFIGURED_PACKAGES         300
+USER_NAME               ANY_USER
+USER_HOST               ANY_SERVICEGUARD_NODE
+USER_ROLE               monitor
+</pre></td></tr></table>
+
+
+<h3> Quorum server  </h3>
+
+<p>QS can also be used as membership arbitration method for multiple clusters at a time. 
+There is no limitation in terms of number of nodes in cluster. The QS can be configured as a SG package or standalone, but in either case it must run on a system outside of cluster for which it provides quorum services. 
+The QS listens to connection requests from the SG nodes on a known port. 
+The QS maintains a special area in memory for each cluster, and when a node obtains the cluster lock, this area is marked so that other nodes can recognize the lock as taken. 
+My drawing shows QS operation in 2-node cluster.
+When there is a loss of communication between nodes, the QS chooses node 2 to continue running in the cluster. The node 1 is reset.
+</p>
+<img src="sglx_quorum.jpg">
+
+<p> To get running configuration of SGLX run : <b> cmgetconf | grep -v ^# | grep -v ^$ </b> </p>
+The example can be
+<table bgcolor=cccccc><tr><td><pre>
+CLUSTER_NAME            some_cluster_name
+HOSTNAME_ADDRESS_FAMILY         IPV4
+<font color=red>QS_HOST                 qs_hostname.domain.com </font>
+<font color=red>QS_POLLING_INTERVAL     300000000 </font>
+NODE_NAME               node1_hostname
+  NETWORK_INTERFACE     bond0
+    HEARTBEAT_IP        16.216.169.21
+  NETWORK_INTERFACE     bond1
+    HEARTBEAT_IP        16.217.168.159
+NODE_NAME               node2_hostname
+  NETWORK_INTERFACE     bond0
+    HEARTBEAT_IP        16.216.169.173
+  NETWORK_INTERFACE     bond1
+    HEARTBEAT_IP        16.217.168.163
+MEMBER_TIMEOUT          20000000
+AUTO_START_TIMEOUT      600000000
+NETWORK_POLLING_INTERVAL        2000000
+SUBNET 16.216.168.0
+  IP_MONITOR OFF
+SUBNET 16.217.168.0
+  IP_MONITOR OFF
+MAX_CONFIGURED_PACKAGES         300
+USER_NAME               ANY_USER
+USER_HOST               ANY_SERVICEGUARD_NODE
+USER_ROLE               monitor
+</pre></td></tr></table>
+
+<br>
+If you need to re-configure cluster (change QS, etc), first get its configuration with <b> cmgetconf </b> and redirect into a file, 
+edit the file and then check configuration with : <b> cmcheckconf -C cl.ascii </b>
+<br>
+If there is no errors, apply new configuration with : <b> cmapplyconf -C cl.ascii </b>
+
+<p>If you QS is RHEL, then have "qs" rpm </p>
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>rpm -q -i qs</b>
+Name        : qs                           Relocations: (not relocatable)
+Version     : A.04.00.00                        Vendor: (none)
+Release     : 0.rhel5                       Build Date: Tue 09 Dec 2008 08:29:59 AM UTC
+Install Date: Tue 03 Apr 2012 11:30:20 PM UTC      Build Host: itv4.cup.hp.com
+Group       : System                        Source RPM: qs-A.04.00.00-0.rhel5.src.rpm
+Size        : 199105              License: Hewlett Packard Company, see the /usr/local/qs/conf/COPYRIGHT file for details
+Signature   : (none)
+Packager    : integ
+URL         : http://h18022.www1.hp.com/solutions/enterprise/highavailability/linux/serviceguard/
+Summary     : High Availability Clustering Quorum Server
+Description : A network quorum device used for Serviceguard high availibility clustering.
+</pre></td></tr></table>
+<br>
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b> rpm -q -l qs</b> 
+/usr/local/qs
+/usr/local/qs/bin
+/usr/local/qs/bin/qs
+/usr/local/qs/bin/qsc
+/usr/local/qs/conf
+/usr/local/qs/conf/COPYRIGHT
+/usr/local/qs/core
+/usr/local/qs/doc
+/usr/local/qs/doc/man
+/usr/local/qs/doc/man/man1
+/usr/local/qs/doc/man/man1/qs.1
+/var/log/qs
+</pre></td></tr></table>
+<br>
+
+The file that has list of cluster nodes is <b> /usr/local/qs/conf/qs_authfile </b> (or any other path), it looks like
+<table bgcolor=cccccc><tr><td><pre>
+node1.domain-B.com 	# comment on cluster 1
+node2.domain-B.com 	# comment on cluster 1
+node-1.domain-A.com 	# comment on cluster 2
+node-2.domain-A.com 	# comment on cluster 2
+</pre></td></tr></table>
+
+
+After adding new nodes to this file, run the command <b> /usr/local/qs/bin/qs -update </b> 
+
+<h3> Node fencing  </h3>
+
+<p>A reboot is done if a cluster node cannot communicate with the majority of cluster members for a predetermined time, 
+split brain or under other circumstances like failure of the cluster daemon (cmcld). 
+This reboot is initiated by DEADMAN driver, which act as a fencing mechanism in SGLX cluster. 
+The DEADMAN driver is a dynamically loadable kernel module that is compiled into the kernel automatically when SGLX is installed.
+</p>
+<table bgcolor=cccccc><tr><td><pre>
+# <b> modinfo deadman </b>
+filename:       /lib/modules/2.6.32-358.18.1.el6.x86_64/extra/deadman.ko
+supported:      external
+description:    Deadman Timer
+author:         Eric Soderberg
+license:        GPL
+srcversion:     A308092D2E273EDC451BAE6
+depends:
+vermagic:       2.6.32-358.18.1.el6.x86_64 SMP mod_unload modversions
+parm:           mode:Mode for system operation when safety time expires : reboot or panic (charp)
+</pre></td></tr></table>
+<br>
+
+<h3> Networking in the SGLX cluster </h3>
+<p>
+SGLX uses one or more heartbeat networks to send heartbeat among all nodes and to maintain the cluster membership. 
+SGLX also uses the heartbeat network for communication between nodes. So it is recommended to configure multiple heartbeat networks.
+Applications deployed in SGLX can use their own network in the cluster (for their client access). SGLX can monitor/manage IP used by apps on these networks.
+During failover, SGLX moves the application's IP from the failed node to the target node. 
+Also, this "app network" can be configured for heartbeat network traffic. 
+SGLX exchanges only small messages and does not have demanding bandwidth requirements. 
+</p>
+
+
+<h2> <font color=#DF01D7> VCS overview </font> </h2>
+
+The <u> VCS </u> is Symantec's business continuity solution for your apps. 
+
+<h3> VCS cluster membership </h3>
+
+<p>
+VCS has two (2) types of communications: 
+
+<ul> 
+<li> <b>intra</b> system communications : VCS uses "Inter Process Messaging" IPM to communicate with the GUI, CLI and the agents </li>
+<li> <b>inter</b> system communications : VCS uses cluster interconnects for network communication between nodes (uses LLT and GAB to share data among cluster nodes. ) </li>
+</ul> 
+
+LLT is Low Latency Transport, uses its own protocol, not TCP/IP. It's kernel to kernel communication. 
+LLT has configuration files:
+<ul>
+<li> /etc/llthosts (exist and same on every node, list system ID and nodes)</li>
+<table bgcolor=cccccc><tr><td><pre>
+0 hostname-1
+1 hostname-2
+</pre></td></tr></table><br>	
+
+<li> /etc/llttab (exist on every node, but it's not same, defines local system's private network links to other nodes, see "man llttab") </li>
+<table bgcolor=cccccc><tr><td><pre>
+# set-node is uniq for each node
+set-node local_node_hostname
+# cluster ID is same on every node
+set-cluster 1323
+# link defines local network cards used by LLT
+# this is for hostname-1 and hostname-1-hb
+link link1 udp - udp 50000 - x.x.x.x -
+link link2 udp - udp 50001 - y.y.y.y -
+# set IP of node on a links, so this is system_id=1 and it's hostname-2
+# link1 is like hostname-2 interface = z.z.z.z
+# link2 is hostname-2-hb interface = q.q.q.q
+set-addr        1 link1 z.z.z.z
+set-addr        1 link2 q.q.q.q
+</pre></td></tr></table>
+<li>Once LLT config file is setup, run LLT with <b> lltconfig -c </b></li>	
+<li>Verify it with <b> lltconfig -a list </b> </li>
+<table bgcolor=cccccc><tr><td><pre>
+Link 0 (link1):
+  Node   0 hostname-1   :   16.192.16.95  permanent
+  Node   1 hostname-2   :   16.196.48.126  permanent
+
+Link 1 (link2):
+  Node   0 hostname-1   :   16.193.16.91  permanent
+  Node   1 hostname-2   :   16.197.48.219  permanent
+</pre></td></tr></table>
+<li> lltstat reports LLT status, see "man lltstat"
+<table bgcolor=cccccc><tr><td><pre>
+# lltstat -n
+LLT node information:
+    Node                 State    Links
+   * 0 hostname-1          OPEN        2
+     1 hostname-2          OPEN        2
+</pre></td></tr></table>
+</ul>
+
+<br>
+The Group Membership Services/Atomic Broadcast protocol (GAB) is responsible for cluster membership and cluster communications.
+When node is down, it stops sending heartbeats to other nodes (others wait 21 sec before considering node dead). 
+
+<ul>
+<li>The gabconfig commands uses GAB's config file, which is <b> /etc/gabtab </b>, so it configures GSB diver for use with 2 nodes</li>
+<table bgcolor=cccccc><tr><td><pre>
+/sbin/gabconfig -c -n2
+</pre></td></tr></table>
+<li>To display GAB driver port memberships</li>
+<table bgcolor=cccccc><tr><td><pre>
+# gabconfig -a
+GAB Port Memberships
+===============================================================
+Port a gen   37a20a membership 01
+Port h gen   37a20c membership 01
+</pre></td></tr></table>
+</ul>
+
+<br>Each node runs kernel fencing module which is responsible for ensuring current cluster membership during any cluster change through the process of membership arbitration. 
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b> lsmod | grep -e vxfen -e gab -e llt -e Module </b>
+Module                  Size  Used by
+vxfen                 242088  0
+gab                   242576  4 vxfen
+llt                   167192  7 gab
+
+# <b> lsmod | grep vx </b>
+vxodm                 206503  1
+vxfen                 306607  1
+gab                   283802  6 vxfen
+vxspec                  3174  4
+vxio                 3294713  9 vxspec
+vxdmp                 381042  72 vxspec,vxio
+vxportal                5855  0
+fdd                    53986  2 vxodm
+vxfs                 3004314  630 vxportal,fdd
+
+# <b> service --status-all | grep vx </b>
+USAGE: OVTrcSrv start|stop|restart
+Status of Veritas vxdbd
+/opt/VRTSdbed/common/bin/vxdbd ping SUCCESS
+vxodm is running...
+in.vxrsyncd is stopped
+vxconfigd (pid 9086) is running...
+vxconfigd (pid 9086) is running...
+vxesd (pid 12108) is running...
+vxrelocd (pid 12371 12316) is running...
+vxattachd (pid 12454 12396) is running...
+vxcached (pid 12551 12493) is running...
+vxvvrsecdgd is stopped
+vxconfigbackupd (pid 12653 12595) is running...
+
+# <b> chkconfig | grep vx </b>
+vxatd           0:off   1:off   2:on    3:on    4:on    5:on    6:off
+vxdbdctrl       0:off   1:off   2:off   3:on    4:off   5:on    6:off
+vxdcli          0:off   1:off   2:off   3:on    4:off   5:on    6:off
+vxfen           0:off   1:off   2:off   3:on    4:on    5:on    6:off
+vxfs            0:off   1:on    2:on    3:on    4:on    5:on    6:off
+vxnm-vxnetd     0:off   1:off   2:on    3:on    4:on    5:on    6:off
+vxodm           0:off   1:off   2:off   3:on    4:on    5:on    6:off
+vxrsyncd.sh     0:off   1:off   2:on    3:on    4:on    5:on    6:off
+vxvm-boot       0:off   1:on    2:on    3:on    4:on    5:on    6:off
+vxvm-reconfig   0:off   1:off   2:on    3:on    4:on    5:on    6:off
+vxvm-recover    0:off   1:off   2:on    3:on    4:on    5:on    6:off
+
+</pre></td></tr></table>
+<br>
+
+VCS cluster uses service called the coordination point for membership arbitration. 
+Coordination points provide a lock mechanism to determine which nodes get to fence off data drives from other nodes. 
+A node must eject a peer from the coordination point before it can fence the peer from the data drive. 
+The coordination point is usually SAN LUN, but can be a server. It's recommended having three (3) coordinator LUNs (say each one is 1G). 
+At the time of cluster reformation, the kernel fencing module of each node races for the control of coordination LUNs.  
+VCS prevents split brain by allowing the winner partition to fence the ejected nodes from accessing the data disks.
+</p>
+
+<img src="vcs.jpg">
+
+
+
+<h3> Example: Replacing coordinator LUNs online </h3>
+
+<p>
+SCSI-3 Persistent Reservations (SCSI-3 PR) are required for I/O fencing and resolve the issues of using SCSI reservations in VCS. 
+SCSI-3 PR enables access for multiple nodes to a device and simultaneously blocks access for other nodes. 
+<br>
+SCSI-3 reservations are persistent across SCSI bus resets and support multiple paths from a host to a disk. 
+In contrast, only one host can use SCSI-2 reservations with one path. 
+If the need arises to block access to a device because of data integrity concerns, only one host and one path remain active. 
+The requirements for larger clusters, with multiple nodes reading and writing to storage in a controlled manner, make SCSI-2 reservations obsolete. 
+<br>
+SCSI-3 PR uses a concept of registration and reservation. 
+Each system registers its own "key" with a SCSI-3 device. 
+Multiple systems registering keys form a membership and establish a reservation, typically set to "Write Exclusive Registrants Only." 
+The WERO setting enables only registered systems to perform write operations. 
+For a given disk, only one reservation can exist amidst numerous registrations. 
+<br>
+With SCSI-3 PR technology, blocking write access is as simple as removing a registration from a device. 
+Only registered members can "eject" the registration of another member. 
+A member wishing to eject another member issues a "preempt and abort" command. 
+Ejecting a node is final and atomic; an ejected node cannot eject another node. 
+In VCS, a node registers the same key for all paths to the device. 
+A single preempt and abort command ejects a node from all paths to the storage device. 
+</p>
+
+
+Prepare disk for Veritas:
+
+<table bgcolor=cccccc><tr><td><pre>
+/etc/vx/bin/vxdisksetup -i $DISK format=cdsdisk
+</pre></td></tr></table>
+
+<br>
+<table bgcolor=cccccc><tr><td><pre>
+# vxdisk -o alldgs list
+DEVICE       TYPE            DISK         GROUP        STATUS
+cciss/c0d0   auto:none       -            -            online invalid
+sda          auto            -            -            LVM
+sdaw         auto:LVM        -            -            LVM
+sdax         auto:cdsdisk    -            -            online thinrclm <font color=red> new coordinator LUN</font>
+sday         auto:cdsdisk    -            -            online thinrclm <font color=red> new coordinator LUN</font>
+sdaz         auto:cdsdisk    -            -            online thinrclm <font color=red> new coordinator LUN</font>
+sdb          auto:cdsdisk    sdb          dg02         online shared
+sdba         auto:cdsdisk    -            -            online thinrclm
+sdbb         auto:cdsdisk    -            -            online thinrclm
+sdc          auto:cdsdisk    -            -            online
+sdd          auto:cdsdisk    -            (dgcoord)    online <font color=green> to be replaced </font>
+sde          auto:cdsdisk    -            (dgcoord)    online <font color=green> to be replaced </font>
+sdf          auto:cdsdisk    -            (dgcoord)    online <font color=green> to be replaced </font>
+
+# cat /etc/vxfendg
+dgcoord
+
+# <b> vxdg -tfC import `cat /etc/vxfendg` </b>
+
+# vxdisk -o alldgs list
+DEVICE       TYPE            DISK         GROUP        STATUS
+cciss/c0d0   auto:none       -            -            online invalid
+sda          auto            -            -            LVM
+sdaw         auto:LVM        -            -            LVM
+sdax         auto:cdsdisk    -            -            online thinrclm
+sday         auto:cdsdisk    -            -            online thinrclm
+sdaz         auto:cdsdisk    -            -            online thinrclm
+sdb          auto:cdsdisk    sdb          dg02         online shared
+sdba         auto:cdsdisk    -            -            online thinrclm
+sdbb         auto:cdsdisk    -            -            online thinrclm
+sdc          auto:cdsdisk    -            -            online
+sdd          auto:cdsdisk    sdd          dgcoord      online
+sde          auto:cdsdisk    sde          dgcoord      online
+sdf          auto:cdsdisk    sdf          dgcoord      online
+
+# vxdg -g dgcoord set coordinator=off
+
+# vxdiskadm   <font color=blue> ** Use vxdiskadm to remove sdd and sde ** </font>
+
+# vxdiskadm
+
+Volume Manager Support Operations
+Menu:: VolumeManager/Disk
+
+ 1      Add or initialize one or more disks
+ 2      Encapsulate one or more disks
+ 3      Remove a disk  <font color=blue> <------------------ remove disk </font>
+ 4      Remove a disk for replacement
+ 5      Replace a failed or removed disk
+ 6      Mirror volumes on a disk
+ 7      Move volumes from a disk
+ 8      Enable access to (import) a disk group
+ 9      Remove access to (deport) a disk group
+ 10     Enable (online) a disk device
+ 11     Disable (offline) a disk device
+ 12     Mark a disk as a spare for a disk group
+ 13     Turn off the spare flag on a disk
+ 14     Unrelocate subdisks back to a disk
+ 15     Exclude a disk from hot-relocation use
+ 16     Make a disk available for hot-relocation use
+ 17     Prevent multipathing/Suppress devices from VxVM's view
+ 18     Allow multipathing/Unsuppress devices from VxVM's view
+ 19     List currently suppressed/non-multipathed devices
+ 20     Change the disk naming scheme
+ 21     Change/Display the default disk layouts
+ 22     Mark a disk as allocator-reserved for a disk group
+ 23     Turn off the allocator-reserved flag on a disk
+ list   List disk information
+
+ ?      Display help about menu
+ ??     Display help about the menuing system
+ q      Exit from menus
+
+Select an operation to perform: <font color=blue><--- Select 2, follow instructions ...</font>
+
+# vxdisk -o alldgs list
+DEVICE       TYPE            DISK         GROUP        STATUS
+cciss/c0d0   auto:none       -            -            online invalid
+sda          auto            -            -            LVM
+sdaw         auto:LVM        -            -            LVM
+sdax         auto:cdsdisk    -            -            online thinrclm
+sday         auto:cdsdisk    -            -            online thinrclm
+sdaz         auto:cdsdisk    -            -            online thinrclm
+sdb          auto:cdsdisk    sdb          dg02         online shared
+sdba         auto:cdsdisk    -            -            online thinrclm
+sdbb         auto:cdsdisk    -            -            online thinrclm
+sdc          auto:cdsdisk    -            -            online
+sdd          auto:cdsdisk    -            -            online
+sde          auto:cdsdisk    -            -            online
+sdf          auto:cdsdisk    sdf          dgcoord      online
+
+# <b> vxdg -g dgcoord adddisk sdax sday   </b>  <font color=blue>*** add new LUNS *** </font>
+
+# vxdisk -o alldgs list
+DEVICE       TYPE            DISK         GROUP        STATUS
+cciss/c0d0   auto:none       -            -            online invalid
+sda          auto            -            -            LVM
+sdaw         auto:LVM        -            -            LVM
+sdax         auto:cdsdisk    sdax         dgcoord      online thinrclm
+sday         auto:cdsdisk    sday         dgcoord      online thinrclm
+sdaz         auto:cdsdisk    -            -            online thinrclm
+sdb          auto:cdsdisk    sdb          dg02         online shared
+sdba         auto:cdsdisk    -            -            online thinrclm
+sdbb         auto:cdsdisk    -            -            online thinrclm
+sdc          auto:cdsdisk    -            -            online
+sdd          auto:cdsdisk    -            -            online
+sde          auto:cdsdisk    -            -            online
+sdf          auto:cdsdisk    sdf          dgcoord      online
+
+# <b> vxdiskadm </b>      <font color=blue> **** remove sdf **** </font>
+
+# vxdisk -o alldgs list
+DEVICE       TYPE            DISK         GROUP        STATUS
+cciss/c0d0   auto:none       -            -            online invalid
+sda          auto            -            -            LVM
+sdaw         auto:LVM        -            -            LVM
+sdax         auto:cdsdisk    sdax         dgcoord      online thinrclm
+sday         auto:cdsdisk    sday         dgcoord      online thinrclm
+sdaz         auto:cdsdisk    -            -            online thinrclm
+sdb          auto:cdsdisk    sdb          dg02         online shared
+sdba         auto:cdsdisk    -            -            online thinrclm
+sdbb         auto:cdsdisk    -            -            online thinrclm
+sdc          auto:cdsdisk    -            -            online
+sdd          auto:cdsdisk    -            -            online
+sde          auto:cdsdisk    -            -            online
+sdf          auto:cdsdisk    -            -            online
+
+# <b> vxdg -g dgcoord adddisk sdaz   </b>  <font color=blue>*** add new LUN *** </font>
+
+# vxdisk -o alldgs list
+DEVICE       TYPE            DISK         GROUP        STATUS
+cciss/c0d0   auto:none       -            -            online invalid
+sda          auto            -            -            LVM
+sdaw         auto:LVM        -            -            LVM
+sdax         auto:cdsdisk    sdax         dgcoord      online thinrclm
+sday         auto:cdsdisk    sday         dgcoord      online thinrclm
+sdaz         auto:cdsdisk    sdaz         dgcoord      online thinrclm
+sdb          auto:cdsdisk    sdb          dg02         online shared
+sdba         auto:cdsdisk    -            -            online thinrclm
+sdbb         auto:cdsdisk    -            -            online thinrclm
+sdc          auto:cdsdisk    -            -            online
+sdd          auto:cdsdisk    -            -            online
+sde          auto:cdsdisk    -            -            online
+sdf          auto:cdsdisk    -            -            online
+
+# <b> vxdg -g dgcoord set coordinator=on  </b>
+
+# <b> vxdg deport dgcoord  </b>
+
+# <b> vxdg -t import dgcoord  </b>
+
+# <b> vxdg deport dgcoord  </b>
+
+# vxdisk -o alldgs list
+DEVICE       TYPE            DISK         GROUP        STATUS
+cciss/c0d0   auto:none       -            -            online invalid
+sda          auto            -            -            LVM
+sdaw         auto:LVM        -            -            LVM
+sdax         auto:cdsdisk    -            (dgcoord)    online thinrclm
+sday         auto:cdsdisk    -            (dgcoord)    online thinrclm
+sdaz         auto:cdsdisk    -            (dgcoord)    online thinrclm
+sdb          auto:cdsdisk    sdb          dg02         online shared
+sdba         auto:cdsdisk    -            -            online thinrclm
+sdbb         auto:cdsdisk    -            -            online thinrclm
+sdc          auto:cdsdisk    -            -            online
+sdd          auto:cdsdisk    -            -            online
+sde          auto:cdsdisk    -            -            online
+sdf          auto:cdsdisk    -            -            online   
+</pre></td></tr></table>
+<br>
+
+
+<h2> <font color=#DF01D7> Comparison of some terminologies between VCS and SGLX </font> </h2>
+
+<table border=1>
+
+<tr><td><b>VCS</b></td> <td> <b>SGLX</b></td><td><b>Description</b></td></b></tr>
+
+<tr><td>Service group</td> <td> Package </td><td>Collection of all hardware/software resources together as single unit</td></tr>
+
+<tr>
+<td>Resource agent</td> 
+<td> Modules</td>
+<td>
+Way to manage (start/stop/monitor) hardware/software resources via SGLX package or VCS service groups
+<br><br>
+In VCS, you can include resources in service group and use corresponding resource agent for monitoring (like IP resource agent, filesystem resource agent, mount resource agent). 
+<br><br>
+In Serviceguard, you can also include resources in a package by including corresponding resource module (modules of volume group, IP, filesystem). 
+These modules only start and stop the resources. 
+For monitoring the resources, you can configure generic resources in the SGLX package. 
+To configure a generic resource, a monitoring script needs to be written which can monitor the resource and set the status of generic resource. 
+</td>
+</tr>
+
+<tr><td>Agent</td> <td> Toolkit</td>
+<td>
+A framework to manage (start/stop/monitor) a specific application. <br><br>
+VCS agents are processes that manage resources. VCS has one resource agent per resource type. 
+<br>A single agent manages all resources of that type. 
+<br>The agent starts/stops the resource and periodically monitors the resource, and updates the VCS engine with the resource status. 
+<br>The VCS agents are:
+<ul>
+<li>Bundled agents (provided by VCS, include agents for disk, IP, mount, etc) </li>
+<li>Enterprise agents (control 3rd party applications, liek Oracle) </li>
+<li>Custom agents (developed for apps not supported by previous two) </li>
+</ul>
+
+SGLX toolkits enable integration of apps with SGLX and also starts/monitors/stops the application. 
+<br>SGLX provides separate toolkits for supported applications (Oracle, NFS, Apache, MySQL, Samba) to create application specific SG package. 
+</td></tr>
+
+<tr><td>Disk fencing</td> <td> Lock LUN</td><td>One of the cluster membership arbitration mechanisms</td></tr>
+
+<tr><td>Coordination point server</td> <td> Quorum Server </td><td>One of the cluster membership arbitration mechanisms</td></tr>
+
+<tr><td>Failover service groups</td> <td> Failover package</td><td>A packaged single unit which contains software/hardware resources and runs on one node at a time</td></tr>
+
+<tr><td>Parallel service groups</td> <td> Multi node package</td><td>A service group/package that can run on multiple nodes at a time</td></tr>
+
+<tr><td><i> hastart </i></td> <td><i> cmruncl </i></td>  <td>Command to start cluster</td></tr>
+<tr><td><i> hastop </i></td> <td><i> cmhaltcl </i></td>  <td>Command to stop cluster</td></tr>
+<tr><td><i> hagrp -online &lt;service-group&gt; -sys &lt;node&gt; </i></td> <td><i> cmrunpkg -n &lt;node&gt; pkgname </i></td> </font> <td>Command to start service_group or package </td></tr>
+<tr><td><i> hagrp -offline &lt;service-group&gt; -sys &lt;node&gt; </i></td> <td><i> cmhaltpkg -n &lt;node&gt; pkgname </i></td> </font> <td>Command to stop cluster</td></tr>
+<tr><td><i> hastatus -sum </i></td> <td><i> cmvielcl </i></td> </font> <td>Command to view cluster status </td></tr>
+<tr><td><i> haconf -makerw ; hagrp -add &lt;service_group&gt; ; haconf -dump –makero </i></td> <td><i> cmmakepkg &lt;pkg_conf_file&gt; ; edit the file ; cmcheckconf -P pkg_conf ; cmapplyconf -P pkg_conf </i></td> </font> <td>To add/create VCS service group or SG package </td></tr>
+<tr><td><i> haconf -makerw ; hagrp -modify &lt;service_group&gt; ; haconf -dump –makero </i></td> <td><i> cmgetconf -p pkg_name > pkg.ascii ; edit file ; cmcheckconf -P pkg_conf ; cmapplyconf -P pkg_conf </i></td> </font> <td>To modify VCS service group or SG package </td></tr>
+<tr><td><i> haconf -makerw ; hagrp -delete &lt;service_group&gt; ; haconf -dump –makero </i></td> <td><i> cmdeleteconf -P pkg_name </i></td> </font> <td>To delete VCS service group or SG package </td></tr>
+
+
+</table>
+<br>
+
+
+<h3> Example :  VCS Failover  </h3>
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b> hagrp -list </b>
+ClusterService          g5t0580g
+ClusterService          g6t0582g
+gvt1207                 g5t0580g
+gvt1207                 g6t0582g
+
+# <b> hagrp  -switch ClusterService -to g6t0582g </b>
+
+# <b> hastatus -sum </b>
+
+-- SYSTEM STATE
+-- System               State                Frozen
+A  g5t0580g             RUNNING              0
+A  g6t0582g             RUNNING              0
+
+-- GROUP STATE
+-- Group           System               Probed     AutoDisabled    State
+B  ClusterService  g5t0580g             Y          N               OFFLINE
+B  ClusterService  g6t0582g             Y          N               ONLINE
+B  gvt1207         g5t0580g             Y          N               ONLINE
+B  gvt1207         g6t0582g             Y          N               OFFLINE
+
+# <b> hagrp  -switch gvt1207 -to g6t0582g </b>
+
+# <b> hastatus -sum </b>
+
+-- SYSTEM STATE
+-- System               State                Frozen
+A  g5t0580g             RUNNING              0
+A  g6t0582g             RUNNING              0
+
+-- GROUP STATE
+-- Group           System               Probed     AutoDisabled    State
+B  ClusterService  g5t0580g             Y          N               OFFLINE
+B  ClusterService  g6t0582g             Y          N               ONLINE
+B  gvt1207         g5t0580g             Y          N               STOPPING|PARTIAL
+B  gvt1207         g6t0582g             Y          N               OFFLINE
+
+-- RESOURCES OFFLINING
+-- Group           Type            Resource             System               IState
+F  gvt1207         Application     app_TidalSG3         g5t0580g             W_OFFLINE_PROPAGATE
+
+# <b> hastatus -sum </b>
+
+-- SYSTEM STATE
+-- System               State                Frozen
+A  g5t0580g             RUNNING              0
+A  g6t0582g             RUNNING              0
+
+-- GROUP STATE
+-- Group           System               Probed     AutoDisabled    State
+B  ClusterService  g5t0580g             Y          N               OFFLINE
+B  ClusterService  g6t0582g             Y          N               ONLINE
+B  gvt1207         g5t0580g             Y          N               OFFLINE
+B  gvt1207         g6t0582g             Y          N               STARTING|PARTIAL
+
+-- RESOURCES ONLINING
+-- Group           Type            Resource             System               IState
+E  gvt1207         Application     app_TidalSG3         g6t0582g             W_ONLINE
+
+# <b> hastatus -sum </b>
+
+-- SYSTEM STATE
+-- System               State                Frozen
+A  g5t0580g             RUNNING              0
+A  g6t0582g             RUNNING              0
+
+-- GROUP STATE
+-- Group           System               Probed     AutoDisabled    State
+B  ClusterService  g5t0580g             Y          N               OFFLINE
+B  ClusterService  g6t0582g             Y          N               ONLINE
+B  gvt1207         g5t0580g             Y          N               OFFLINE
+B  gvt1207         g6t0582g             Y          N               ONLINE
+</pre></td></tr></table>
+<br>
+
+Or use Veritas Cluster Manager - Java Console, right click on service group and select Switch to ...  <br>    
+
+<img src="vcs-switchgroup.jpg">
+<br>
+
+
+<h3> Example :  Adding nfs module to SG package </h3>
+
+<p> 
+
+Install NFS rpms with <b> yum install nfs-utils </b>
+<br>
+Install sg toolkit serviceguard-nfs-toolkit with <b> yum install serviceguard-nfs-toolkit </b>
+<br>
+Add nfs module to SG package
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b> cmmakepkg -i gvt2062.ascii.7.2 -m tkit/nfs/nfs gvt2062.ascii.7.2.nfs </b>
+Package template is created.
+This file must be edited before it can be used.
+</pre></td></tr></table>
+<br>
+
+Add NFS clients in netgroup (file /etc/netgroup) and sync it to other nodes
+
+<table bgcolor=cccccc><tr><td><pre>
+cmsync /etc/netgroup
+</pre></td></tr></table>
+<br>
+
+Alter /etc/nsswitch.conf and have line 
+<table bgcolor=cccccc><tr><td><pre>
+netgroup:   files
+</pre></td></tr></table>
+<br>
+
+Example of package ascii file is:
+
+<table bgcolor=cccccc><tr><td><pre>
+package_name                    gvt2062
+package_description                     "Serviceguard Package"
+module_name                     sg/basic
+module_version                  1
+module_name                     sg/priority
+module_version                  1
+module_name                     sg/pr_cntl
+module_version                  2
+module_name                     sg/all
+module_version                  2
+module_name                     sg/failover
+module_version                  1
+module_name                     sg/dependency
+module_version                  1
+module_name                     sg/weight
+module_version                  1
+module_name                     sg/monitor_subnet
+module_version                  1
+module_name                     sg/package_ip
+module_version                  1
+module_name                     sg/service
+module_version                  1
+module_name                     sg/generic_resource
+module_version                  1
+module_name                     sg/volume_group
+module_version                  1
+module_name                     sg/filesystem
+module_version                  1
+module_name                     sg/pev
+module_version                  1
+module_name                     sg/external_pre
+module_version                  1
+module_name                     sg/external
+module_version                  1
+module_name                     sg/acp
+module_version                  1
+module_name                     tkit/nfs/nfs
+module_version                  1
+package_type                    failover
+node_name                       *
+auto_run                        yes
+node_fail_fast_enabled                  no
+run_script_timeout                      no_timeout
+halt_script_timeout                     no_timeout
+successor_halt_timeout                  no_timeout
+script_log_file                 /usr/local/cmcluster/run/log/gvt2062.log
+operation_sequence                      $SGCONF/scripts/sg/external_pre.sh
+operation_sequence                      $SGCONF/scripts/sg/pr_cntl.sh
+operation_sequence                      $SGCONF/scripts/sg/volume_group.sh
+operation_sequence                      $SGCONF/scripts/sg/filesystem.sh
+operation_sequence                      $SGCONF/scripts/sg/package_ip.sh
+operation_sequence                      $SGCONF/scripts/tkit/nfs/tkit_module.sh
+operation_sequence                      $SGCONF/scripts/sg/external.sh
+operation_sequence                      $SGCONF/scripts/sg/service.sh
+failover_policy                 configured_node
+failback_policy                 manual
+priority                        no_priority
+ip_subnet                       16.216.168.0
+ip_subnet_node                  g9t4711c
+ip_subnet_node                  g9t4712c
+ip_address                      16.216.170.52
+service_name                    gvt2062_nfs_monitor
+service_cmd                     "$SGCONF/scripts/tkit/nfs/tkit_module.sh nfs_monitor"
+service_restart                 none
+service_fail_fast_enabled                       no
+service_halt_timeout                    300
+vgchange_cmd                    "vgchange -a y"
+vg                      vg01
+concurrent_fsck_operations                      1
+concurrent_mount_and_umount_operations                  1
+fs_mount_retry_count                    0
+fs_umount_retry_count                   1
+fs_name                 /dev/vg01/lvol01
+fs_server                       ""
+fs_directory                    /opt/nfs/upp100
+fs_type                 "ext4"
+fs_mount_opt                    ""
+fs_umount_opt                   ""
+fs_fsck_opt                     ""
+fs_name                 /dev/vg01/lvol02
+fs_server                       ""
+fs_directory                    /opt/nfs/upp200
+fs_type                 "ext4"
+fs_mount_opt                    ""
+fs_umount_opt                   ""
+fs_fsck_opt                     ""
+fs_name                 /dev/vg01/lvol03
+fs_server                       ""
+fs_directory                    /opt/nfs/upp300
+fs_type                 "ext4"
+fs_mount_opt                    ""
+fs_umount_opt                   ""
+fs_fsck_opt                     ""
+
+tkit/nfs/nfs/TKIT_DIR           /usr/local/cmcluster/conf/modules/tkit/nfs
+
+tkit/nfs/nfs/XFS "-o rw @upp:/opt/nfs/upp100"
+tkit/nfs/nfs/XFS "-o rw @upp:/opt/nfs/upp200"
+tkit/nfs/nfs/XFS "-o rw @upp:/opt/nfs/upp300"
+
+tkit/nfs/nfs/QUOTA_MON                  yes
+tkit/nfs/nfs/LOCK_MIGRATION                     no
+tkit/nfs/nfs/MAINTENANCE_FLAG                   yes
+tkit/nfs/nfs/MONITOR_INTERVAL                   30
+tkit/nfs/nfs/RETRY_INTERVAL                     2
+tkit/nfs/nfs/RETRY_TIMES                        0
+</pre></td></tr></table>
+<br>
+
+Check and apply configuration 
+
+<table bgcolor=cccccc><tr><td><pre>
+# cmcheckconf -v -P gvt2062.ascii.7.2.nfs
+# cmapplyconf -v -P gvt2062.ascii.7.2.nfs
+</pre></td></tr></table>
+<br>
+
+After applying, the file <b> hanfs.conf </b> will be created in <b> /usr/local/cmcluster/conf/modules/tkit/nfs/ </b>
+
+
+<h3> Example : Samba in SG environment (not using samba kit) </h3>
+
+Samba SG package configuration is:
+
+<table bgcolor=cccccc><tr><td><pre>
+# cmgetconf -p mapbase_itg | grep -v ^# | grep -v ^$
+package_name                    mapbase_itg
+package_description                     "Serviceguard Package"
+module_name                     sg/basic
+module_version                  1
+module_name                     sg/priority
+module_version                  1
+module_name                     sg/pr_cntl
+module_version                  2
+module_name                     sg/all
+module_version                  2
+module_name                     sg/failover
+module_version                  1
+module_name                     sg/dependency
+module_version                  1
+module_name                     sg/weight
+module_version                  1
+module_name                     sg/monitor_subnet
+module_version                  1
+module_name                     sg/package_ip
+module_version                  1
+module_name                     sg/service
+module_version                  1
+module_name                     sg/generic_resource
+module_version                  1
+module_name                     sg/volume_group
+module_version                  1
+module_name                     sg/filesystem
+module_version                  1
+module_name                     sg/pev
+module_version                  1
+module_name                     sg/external_pre
+module_version                  1
+module_name                     sg/external
+module_version                  1
+module_name                     sg/acp
+module_version                  1
+package_type                    failover
+node_name                       *
+auto_run                        yes
+node_fail_fast_enabled                  no
+run_script_timeout                      no_timeout
+halt_script_timeout                     no_timeout
+successor_halt_timeout                  no_timeout
+script_log_file                 /usr/local/cmcluster/run/log/mapbase_itg.log
+operation_sequence                      $SGCONF/scripts/sg/external_pre.sh
+operation_sequence                      $SGCONF/scripts/sg/pr_cntl.sh
+operation_sequence                      $SGCONF/scripts/sg/volume_group.sh
+operation_sequence                      $SGCONF/scripts/sg/filesystem.sh
+operation_sequence                      $SGCONF/scripts/sg/package_ip.sh
+operation_sequence                      $SGCONF/scripts/sg/external.sh
+operation_sequence                      $SGCONF/scripts/sg/service.sh
+log_level                       3
+priority                        no_priority
+failover_policy                 configured_node
+failback_policy                 manual
+ip_subnet                       16.44.128.0
+ip_subnet_node                  s48t0044c
+ip_subnet_node                  s48t0045c
+ip_address                      16.44.128.169
+service_name                    mapbase_itg_samba_monitor
+service_cmd                     /usr/local/cmcluster/conf/mapbase/mapbase-mon.sh
+service_restart                 none
+service_fail_fast_enabled                       no
+service_halt_timeout                    300
+vgchange_cmd                    "vgchange -a y"
+vg                      vg03
+concurrent_fsck_operations                      1
+concurrent_mount_and_umount_operations                  1
+fs_mount_retry_count                    0
+fs_umount_retry_count                   1
+fs_name                 /dev/vg03/lvol01
+fs_server                       ""
+fs_directory                    /opt/mapbase
+fs_type                 "ext4"
+fs_mount_opt                    ""
+fs_umount_opt                   ""
+fs_fsck_opt                     ""
+external_script                 /usr/local/cmcluster/conf/mapbase/mapbase-samba.sh
+</pre></td></tr></table>
+<br>
+
+Monitoring script is /usr/local/cmcluster/conf/mapbase/mapbase-mon.sh 
+
+<table bgcolor=cccccc><tr><td><pre>
+#!/bin/bash
+
+function monitor_mapbase_command
+{
+        #sg_log 5 "monitoring_command"
+        sleep 5
+        smbd_pid=`cat /var/run/samba/mapbase/smbd-smb.conf.mapbase.pid`
+        nmbd_pid=`cat /var/run/samba/mapbase/nmbd-smb.conf.mapbase.pid`
+                while :; do
+                sleep 300
+                if [ -f /proc/$smbd_pid/stat ] && [ -f /proc/$nmbd_pid/stat ]
+                then
+                       continue
+                else
+                        break
+                fi
+                return 0
+        done
+        exit 1
+}
+monitor_mapbase_command
+</pre></td></tr></table>
+<br>
+
+The external script (used by SGLX to start/stop samba) is: 
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b> cat /usr/local/cmcluster/conf/mapbase/mapbase-samba.sh | grep -v ^# </b>
+
+if [[ -z $SG_UTILS ]]
+then
+    . /etc/cmcluster.conf
+    SG_UTILS=$SGCONF/scripts/mscripts/utils.sh
+fi
+
+if [[ -f ${SG_UTILS} ]]; then
+    . ${SG_UTILS}
+    if (( $? != 0 ))
+    then
+        echo "ERROR: Unable to source package utility functions file: ${SG_UTILS}"
+        exit 1
+    fi
+else
+    echo "ERROR: Unable to find package utility functions file: ${SG_UTILS}"
+    exit 1
+fi
+
+sg_source_pkg_env $*
+
+function validate_command
+{
+
+    # Output messages will only be displayed in STDOUT, if there is
+    # any error condition while executing the master control script
+    # with a "validate" parameter from cmcheckconf/cmapplyconf command
+    sg_log 5 "validate_command"
+    # ADD your package validation steps here
+    return 0
+}
+
+function start_command
+{
+    sg_log 5 "start_command"
+    /usr/sbin/smbd -D -s /etc/samba/smb.conf.mapbase
+    /usr/sbin/nmbd -D -s /etc/samba/smb.conf.mapbase
+    # ADD your package start steps here
+    return 0
+}
+
+function stop_command
+{
+    sg_log 5 "stop_command"
+    /bin/kill `cat /var/run/samba/mapbase/smbd-smb.conf.mapbase.pid`
+    /bin/kill `cat /var/run/samba/mapbase/nmbd-smb.conf.mapbase.pid`
+    # ADD your package halt steps here
+    return 0
+}
+
+sg_log 5 "customer defined script"
+
+typeset -i exit_val=0
+
+case ${1} in
+     start)
+           start_command $*
+           exit_val=$?
+           ;;
+
+     stop)
+           stop_command $*
+           exit_val=$?
+           ;;
+
+     validate)
+           validate_command $*
+           exit_val=$?
+           ;;
+     *)
+           sg_log 0 "INFO: Unknown operation: $1"
+           ;;
+esac
+
+exit $exit_val
+</pre></td></tr></table>
+<br>
+
+See running processes:
+<table bgcolor=cccccc><tr><td><pre>
+# ps -ef | grep smb
+root      8953     1  0 02:09 ?        00:00:00 /usr/sbin/smbd -D -s /etc/samba/smb.conf.mapbase
+root      8955     1  0 02:09 ?        00:00:00 /usr/sbin/nmbd -D -s /etc/samba/smb.conf.mapbase
+root      8963  8953  0 02:10 ?        00:00:00 /usr/sbin/smbd -D -s /etc/samba/smb.conf.mapbase
+root     10127 17672  0 02:10 pts/1    00:00:00 grep smb
+</pre></td></tr></table>
+
+<br>
+See samba configuration file:
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b> cat /etc/samba/smb.conf.mapbase </b>
+
+[global]
+workgroup        = AMERICAS
+security         = ADS
+realm            = AMERICAS.DOMAIN.COM
+
+# use short name
+netbios name     = mapbaseitg
+interfaces = 16.44.128.169/22 16.44.128.169/255.255.252.0 127.0.0.0/8
+#interfaces = 16.44.128.169
+
+bind interfaces only = yes
+encrypt passwords = yes
+domain master         = no
+os level              = 10
+
+load printers = no
+guest ok = Yes
+create mask = 0644
+kernel oplocks = yes
+unix extensions = no
+
+client lanman auth    = no
+client ntlmv2 auth    = yes
+client plaintext auth = no
+client schannel       = auto
+client signing        = auto
+client use spnego     = yes
+
+
+log file         = /var/log/samba/mapbase/logs/log.%m
+pid directory    = /var/run/samba/mapbase
+lock directory   = /var/run/samba/mapbase/locks
+private dir      = /var/log/samba/mapbase/private
+
+[testers]
+  comment = mapbase share
+  path = /opt/mapbase
+  browseable = yes
+  valid users = EMEA\name1 AMERICAS\name2 
+  read only = no
+  create mode = 0666
+</pre></td></tr></table>
+
+<br>
+Make sure the private directory is on shared LUN, so after failover samba virtual IP doesn't need to re-authorize. 
+<br>
+Samba is using lightweight database called Trivial Database (tdb) to store persistent and transient data (in private directory). 
+<br>
+Some tdb files are removed before restarting Samba, but others are used to store information that is vital to Samba behavior. 
+
+<table bgcolor=cccccc><tr><td><pre>
+# ls -la /var/log/samba/mapbase/private
+lrwxrwxrwx 1 root sys 27 Jul 11 02:06 /var/log/samba/mapbase/private -> /opt/mapbase/.samba/private
+
+# ls -la /opt/mapbase/.samba/private
+total 88
+drwxr-xr-x 2 root sys   4096 Jul 10 22:51 .
+drwxr-xr-x 3 root sys   4096 Jul 10 22:50 ..
+-rw------- 1 root root 36864 Jul 10 22:26 passdb.tdb  
+-rw------- 1 root root 45056 Jul 10 22:26 secrets.tdb 
+</pre></td></tr></table>
+
+
+<p>
+See: https://www.samba.org/samba/docs/man/Samba-HOWTO-Collection/tdb.html
+<br>
+passdb.tdb - This stores the Samba SAM account information when using a tdbsam password backend. 
+<br> 
+secrets.tdb - This tdb file stores machine and the domain SID, secret passwords that are used with LDAP, 
+              the machine secret token, etc. This is an essential file that is stored in a secure area. 
+               
+<br><br>
+To checking config file
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b> testparm /etc/samba/smb.conf.mapbase </b>
+Load smb config files from /etc/samba/smb.conf.mapbase
+rlimit_max: increasing rlimit_max (1024) to minimum Windows limit (16384)
+Processing section "[testers]"
+Loaded services file OK.
+Server role: ROLE_DOMAIN_MEMBER
+Press enter to see a dump of your service definitions
+
+[global]
+        workgroup = AMERICAS
+        realm = AMERICAS.DOMAIN.COM
+        netbios name = MAPBASE_ITG.IRL.DOMAIN.COM
+        interfaces = 16.44.128.169
+        bind interfaces only = Yes
+        security = ADS
+        private dir = /var/log/samba/mapbase/private
+        client NTLMv2 auth = Yes
+        log file = /var/log/samba/mapbase/logs/log.%m
+        os level = 10
+        domain master = No
+        lock directory = /var/run/samba/mapbase/locks
+        pid directory = /var/run/samba/mapbase
+
+[testers]
+        comment = mapbase share
+        path = /opt/mapbase
+        valid users = EMEA\name1, AMERICAS\name2
+        read only = No
+        create mask = 0666
+</pre></td></tr></table>
+
+
+<br>
+Joining to Domain
+
+<ul>
+<li> In case of cluster you must have samba package running, since private folder is on shared LUN </li>
+<li> Run : <b> net ads join -W "IT Servers\NGDC CIFS" -U account -s /etc/samba/smb.conf.gradebook </b> </li>
+<li> 
+Commands to test
+ <ul>
+   <li> net ads info -s /etc/samba/smb.conf.gradebook </li>
+   <li> net ads status -s /etc/samba/smb.conf.gradebook </li>
+   <li> net ads lookup -s /etc/samba/smb.conf.gradebook </li>
+</ul>
+</li>
+</ul>
+
+<br><br><a href="/index.htm"> Back to the main page </a><br><br>
+
+</body>
+</html>

@@ -1,0 +1,99 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux ">
+<meta name="keywords" content="github, gitlab, git, version control system, unix, solaris, linux, system, administration">
+<title> Add new file to remote GitLab repo </title>
+</head>
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2> <font color=blue> Add new file to remote GitLab repo </font> </h3>
+
+    
+
+<h3> Remore GitLab Project </h3>
+
+The project <b> sysadmins/rsync-admin </b> has been created via web UI on <b> https://&lt;gitlab-hostname&gt; </b>
+
+ 
+<h3> Working directory </h3>
+
+Working directory is <b> /home/zdudic/gitlab/rsync-admin </b> , so change to this directory
+
+ 
+<h3> Existing file </h3>
+    
+There is one file <b> sync-oss-internal </b> that you want to put under git control
+
+ 
+<h3> Create local repo </h3>
+
+Create new local repo with the command:
+     
+<table bgcolor=cccccc><tr><td><pre>
+# git init
+</pre></td></tr></table><br>
+    
+
+<h3> Global setup </h3>
+   
+<table bgcolor=cccccc><tr><td><pre>
+# git config --global user.name "Zarko Lastname"
+# git config --global user.email "zarko.lastname@company.ca"
+</pre></td></tr></table><br>
+
+<h3> Adding file to local repo </h3>
+
+<table bgcolor=cccccc><tr><td><pre>
+# git add &lt;filename&gt;
+</pre></td></tr></table><br>
+    
+ 
+<h3>    Commit the file to local repo </h3>
+
+<table bgcolor=cccccc><tr><td><pre>
+# git commit &lt;filename&gt;
+</pre></td></tr></table><br>
+ 
+
+<h3>  Adding a Remote repo </h3>
+
+<table bgcolor=cccccc><tr><td><pre>         
+# git remote add origin git@&lt;gitlab-hostname&gt;.company.ca:sysadmins/rsync-admin.git
+</pre></td></tr></table><br>
+
+
+<h3> Pushing to remote </h3>
+
+Syntax: git push &lt;REMOTENAME&gt; &lt;BRANCHNAME&gt;
+
+<table bgcolor=cccccc><tr><td><pre>  
+# <b> git push -u origin master </b>
+Counting objects: 3, done.
+Delta compression using up to 2 threads.
+Compressing objects: 100% (2/2), done.
+Writing objects: 100% (3/3), 1.22 KiB, done.
+Total 3 (delta 0), reused 0 (delta 0)
+To git@gitlab-host.company.ca:sysadmins/rsync-admin.git
+* [new branch]      master -> master
+Branch master set up to track remote branch master from origin.
+</pre></td></tr></table><br>
+ 
+
+<h3>     The file is on remote </h3>
+
+
+<img src="newfileongitlab.jpg">
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>
+
+

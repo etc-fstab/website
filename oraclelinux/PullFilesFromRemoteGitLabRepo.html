@@ -1,0 +1,65 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux ">
+<meta name="keywords" content="github, gitlab, git, version control system, unix, solaris, linux, system, administration">
+<title> Pull files from remote GitLab repo </title>
+</head>
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2> <font color=blue> Pull files from remote GitLab repo </font> </h3>
+
+    
+
+<h3> First you need to create local repo in the working directory </h3>
+
+
+<table bgcolor=cccccc><tr><td><pre>  
+# git init
+</pre></td></tr></table><br>
+ 
+
+<h3>  Then copy remote repo URL into the clipboard </h3>
+
+<img src="gitlabcopyurl.jpg">
+
+<h3> Now pull files from remote repo to working directory </h3>
+
+The syntax is :  git pull &lt;remore_repo_url&gt; 
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>git pull git@gitlab-host.company.ca:sysadmins/rsync-admin.git </b>
+remote: Counting objects: 6, done.
+remote: Compressing objects: 100% (4/4), done.
+remote: Total 6 (delta 1), reused 0 (delta 0)
+Unpacking objects: 100% (6/6), done.
+From gitlab-host.company.ca:sysadmins/rsync-admin
+</pre></td></tr></table><br>
+
+<h3> Files and .git directory have been created in your working directory </h3>
+
+<table bgcolor=cccccc><tr><td><pre>  
+# git log
+</pre></td></tr></table><br>
+
+
+<ul>
+<li> If there is file in the working directory that doesn't exit in the remote repo, 
+     "git pull" will not affect it.  
+<li> The previous statement applies also for a directory. 
+<li> If there is file in the working directory that have same name as file in the remote repo, 
+     "git pull" will overwrite that file. 
+</ul>
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>
+
+

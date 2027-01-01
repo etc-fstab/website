@@ -1,0 +1,150 @@
+<html>
+<head>
+<meta name="description" content="unix solaris linux ">
+<meta name="keywords" content="oxe, cobbler, ol6, linux, system, administration, dhcp, tftp ">
+<title> Cobbler 2.6 Users' Guide  </title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2> Cobbler 2.6 Users' Guide </h2>
+
+<h3> <font color=purple> Distros </font> </h3>
+
+The first step is to have a distribution imported into the Cobbler, and the distro command have many sub-commands. 
+<br><br>
+<table bgcolor=cccccc><tr><td><pre>
+$ cobbler distro --help
+usage
+=====
+cobbler distro add
+cobbler distro copy
+cobbler distro edit
+cobbler distro find
+cobbler distro list
+cobbler distro remove
+cobbler distro rename
+cobbler distro report
+</pre></td></tr></table>
+<br>
+I believe there is an issue importing distro via web interface, so for now it's safe doing it via CLI, especially because of first loop mount options that's not available over web interface. 
+<br>
+The example of importing a distro:
+
+<br><br><table bgcolor=cccccc><tr><td><pre>
+# mount -o loop /import-iso/ubuntu-10.04.4-server-i386.iso /mnt 
+# cobbler import --name=ubuntu-10.04.4-server --arch=i386 --path=/mnt 
+# cobbler distro list 
+# cobbler distro report
+</pre></td></tr></table>
+
+<h3> <font color=purple> Distro Signatures </font> </h3>
+
+They are stored in the file <b> /var/lib/cobbler/distro_signatures.json </b> and they define breeds and OS versions. For example, breed can be "ol" and version can be 5.9 or 7.1. 
+<br>After updating distro_signatures.json file, you need to run "reload" and restart cobblerd service, then run "report" to verify the change. 
+
+<br><br>
+<table bgcolor=cccccc><tr><td><pre>
+# cobbler signature --help
+      usage
+       =====
+      cobbler signature reload
+      cobbler signature report
+      cobbler signature update
+</pre></td></tr></table>
+<br>
+
+Note, the command "cobbler signature update" overwrites the file distro_signatures.json so "ol" and "ovs" breeds will be lost, so have them backed up somewhere else in order to insert them back into distro_signatures.json after update. 
+
+<h3> <font color=purple> Profiles </font> </h3>
+
+A profile is basically a distro associated to additional options, most common is kickstart file. 
+
+<br><br>
+<table bgcolor=cccccc><tr><td><pre>
+$ cobbler profile --help
+usage
+=====
+cobbler profile add
+cobbler profile copy
+cobbler profile dumpvars
+cobbler profile edit
+cobbler profile find
+cobbler profile getks
+cobbler profile list
+cobbler profile remove
+cobbler profile rename
+cobbler profile report
+</pre></td></tr></table>
+<br>
+The example of adding a profile via CLI:
+
+<table bgcolor=cccccc><tr><td><pre>
+# cobbler profile add --name=ol6u5_bios --distro=OL-R6-U5-i386 --kickstart=/var/lib/cobbler/kickstarts/ol-6.5.ks
+</pre></td></tr></table>
+<br>... or using the web interface
+<br>
+<br> <img src="cobblerprofiles.jpg" >  <br>
+
+<h3> <font color=purple> Systems </font> </h3>
+
+System record map a piece of hardware with the cobbler profile to be assigned to run on it. 
+
+<br><br>
+<table bgcolor=cccccc><tr><td><pre>
+$ cobbler system --help
+usage
+=====
+cobbler system add
+cobbler system copy
+cobbler system dumpvars
+cobbler system edit
+cobbler system find
+cobbler system getks
+cobbler system list
+cobbler system poweroff
+cobbler system poweron
+cobbler system powerstatus
+cobbler system reboot
+cobbler system remove
+cobbler system rename
+cobbler system report
+</pre></td></tr></table>
+<br>
+Example of adding a system via the CLI:
+
+<table bgcolor=cccccc><tr><td><pre>
+# cobbler system add --name=hostname --mac=00:21:f6:11:1e:ff --profile=OL-R6-U0-x86_64 --interface=eth0
+</pre></td></tr></table>
+<br>Or via the web interface:
+<br>
+<br> <img src="cobblersystems.jpg" >  <br>
+
+
+<h3> <font color=purple> Kickstart </font> </h3>
+
+Kickstart files can be created via web interface or using vi editor and they are located in <b> /var/lib/cobbler/kickstarts/ </b>
+<br>
+<br> <img src="cobblerkickstart.jpg" >  <br>
+
+
+<h3> <font color=purple> Snippets </font> </h3>
+
+Snippets are a way of reusing common blocks of code between kickstarts.
+<br>
+<br> <img src="cobblersnippets.jpg" >  <br>
+
+<br>For example, create code to configure NTP for PL site. <br>
+<br> <img src="ntpsnippet.jpg" >  <br>
+
+<br>Then to insert this code in a kickstart file, just add the line $SNIPPET('&lt;snippet_name&gt;'). <br>
+
+<br> <img src="snippetinkickstart.jpg" >  <br>
+
+<br>
+
+<br><br><a href="/index.htm"> Back to the main page </a><br>
+</body>
+</html>

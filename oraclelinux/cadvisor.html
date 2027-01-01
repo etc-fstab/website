@@ -1,0 +1,89 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux ">
+<meta name="keywords" content="cAdvisor, docker, container, linux, system, administration">
+<title> cAdvisor  </title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h3> <font color=blue> cAdvisor </font> </h3>
+
+<h4> Intro </h4> 
+
+cAdvisor (Container Advisor) shows resource usage and performance characteristics of running containers.
+<br><br>
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b> docker pull google/cadvisor </b>
+Using default tag: latest
+latest: Pulling from google/cadvisor
+e110a4a17941: Pull complete
+e17fa94aae07: Pull complete
+7097ce2382c0: Pull complete
+Digest: sha256:3b1f3714a27d40bf413d5fde0429ad6410bc14fcdae5a3478daa34cc701901fa
+Status: Downloaded newer image for google/cadvisor:latest
+
+# docker images | grep cadvisor
+google/cadvisor    latest  106e303be3a4     2 weeks ago         47.78 MB
+</pre></td></tr></table>
+<br>
+
+Note: "docker pull" both fetches and unpacks a container image in one step. 
+
+<h4> Running container </h4>
+
+Run the container. 
+<br><br>
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b> docker run \
+--restart=unless-stopped \
+-v=/:/rootfs:ro \
+-v=/var/run:/var/run:rw \
+-v=/sys:/sys:ro \
+-v=/var/lib/docker/:/var/lib/docker:ro \
+-p=8080:8080 \
+--detach=true \
+--name=cadvisor \
+google/cadvisor </b>
+</pre></td></tr></table>
+<br>
+
+Note: use "--restart=unless-stopped" or "--restart=always" so container starts after system reboot. 
+
+
+<h4> Access cAdvisor </h4>
+
+Access it via:
+<br><br>
+
+<table bgcolor=cccccc><tr><td><pre>
+http://system_that_hosts_containers:8080
+</pre></td></tr></table>
+
+
+<h4> Inspecting container </h4>
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b> docker inspect cadvisor </b>
+</pre></td></tr></table>
+
+
+<h4> Sreenshot </h4>
+
+<img src="cadvisor.jpg"> <br><br>
+<img src="cadvisor-mem-usage.jpg"> <br><br>
+<img src="cadvisor-filesystem.jpg"> <br><br>
+<img src="cadvisor-container.jpg"> <br><br>
+
+<br><br><a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>
+
+
