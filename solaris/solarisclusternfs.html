@@ -1,0 +1,450 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux solaris cluster server storages jbod development">
+<meta name="keywords" content="data service, nfs, solaris cluster, unix, solaris, linux, system, administration">
+<title> Solaris Cluster 3.3u1 Data Service for NFS  </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h3> <font color=blue> Solaris Cluster HA for NFS </font> </h3>
+
+<p>The <a href="suncluster33u1.html" target=_blank> document </a> talks about Solaris Cluster installation, here I'll continue with setting up Cluster HA for NFS. </p>
+
+
+Solaris Cluster Agent for NFS was already installed on both nodes during Cluster installation. 
+<table bgcolor="cccccc"><tr><td><pre>
+{unixlab-2}/# pkginfo -l SUNWscnfs
+   PKGINST:  SUNWscnfs
+      NAME:  Oracle Solaris Cluster NFS Server Component
+  CATEGORY:  application
+      ARCH:  sparc
+   VERSION:  3.3.0,REV=2010.07.26.12.56
+   BASEDIR:  /opt
+    VENDOR:  Oracle Corporation
+      DESC:  Oracle Solaris Cluster nfs server data service
+    PSTAMP:  04/05/2011.14:42:22
+  INSTDATE:  Jan 02 2013 10:54
+   HOTLINE:  Please contact your local service provider
+    STATUS:  completely installed
+     FILES:       38 installed pathnames
+                   6 shared pathnames
+                  14 directories
+                  16 executables
+                1644 blocks used (approx)
+</pre></td></tr></table>
+
+In the cluster, the NFS server is managed by cluster software, so nfs/server service is basically disabled on nodes. 
+<br>Also Cluster NFS data service set 2 properties for next 3 services as: 
+
+<table bgcolor="cccccc"><tr><td><pre>
+{unixlab-2}/# foreach i (nfs/server nfs/status nlockmgr)
+foreach? echo -------- $i -------
+foreach? svccfg -s $i listprop | egrep "application/auto_enable|startd/duration"
+foreach? end
+-------- nfs/server -------
+application/auto_enable   boolean  false
+startd/duration           astring  transient
+-------- nfs/status -------
+application/auto_enable   boolean  false
+startd/duration           astring  transient
+-------- nlockmgr -------
+application/auto_enable   boolean  false
+startd/duration           astring  transient
+</pre></td></tr></table>
+
+The hostname/IP (unixlab-1/192.168.28.202) will be used by NFS clients to access NFS service, 
+so have the line <i> 192.168.28.202 unixlab-1 </i> in /etc/hosts file on both nodes. 
+Have this also registered in the DNS. 
+<br><br>
+The NFS data will be on the device d4 (on StorEdge 6120). 
+
+<table bgcolor="cccccc"><tr><td><pre>
+{unixlab-3}/# cldevice list -v
+DID Device          Full Device Path
+----------          ----------------
+d1                  unixlab-3:/dev/rdsk/c0t0d0
+d2                  unixlab-3:/dev/rdsk/c0t1d0
+d3                  unixlab-3:/dev/rdsk/c0t2d0
+d4                  unixlab-2:/dev/rdsk/c4t60003BACCC75000050E2094800021C74d0
+d4                  unixlab-3:/dev/rdsk/c4t60003BACCC75000050E2094800021C74d0
+d6                  unixlab-2:/dev/rdsk/c0t0d0
+d7                  unixlab-2:/dev/rdsk/c0t1d0
+</pre></td></tr></table>
+
+Let's put the action in the table so we compare both nodes. 
+
+<table border="1">
+<tr bgcolor=silver><td>Action</td><td>unixlab-2</td><td>unixlab-3</td></tr> 
+<tr>
+<td>Cleate slice0 as 50G <br> on shared disk (StorEdge 6120)</td>
+<td><pre>
+partition# p
+Part      Tag Flag Cylinders Size            Blocks
+0 unassigned  wm   0 - 51197 50.00GB    (51198/0/0) 104853504
+1 unassigned  wu   0         0         (0/0/0)             0
+2     backup  wu   0 - 51197 50.00GB    (51198/0/0) 104853504
+3 unassigned  wm   0         0         (0/0/0)             0
+4 unassigned  wm   0         0         (0/0/0)             0
+5 unassigned  wm   0         0         (0/0/0)             0
+6 unassigned  wm   0         0         (0/0/0)             0
+7 unassigned  wm   0         0         (0/0/0)             0
+
+partition# l
+[0] SMI Label
+[1] EFI Label
+Specify Label type[0]:
+Ready to label disk, continue? y
+</pre></td>
+<td>do nothing here</td>
+</tr> 
+<tr>
+<td>Create new filesystem</td>
+<td><pre>
+{unixlab-2}/# <b>newfs -v /dev/did/rdsk/d4s0</b>
+newfs: /dev/did/rdsk/d4s0 last mounted as /ha-nfs
+newfs: construct a new file system /dev/did/rdsk/d4s0: (y/n)? y
+pfexec mkfs -F ufs /dev/did/rdsk/d4s0 104853504 128 -1 8192 ... 
+/dev/did/rdsk/d4s0:     104853504 sectors in 17066 cylinders of 48 tracks, 128 sectors
+        51198.0MB in 1067 cyl groups (16 c/g, 48.00MB/g, 5824 i/g)
+super-block backups (for fsck -F ufs -o b=#) at:
+ 32, 98464, 196896, 295328, 393760, 492192, 590624, 689056, 787488, 885920,
+Initializing cylinder groups:
+.....................
+super-block backups for last 10 cylinder groups at:
+ 103911584, 104010016, 104108448, 104206880, 104305312, 104403744, 104502176,
+</pre></td>
+<td>do nothing here</td>
+</tr>
+<tr>
+<td>Create directory /ha-nfs <br><br>update /etc/vfstab ... <br><br>and mount filesystem</td>
+<td><pre>
+...with line
+/dev/did/dsk/d4s0 /dev/did/rdsk/d4s0 /ha-nfs ufs 2 no global,logging
+... and mount /ha-nfs
+</pre></td>
+<td>add same line to /etc/vfstab, it should be already mounted since of option "global"</td>
+</tr>
+<tr>
+<td>In /ha-nfs, create two sub-directories : admin and data.
+<br>The <b>admin</b> will be used by Cluster NFS recource to maintain administrative info.
+<br>The <b>data</b> will store NFS data for clients.
+</td>
+<td><pre>
+{unixlab-2}/# df -h /ha-nfs
+Filesystem             size   used  avail capacity  Mounted on
+/dev/did/dsk/d4s0       49G    50M    49G     1%    /ha-nfs
+</pre></td>
+<td><pre>
+{unixlab-3}/# df -h /ha-nfs
+Filesystem        size used avail cap Mounted on
+/dev/did/dsk/d4s0 49G  50M  49G   1%  /ha-nfs
+</pre></td>
+</tr>
+<tr>
+<td><pre>
+Do it on only ONE node:
+Create resource group to contain <br>NFS resources. 
+</pre></td>
+<td><pre>
+Reminder: Pathprefix directory on global filesystem is needed for NFS recource to maintain admin info. 
+<br>
+{unixlab-2}/# <b>clresourcegroup create -n unixlab-2,unixlab-3 -p Pathprefix=/ha-nfs/admin resgroup-nfs</b>
+
+{unixlab-2}/# <b>clresourcegroup list -v</b>
+Resource Group      Mode                Overall status
+--------------      ----                --------------
+resgroup-nfs        Failover            not_online
+
+{unixlab-2}/# <b>clresourcegroup show</b>
+=== Resource Groups and Resources ===
+Resource Group:         resgroup-nfs
+  RG_description:       NULL
+  RG_mode:              Failover
+  RG_state:             Unmanaged
+  Failback:             False
+  Nodelist:             unixlab-2 unixlab-3
+
+{unixlab-2}/# <b>clresourcegroup status</b>
+=== Cluster Resource Groups ===
+Group Name        Node Name      Suspended      Status
+----------        ---------      ---------      ------
+resgroup-nfs      unixlab-2      No             Unmanaged
+                  unixlab-3      No             Unmanaged
+</pre></td>
+<td>do nothing here</td>
+</tr>
+<tr>
+<td>Create Logical Hostname resource</td>
+<td><pre>
+{unixlab-2}/# <b>clreslogicalhostname create -v -g resgroup-nfs -h unixlab-1 res-logicalhostname</b>
+Resource "res-logicalhostname" created.
+resource res-logicalhostname marked as enabled
+
+{unixlab-2}/# <b>clreslogicalhostname list -v</b>
+Resource Name         Resource Type            Resource Group
+-------------         -------------            --------------
+res-logicalhostname   SUNW.LogicalHostname:4   resgroup-nfs
+
+{unixlab-2}/# <b>clreslogicalhostname show</b>
+=== Resources ===
+Resource:                                       res-logicalhostname
+  Type:                                            SUNW.LogicalHostname:4
+  Type_version:                                    4
+  Group:                                           resgroup-nfs
+  R_description:
+  Resource_project_name:                           default
+  Enabled{unixlab-2}:                              True
+  Enabled{unixlab-3}:                              True
+  Monitored{unixlab-2}:                            True
+  Monitored{unixlab-3}:                            True
+
+{unixlab-2}/# clreslogicalhostname status
+=== Cluster Resources ===
+Resource Name           Node Name    State      Status Message
+-------------           ---------    -----      --------------
+res-logicalhostname     unixlab-2    Offline    Offline
+                        unixlab-3    Offline    Offline
+</pre></td>
+<td>do nothing here</td>
+</tr>
+<tr>
+<td>Create directory /ha-nfs/admin/SUNW.nfs
+<br>and file dfstab.res-nfs</td>
+<td><pre>
+The file /ha-nfs/admin/SUNW.nfs/dfstab.res-nfs has line
+
+<b>share -F nfs -o rw -d "NFS Cluster on unixlab-1" /ha-nfs/data</b>
+
+Also run share command: 
+
+{unixlab-2}/# <b>share -F nfs -o rw -d "NFS Cluster on unixlab-1" /ha-nfs/data</b>
+
+{unixlab-2}/# <b>share</b>
+-               /ha-nfs/data   rw   "NFS Cluster on unixlab-1"
+
+As reminder:
+Local SMF shows nfs/server service is disabled:
+
+{unixlab-2}/# svcs nfs/server
+STATE          STIME    FMRI
+disabled       Jan_04   svc:/network/nfs/server:default
+
+Check exported filesystem:
+{unixlab-2}/# <b>showmount -e unixlab-2</b>
+export list for unixlab-2:
+/ha-nfs/data (everyone)
+</pre></td>
+<td>do nothing here</td>
+</tr>
+<tr>
+<td>Verify registered resource types</td>
+<td><pre>
+{unixlab-2}/# <b>clresourcetype list -v</b>
+Resource Type            Node List
+-------------            ---------
+SUNW.LogicalHostname:4   All
+SUNW.SharedAddress:2     All
+SUNW.HAStoragePlus:9     All
+SUNW.nfs:3.3             All
+
+If SUNW.nfs is missing, register with command : 
+{unixlab-2}/# <b>clresourcetype register SUNW.nfs</b>
+{unixlab-2}/# <b>clresourcetype show SUNW.nfs</b>
+=== Registered Resource Types ===
+Resource Type:         SUNW.nfs:3.3
+  RT_description:      HA-NFS for Oracle Solaris Cluster
+  RT_version:          3.3
+  API_version:         2
+  RT_basedir:          /opt/SUNWscnfs/bin
+  Single_instance:     False
+  Proxy:               False
+  Init_nodes:          All potential masters
+  Installed_nodes:     All
+  Failover:            True
+  Pkglist:             SUNWscnfs
+  RT_system:           False
+  Global_zone:         False
+</pre></td>
+<td>do nothing here</td>
+</tr>
+<tr>
+<td>Create NSF resource:</td>
+<td><pre>
+{unixlab-2}/# <b>clresource create -g resgroup-nfs -t SUNW.nfs res-nfs</b>
+
+{unixlab-2}/# <b>clresource list -v</b>
+Resource Name         Resource Type            Resource Group
+-------------         -------------            --------------
+res-nfs               SUNW.nfs:3.3             resgroup-nfs
+res-logicalhostname   SUNW.LogicalHostname:4   resgroup-nfs
+
+{unixlab-2}/# <b>clresource status</b>
+=== Cluster Resources ===
+Resource Name           Node Name    State      Status Message
+-------------           ---------    -----      --------------
+res-nfs                 unixlab-2    Offline    Offline
+                        unixlab-3    Offline    Offline
+
+res-logicalhostname     unixlab-2    Offline    Offline
+                        unixlab-3    Offline    Offline
+
+Since resource group is not online, make it online now. 
+
+{unixlab-2}/# <b>clresourcegroup list -v</b>
+Resource Group      Mode                Overall status
+--------------      ----                --------------
+resgroup-nfs        Failover            not_online
+
+{unixlab-2}/# <b>clresourcegroup online -v -M resgroup-nfs</b>
+resource group resgroup-nfs state changed from unmanaged state to managed offline state.
+Set all the specified resource groups to managed state.
+resource group resgroup-nfs rebalanced successfully
+
+{unixlab-2}/# <b>clresourcegroup list -v</b>
+Resource Group      Mode                Overall status
+--------------      ----                --------------
+resgroup-nfs        Failover            online
+
+{unixlab-2}/# <b>clresourcegroup status</b>
+=== Cluster Resource Groups ===
+Group Name        Node Name      Suspended      Status
+----------        ---------      ---------      ------
+resgroup-nfs      unixlab-2      No             Online
+                  unixlab-3      No             Offline
+</pre></td>
+<td><pre>
+Check from this node:
+{unixlab-3}/# <b>clresourcegroup status</b>
+=== Cluster Resource Groups ===
+Group Name        Node Name      Suspended      Status
+----------        ---------      ---------      ------
+resgroup-nfs      unixlab-2      No             Online
+                  unixlab-3      No             Offline
+
+{unixlab-3}/# <b>clresource status</b>
+=== Cluster Resources ===
+Resource Name       Node Name State   Status Message
+-------------       --------- -----   --------------
+res-nfs             unixlab-2 Online  Online - Service is online.
+                    unixlab-3 Offline Offline
+
+res-logicalhostname unixlab-2 Online  Online - LogicalHostname online.
+                    unixlab-3 Offline Offline
+</pre></td>
+</tr>
+</table>
+<br>
+The NFS client can ping logical hostname and see exported filesystem. 
+
+<table bgcolor="cccccc"><tr><td><pre>
+{client}/# <b>showmount -e unixlab-1</b>
+export list for unixlab-1:
+/ha-nfs/data (everyone)
+
+{client}/# <b>mount -F nfs unixlab-1:/ha-nfs/data /mnt</b>
+{client}/# cd /mnt
+{client}/mnt# ls
+total 13
+drwxrwxrwx   5 root     root         512 Jan  7 11:05 .
+drwxr-xr-x  29 root     root          37 Dec  9 16:12 ..
+drwxrwxrwx   2 root     root         512 Jan  7 11:05 iso
+drwxrwxrwx   2 root     root         512 Jan  7 11:05 projects
+drwxrwxrwx   2 root     root         512 Jan  7 11:05 software
+</pre></td></tr></table>
+
+For example open file /mnt/projects/myproj.txt and write some text
+
+<table bgcolor="cccccc"><tr><td><pre>
+~
+this is project with testing solaris cluster nfs ...
+~
+</pre></td></tr></table>
+<br>
+<table border="1">
+<tr bgcolor=silver><td>Action</td><td>unixlab-2</td><td>unixlab-3</td></tr>
+<tr>
+<td>Keep the file open and let's now evacuate resource groups <br>and device groups from unixlab-2 to another node. </td>
+<td><pre>
+{unixlab-2}/# <b>clnode evacuate -v unixlab-2</b>
+clnode:  resource group resgroup-nfs stopped successfully
+</pre></td>
+<td><pre>
+They are now online on another node. 
+{unixlab-3}/# <b>clresource status</b>
+=== Cluster Resources ===
+Resource Name       Node Name State   Status Message
+-------------       --------- -----   --------------
+res-nfs             unixlab-2 Offline Offline - Completed successfully.
+                    unixlab-3 Online  Online - Successfully started NFS service.
+
+res-logicalhostname unixlab-2 Offline Offline - LogicalHostname offline.
+                    unixlab-3 Online  Online - LogicalHostname online.
+</pre></td>
+</tr>
+</table>
+<br>
+The NFS client continues to edit file, no problem!
+<br><br>
+
+<table border="1">
+<tr bgcolor=silver><td>Action</td><td>unixlab-2</td><td>unixlab-3</td></tr>
+<tr>
+<td>And let's now un-plug power cables on unixlab-3. </td>
+<td><pre>
+Message from unixlab-2 serial console:
+cl_runtime: NOTICE: CMM: <font color=red>Node unixlab-3 (nodeid = 1) is dead</font>
+
+{unixlab-2}/# <b>clresource status</b>
+=== Cluster Resources ===
+Resource Name           Node Name    State      Status Message
+-------------           ---------    -----      --------------
+res-nfs                 unixlab-2    Online     Online - Successfully started NFS service.
+                        unixlab-3    Offline    Offline
+
+res-logicalhostname     unixlab-2    Online     Online - LogicalHostname online.
+                        unixlab-3    Offline    Offline
+
+{unixlab-2}/# <b>clresourcegroup status</b>
+=== Cluster Resource Groups ===
+Group Name        Node Name      Suspended      Status
+----------        ---------      ---------      ------
+resgroup-nfs      unixlab-2      No             Online
+                  unixlab-3      No             Offline
+
+{unixlab-2}/# <b>clquorum status</b>
+=== Cluster Quorum ===
+--- Quorum Votes Summary from (latest node reconfiguration) ---
+            Needed   Present   Possible
+            ------   -------   --------
+            2        2         3
+--- Quorum Votes by Node (current status) ---
+Node Name       Present       Possible       Status
+---------       -------       --------       ------
+<font color=red>unixlab-3       0             1              Offline</font>
+unixlab-2       1             1              Online
+
+--- Quorum Votes by Device (current status) ---
+Device Name       Present      Possible      Status
+-----------       -------      --------      ------
+d4                1            1             Online
+</pre></td>
+<td>Un-plug power cables!</td>
+</tr>
+</table>
+
+<br><br>
+No problem, the NFS client still works with NFS mount and file. 
+
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>

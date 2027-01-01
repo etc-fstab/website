@@ -1,0 +1,138 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="Apache, Basic, Digest, Authentication, unix, solaris, linux, system, administration">
+<title> Apache Basic and Digest Authentication  </title>
+</head>
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> Apache Basic and Digest Authentication </font></h2>
+<pre>
+Apache is using three ways to determine if request for a page will be allowed or not.
+
+1. Authentication - verification that user is really he/she (providing username/password)
+2. Authorization - once user is verified, check if he/she has permissions to access a page (member of group). 
+3. Access control - grant/deny access based on IP, subnet, etc.  
+</pre>
+<h3>Basic authentication</h3>
+<pre>
+How it works? 
+
+1. There is a request for accessing a page
+2. Web server asks for user credentials (401 response header and 'realm') 
+3. Browser shows pop-up window (with 'realm') asking user to provide username/password
+4. Server compares username/password and if okay returns the requested page
+
+How to configure - example of protecting <a href="../monitoring/nagios.html" target="_blank"> Nagios </a> pages
+ 
+Create password file and add first user. 
+<table bgcolor=cccccc><tr><td><pre>
+/opt/csw/apache/bin&gt; ./<b>htpasswd -c /opt/csw/apache/password/apache-password monalisa</b>
+New password:  <font color=blue>this password will travel in clear text over network</font> 
+Re-type new password:  <font color=blue> type password again </font> 
+Adding password for user monalisa
+</pre></td></tr></table>
+-c = create file
+When adding additional used do not use -c since it will overwrite existing file
+
+Set ownership and permissions (only root can write and group that run Apache can read)
+<table bgcolor=cccccc><tr><td><pre>
+/opt/csw/apache/password&gt; ls
+-rw-r-----   1 root     webservd      21 Aug 17 15:25 apache-password
+</pre></td></tr></table>
+Note: in this file password is stored in encrypted form (example: monalisa:cqwsnwCuEAG0k) but travels over network as clear text. 
+
+The "Basic authentication" Nagios directives in /opt/csw/apache/conf/httpd.conf are (<font color=red>red</font> ones) 
+<table bgcolor=cccccc><tr><td><pre>
+    &lt;Directory "/opt/csw/nagios/sbin/"&gt;
+	AllowOverride AuthConfig
+        Options ExecCGI
+        Order allow,deny
+        Allow from all
+        <font color=red>AuthType Basic
+        # realm (AuthName) associated with cashed username/passwd
+        AuthName "LOGIN TO COMPANY'S NAGIOS 2.1"
+        AuthUserFile /opt/csw/apache/password/apache-password
+        Require valid-user</font>
+    &lt;/Directory&gt;
+</pre></td></tr></table>
+Verify Apache configuration
+/opt/csw/apache/bin&gt; <b>./apachectl configtest</b>
+
+Reset Apache: <b>/etc/init.d/cswapache restart</b> or <b>/opt/csw/apache/bin/apachectl restart</b>
+</pre>
+
+<h3> Digest Authentication </h3>
+<pre>
+Since Basic authentication sends password over network in clear text, it is much better using Digest one.
+ 
+This one send password as MD5 digest/hash which is actually 32 digit hexadecimal (base 16) number. 
+
+How to configure - example of protecting <a href="../monitoring/nagios.html" target="_blank"> Nagios </a> pages
+
+Create password file and add first user
+<table bgcolor=cccccc><tr><td><pre>  
+# /opt/csw/apache/bin&gt; ./<b>htdigest -c /opt/csw/apache/password/digest "Nagios-Login-Digest" monalisa</b>
+Adding password for monalisa in realm Nagios-Login.
+New password:
+Re-type new password:
+</pre></td></tr></table>
+"Nagios-Login-Digest" = realm
+monalisa = username
+-c = creates file, when adding other users omit this, otherwise will overwrite the existing file. 
+
+Example of digest file: 
+<table bgcolor=cccccc><tr><td><pre>
+# /opt/csw/apache/password&gt; cat digest
+monalisa:Nagios-Login-Digest:f7ef8f08d8b26369f0ea20fb5400c4b8
+</pre></td></tr></table>
+Setup ownership as root (read/write) and group that runs Apache (read).
+<table bgcolor=cccccc><tr><td><pre>
+-rw-r-----   1 root     webservd      55 Aug 17 17:23 digest
+</pre></td></tr></table>
+The "Digest authentication" Nagios directives in /opt/csw/apache/conf/httpd.conf are (<font color=red>red</font> ones) 
+<table bgcolor=cccccc><tr><td><pre>
+    &lt;Directory "/opt/csw/nagios/sbin/"&gt;
+	AllowOverride AuthConfig
+        Options ExecCGI
+        Order allow,deny
+        Allow from all
+        <font color=red>AuthType Digest
+        # realm associated with digest passwd
+        AuthName "Nagios-Login-Digest"
+        AuthDigestFile /opt/csw/apache/password/digest
+        Require valid-user</font>
+    &lt;/Directory&gt;
+</pre></td></tr></table>
+Verify Apache configuration
+/opt/csw/apache/bin&gt; <b>./apachectl configtest</b>
+
+Reset Apache: <b>/etc/init.d/cswapache restart</b> or <b>/opt/csw/apache/bin/apachectl restart</b>
+
+Note that web site data still travels to your browser as clear text (same as with Basic Authentication). 
+</pre>
+<h3>Access control</h3>
+<pre>
+Sometimes you are not interested to authenticate user, but restrict access from say subnet, specific IP or host name. 
+
+Directives like <b>Allow</b>/<b>Deny</b> help here. They work together with directive <b>Order</b> (defines in which order to apply filter). 
+
+Usage of these directives is very intuitive; you can play around, just an example - restrict access from one specific IP:
+<table bgcolor=cccccc><tr><td><pre>
+Order allow,deny
+Allow from all
+Deny from 172.21.17.15
+</pre></td></tr></table>
+Also check directive <b>Satisfy</b> that can be either "all" or "any" - all/any of specified criteria are met in order to allow access. 
+</pre>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>

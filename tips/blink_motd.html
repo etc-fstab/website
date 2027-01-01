@@ -1,0 +1,55 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux ">
+<meta name="keywords" content="escate sequence, formated file, motd, code, blinking, bodl, underline ">
+<title> Formated file (example /etc/motd) </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h3> <font color=blue>  Formated file (example /etc/motd) </font> </h3>
+
+Sometimes there is the need for special formating in the file, like /etc/motd
+<br><br>
+It can be done, with escape sequence in front of the code. 
+<br><br>
+When using <font color=red> vi </font>, to insert the escape sequence, use <font color=red> Control-V, ESC </font> key. 
+<br>
+It puts <font color=blue><b> ^[ </b></font> into the file. 
+<br>
+Then add another <font color=red> [ </font> and the code.
+
+<ul>
+
+<li> 0 - turn off attributes </li>
+<li> 1 - Bold </li>
+<li> 4 - Underline </li>
+<li> 5 - Blinking </li>
+<li> 7 - Reverse video </li>
+<li> m - terminates each escape sequence </li>
+</ul>
+
+
+Here is the example from vi session. 
+<br>
+<img src="motd-vi-session.jpg"> <br><br>
+
+Here is how looks like when you cat file, or if this is /etc/motd, the user sees this upon login. 
+<br>
+<img src="motd-cat.jpg"> <br><br>
+
+If you use putty, and don't see blinking, then enable it.
+<br>
+<img src="putty-blinking.jpg"> <br><br>
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br>
+
+</body>
+</html>
+

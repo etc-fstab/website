@@ -1,0 +1,41 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="dd, solaris, linux, system, administration">
+<title> dd restore  </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h3> <font color=blue> dd restore </font> </h3>
+
+<p>
+The Oracle group here in the company asked me once to troubleshoot their old Ultra60, call if BOX-BAD.
+The boot SCSI disk was totally gone. Luckily they had second Ultra60, call it BOX-GOOD, with almost identical configuration.
+So I did next:
+</p>
+
+
+<ul>
+<li> Place the boot disk from the BOX-GOOD into the BOX-BAD. Also in BOX-BAD replace dead disk with new/spare one.  </li>
+<li> Boot the BOX-BAD from the cdrom (Solaris 8) into S mode. </li>
+<li> OK, both disks are visible with format command. </li>
+<li> Copy VTOC from good disk to spare disk (in this case disk c0t0d0) </li>
+	<ul><li>command: prtvtoc /dev/rdsk/c0t1d0s2 | fmthard -s - /dev/rdsk/c0t0d0s2 </ul></li>
+<li> Use dd command to copy data from good disk to spare one, using block size of 1M byte, hoping to copy data faster. </li>
+	<ul><li>command: dd if=/dev/dsk/c0t1d0s2 of=/dev/dsk/c0t0d0s2 bs=1024k </ul></li>
+<li> Install boot block on new disk with command: </li>
+	<ul><li>command:  /usr/sbin/installboot bootblk /dev/rdsk/c0t0d0s0 </ul></li>
+<li> Return first disk to the BOX-GOOD. Boot BOX-BAD from new disk and change hostname/IP. </li>
+</ul>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>

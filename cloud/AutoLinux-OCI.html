@@ -1,0 +1,204 @@
+<html>
+<head>
+<title> Deploying Autonomous Linux in OCI </title>
+<meta name="viewport" content="width=1200,user-scalable=no" />
+<meta http-equiv="content-type" content="text/html; charset=utf-8" />
+<meta name="description" content="Autonomous Linux, cloud, OCI, OL, Oracle" />
+<meta name="keywords" content="Autonomous Linux, cloud, OCI, OL, Oracle" />
+</head>
+
+<body>
+
+<br><a href="/index.htm"> Back to the main page </a><br>
+
+<h1> Deploying Autonomous Linux in OCI   </h1>
+
+<ul>
+<li><a href='#intro'> Intro </a></li>
+<li><a href='#create'> Create AL instance  </a></li>
+<li><a href='#usage'> AL instance usage  </a></li>
+  <ul class='toc-indentation'>
+    <li><a href='#ssh'> SSH connection into the instance  </a></li>
+    <li><a href='#metadata'> Instance metadata  </a></li>
+  </ul>
+<li><a href='#note'> Notifications  </a></li>
+<li><a href='#access'> Access to Notification service  </a></li>
+  <ul class='toc-indentation'>
+    <li><a href='#dyngroup'> Dynamic group  </a></li>
+    <li><a href='#policy'> Policy  </a></li>
+    <li><a href='#cfg'> Configure instance </a></li>
+  </ul>
+<li><a href='#email'> Email </a></li>
+  <ul class='toc-indentation'>
+    <li><a href='#success'> Success  </a></li>
+    <li><a href='#failure'> Failure  </a></li>
+  </ul>
+</ul>
+
+<h2 id="intro"> Intro </h2>
+
+Simply explained, Autonomous Linux (AL) is Oracle Linux with preconfigured ksplice, which does zero-downtime kernel and key user space patching. 
+This page briefly explains how to deploy AL in OCI, and configure it with some additional features.
+
+<h2 id="create"> Create AL instance </h2>
+
+<b> Compute - Instances - Create Instance </b>, select Change Image <br>
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;">
+<img src="change-image.JPG">
+</td></tr></tbody></table>
+
+<br><b>Platform Images</b> - select Oracle AL 7.7 (it's on April 2020). <br><br>
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;">
+<img src="platform-image-al.JPG">
+</td></tr></tbody></table>
+
+<br>Complete the instillation.
+
+<h2 id="usage"> AL instance usage </h2>
+
+AL instance has its own usage, from Instance Details, see "View Usage Instructions" <br><br>
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;">
+<img src="usage-instructions.JPG"> 
+</td></tr></tbody></table>
+
+<h3 id="ssh"> SSH connection into the instance </h3>
+
+Likely, you've added SSH public key (for user "opc") during instance creation, hence SSH to the instance with the command:
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+$ ssh -i &lt;/full/path/ssh-private-key&gt; opc@&lt;al-instance-name&gt;.&lt;compartment&gt;.&lt;tenancy&gt;.oraclevcn.com
+</pre></td></tr></tbody></table>
+
+<h3 id="metadata"> Instance metadata </h3>
+
+This can be examined with the command oci-metadata. Ex:
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+$ <b>oci-metadata</b>
+ 
+Instance details:
+  Display Name: AutonomousLinux-zarko
+  Region: iad - us-ashburn-1 (Ashburn, VA, USA)
+  Canonical Region Name: us-ashburn-1
+  Availability Domain: DSdu:US-ASHBURN-AD-1
+  Fault domain: FAULT-DOMAIN-1
+  OCID: ocid1.instance.oc1.iad.anuw-shortened-hl43vma
+  Compartment OCID: ocid1.compartment.oc1..aaaaa-shortened-obgza
+  Instance shape: VM.Standard2.1
+  Image ID: ocid1.image.oc1..aaaaaa-shortened-zxq
+  Created at: 1585713324189
+  state: Running
+  agentConfig:
+    managementDisabled: False
+    monitoringDisabled: False
+  ociAdName: iad-ad-2
+  hostname: autonomouslinux-zarko
+  Instance Metadata:
+    ssh_authorized_keys: ssh-rsa AAAAB3NzaC_shortened_BK6ZSyCoWosR 
+Networking details:
+  VNIC OCID: ocid1.vnic.oc1.iad.abuwclj-shortened-vrrxa
+  VLAN Tag: 64
+  Private IP address: 100.x.x.x
+  MAC address: 02:00:17:01:1E:B6
+  Subnet CIDR block: 100.x.x.x/24
+  Virtual router IP address: 100.x.x.1
+</pre></td></tr></tbody></table>
+
+<h2 id="note"> Notification </h2>
+
+The OCI Notifications service can be configured to receive status messages from an instance 
+when updates have been applied or when a known exploit attempt has been detected by Ksplice.
+<br>
+To create notification:
+<ul>
+    <li> In OCI console, go to <b>Application Integration - Notifications</b> and Create Topic in a compartment. </li>
+    <li> 
+    Enter a name and description for your topic. Topic is a communication channel for sending a message.  
+    <table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+    <tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;">
+    <img src="notification-topic.JPG"> 
+    </td></tr></tbody></table>
+    </li>
+    <li> Open the newly created topic, press "Create Subscription" and subscribe email addresses that should receive notifications. 
+    <table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+    <tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;">
+    <img src="subscriptions.JPG"> 
+    </td></tr></tbody></table>
+    </li>
+</ul>
+<h2 id="access"> Access to Notification service </h2>
+
+The instance can access the Notification service using either Instance Principals or an API Key. 
+This ensures the instance has the necessary permissions to publish messages to the topic.  
+Here, we'll configure permissions using Instance Principals.
+
+<h3 id="dyngroup"> Dynamic group </h3>
+
+We'll need a dynamic group with matching rules that allows all compartment instances to be a group member. 
+<br><br>
+<b>Identity - Dynamic Groups - Dynamic Group Details - Matching Rules</b>
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+ALL {instance.compartment.id = '&lt;compartment OCID&gt;'}
+ 
+Example:
+ALL {instance.compartment.id = 'ocid1.compartment.oc1..aaaaaaa_shortened_ezobgza'}
+</pre></td></tr></tbody></table>
+
+<h3 id="policy"> Policy </h3>
+
+Then we need a policy to allow the dynamic group to publish messages.  
+<br><br>
+<b>Identity - Policies - Create Policy</b>, specify name and description. 
+For example, to allow the dynamic group to publish messages to a topic in a particular compartment, create a policy, the syntax:
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+Allow dynamic-group &lt;dynamic group name&gt; to use ons-topic in compartment &lt;compartment name&gt; where request.permission='ONS_TOPIC_PUBLISH'
+ 
+Ex.
+Allow dynamic-group labops.dev.dg to use ons-topic in compartment labops.dev where request.permission='ONS_TOPIC_PUBLISH'
+</pre></td></tr></tbody></table>
+
+<h3 id="cfg"> Configure instance </h3>
+
+Finally, in the instance, add the notification service topic, by running:
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+$ sudo al-config -T &lt;topic OCID&gt;
+ 
+Ex.
+$ sudo al-config -T  ocid1.onstopic.oc1.iad.aaaaa_shortened_6lkpq
+Configured OCI notification service topic OCID.
+Publishing message 'AL: Notification enabled on instance AutonomousLinux-zarko'
+Published message 'AL: Notification enabled on instance AutonomousLinux-zarko'
+</pre></td></tr></tbody></table>
+
+<h2 id="email"> Email </h2>
+
+<h3 id="success"> Success </h3>
+
+The email subject is like: <i>AL: Updates installed on instance AutonomousLinux-zarko</i>
+
+<h3 id="failure"> Failure </h3>
+
+The email subject is like: <i>AL: Upgrade failed on instance AutonomousLinux-zarko</i>
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>
+

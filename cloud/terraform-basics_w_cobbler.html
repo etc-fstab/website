@@ -1,0 +1,411 @@
+<html>
+<head>
+<title> Terraform basics with Cobbler example </title>
+<meta name="viewport" content="width=1200,user-scalable=no" />
+<meta http-equiv="content-type" content="text/html; charset=utf-8" />
+<meta name="description" content="etc, fstab, linux, unix" />
+<meta name="keywords" content="etc, fstab, linux, unix, terraform, infrastructure as code" />
+</head>
+
+<body>
+
+<br><a href="/index.htm"> Back to the main page </a><br>
+
+<h1> Terraform basics with Cobbler example </h1>
+
+<ul>
+<li><a href='#intro'> Intro </a></li>
+<li><a href='#ansiblevterraform'> Ansible vs Terraform </a></li>
+<li><a href='#install'> Terraform installation </a></li>
+<li><a href='#dir'> Working directory </a></li>
+<li><a href='#debug'> Debugging </a></li>
+<li><a href='#ex'> Example ( managing Cobbler) </a></li>
+  <ul class='toc-indentation'>
+    <li><a href='#provider'> Provider  </a></li>
+    <li><a href='#init'> Initialization  </a></li>
+    <li><a href='#var'> Variables </a></li>
+    <li><a href='#resource'> Resources </a></li>
+      <ul class='toc-indentation'>
+         <li><a href='#distro'> Distro </a></li>
+         <li><a href='#profile'> Profile </a></li>
+         <li><a href='#ks'> Kickstart file </a></li>
+       </ul>
+    <li><a href='#impl'> Implementation </a></li>
+       <ul class='toc-indentation'>
+          <li><a href='#validate'> Validate </a></li>
+          <li><a href='#plan'> Plan  </a></li>
+          <li><a href='#graph'> Graph </a></li>
+          <li><a href='#apply'> Apply </a></li>
+          <li><a href='#state'> State file </a></li>
+       </ul>  
+  </ul>
+</ul>
+
+<h2 id="intro"> Intro </h2>
+
+Terraform is a tool for building and managing/changing infrastructure.  Its architecture is "client-only". 
+<br>This page is about Terraform version v0.11.13
+
+
+<ul>
+<li>
+  <b> Provider </b>: a provider is responsible for understanding API (of an application or cloud like OCI) and to expose/understand resources. 
+</li>
+<li>
+  <b> Resource </b>: almost any infrastructure type can be represented as a resource (cloud computer instance, load balance, DNS records, etc).
+</li>
+</ul>
+
+Terraform's features are: 
+
+<ul> 
+<li> 
+     Infrastructure as Code <br>
+     Infrastructure is described using a high-level configuration syntax. 
+     So blueprint of a datacenter can be versioned and treated as any other code. 
+</li>
+<li> 
+    Execution Plans <br>
+    Terraform has a "planning" step where it generates an execution plan. 
+    The execution plan shows what Terraform will do when code is applied.  
+    This is like dry run. 
+</li>
+<li>
+    Resource Graph <br>
+    Terraform builds a graph of all resources, and parallelizes the creation and modification of any non-dependent resources. 
+    This gives insight into dependencies in the infrastructure.
+</li>
+<li>
+    Change Automation <br>
+    Complex changes can be applied to infrastructure with minimal human interaction. 
+    Execution plan and resource graph reads what Terraform will change and in what order. 
+</li>
+</ul>
+
+
+<h2 id="ansiblevterraform"> Ansible vs Terraform </h2>
+
+For example, quick Ansible vs Terrafor: 
+<ul>
+ <li> Ansible </li>
+    <ul>
+       <li> Does work via SSH </li>
+       <li> It's procedural (procedural describes exact steps to be performed) </li> 
+    </ul>
+ <li> Terraform </li>
+    <ul>
+       <li> Does work via provider (then via API) </li>
+       <li> It's declarative (declarative "declares" final result or state, not the process how to get there) </li> 
+    </ul>
+</ul>
+
+<h2 id="install"> Terraform installation </h2>
+
+Get zipped file from https://www.terraform.io/downloads.html and unzip it and you'll have terraform executable file, that's all.
+If you like, create symbolic link to this specific Terraform version. 
+<pre>
+[zdudic@admin ~]ls -la /usr/local/bin/terraform
+lrwxrwxrwx 1 root root 34 Apr 24 15:44 /usr/local/bin/terraform -> /admin/terraform_0.11.13/terraform
+</pre>
+
+<h2 id="dir"> Working directory </h2>
+
+Same as Vagrant, you need working directory where to store files (extension .tf) and run commands.
+
+<h2 id="debug"> Debugging </h2>
+
+Do "export TF_LOG=DEBUG" , then run commands.
+
+
+<h2 id="ex"> Example ( managing Cobbler) </h2>
+
+<h3 id="provider"> Provider  </h3>
+
+The provider for Cobbler is used to interact with Cobbler machine, hence correct credentials are needed so it can be used.
+<br>
+The working directory is /home/terraform/cobbler and file is cobbler.tf. 
+<pre>
+<font color=blue>
+variable "cobbler_username" {default="zarko"}
+variable "cobbler_password" {default="some-password"}
+variable "cobbler_url" {default="http://cobbler-server.domain.com/cobbler_api"}
+provider "cobbler" {
+  username = "${var.cobbler_username}"
+  password = "${var.cobbler_password}"
+  url      = "${var.cobbler_url}"
+  insecure = true
+}
+</font>
+</pre>
+
+<h3 id="init"> Initialization  </h3>
+
+Once there is new provider in configuration, it has to be initialized before use. 
+Initialization downloads and installs the provider's plugin and prepares it to be used.
+
+<pre>
+# <b> terraform init </b>
+<font color=green> 
+Initializing provider plugins...
+- Checking for available provider plugins on https://releases.hashicorp.com...
+- Downloading plugin for provider "cobbler" (1.0.1)...
+...
+ 
+* provider.cobbler: version = "~> 1.0"
+ 
+Terraform has been successfully initialized!
+... </font>
+</pre>
+
+In working directory, this creates sub-dirs .terraform/plugins/linux_amd64/ with files lock.json and terraform-provider-cobbler_v1.0.1_x4
+
+
+<h3 id="var"> Variables </h3>
+
+The cobbler.tf file defines some variables, before "provider" block. In that example, username/password is hard coded, not safe. 
+If I want to be prompted for these, I can remove default value, hence will read: 
+<pre><font color=blue> 
+variable "cobbler_username" {}
+variable "cobbler_password" {}
+</font></pre>
+
+Other ideas:
+<ul>
+  <li> Place variables in its own file, variables.tf (Terraform loads all .tf files that are present in a directory) </li>
+      <pre>
+      variable "cobbler_username" {}
+      variable "cobbler_password" {}
+      variable "cobbler_url" {default="http://cobbler-server.domain.com/cobbler_api"}
+      </pre>
+  <li> Use environment variables, since Terraform uses them like "TF_VAR_name", example here: TF_VAR_cobbler_username and TF_VAR_cobbler_password </li>
+       <pre> 
+        $ export TF_VAR_cobbler_username=zarko 
+        ... do the work, then maybe remove env variable ...
+        $ unset TF_VAR_cobbler_username 
+       </pre>
+  <li> Use command line flag -var </li>
+       <pre> $ terraform  plan -var 'cobbler_username=zarko' </pre>
+  <li> Variables that have constant value can be in .tfvar file, example "myself.tfvars", with content <pre> cobbler_username = "zarko" </pre> then run: </li>
+       <pre> $ terraform plan -var-file=myself.tfvars </pre>
+  <li> Variables can be also lists or maps. </li>
+</ul>
+
+
+
+<h3 id="resource"> Resources </h3>
+     
+<h4 id="distro"> Distro </h4>
+
+Not really useful, it requires running 'cobbler import' which actually does whole work.
+
+<h4 id="profile"> Profile </h4>
+
+This is resource for creating a profile, attended installation for ol7.5, meaning the provided kickstart file is empty. 
+Add this code in cobbler.tf file.
+
+<pre><font color=blue>
+resource "cobbler_profile" "OL-R7-U5-x86_64_attended" {
+  name   = "OL-R7-U5-x86_64_attended"
+  distro = "OL-R7-U5-x86_64"
+  kickstart = "/var/lib/cobbler/kickstarts/default.ks"
+}
+</font></pre>
+
+<h4 id="ks"> Kickstart file </h4>
+
+This resource creates a kickstart file on the Cobbler server. Add this code also in cobbler.tf file.
+    
+<pre><font color=blue>
+# Create a Cobbler ks
+resource "cobbler_kickstart_file" "terraform-ks" {
+  name = "/var/lib/cobbler/kickstarts/terraform-ks"
+  body = <<-EOF
+install
+text
+url --url=http://x.x.x.x/cobbler/links/OL-R7-U3-x86_64
+network --device eth0 --bootproto static --ip x.x.x.x --netmask x.x.x.0 --gateway x.x.x.1 --nameserver x.x.x.x --hostname <FQDN>
+rootpw strong-passwd
+firewall --disabled
+authconfig --enableshadow --enablemd5
+selinux --disabled
+timezone --utc America/Los_Angeles
+reboot
+       EOF
+}
+</font></pre>
+
+<h3 id="impl"> Implementation </h3>
+     
+Once all .tf files are ready (provider, variables, resources), next commands can be run (all in the working directory).
+
+<h4 id="validate"> Validate </h4>
+
+To validate cobbler.tf file.
+
+<pre><font color=green>
+# terraform validate
+</font></pre>
+
+<h4 id="plan"> Plan  </h4>
+
+Plan execution (dry run), note that "+" means addition, in this output only ks will be added. 
+
+<pre><font color=green>
+# <b> terraform plan </b>
+..
+An execution plan has been generated and is shown below.
+Resource actions are indicated with the following symbols:
+  + create
+ 
+Terraform will perform the following actions:
+   + cobbler_kickstart_file.terraform-test-ks
+      id:   <computed>
+      body: "install\ntext\nurl --url=http://x.x.x.x/cobbler/links/OL-R7-U3-x86_64\nnetwork 
+             --device eth0 --bootproto static --ip x.x.x.x --netmask x.x.x.0 --gateway x.x.x.1 --nameserver x.x.x.x 
+             --hostname \nrootpw strong-passwd\nfirewall --disabled\nauthconfig --enableshadow --enablemd5\nselinux 
+             --disabled\ntimezone --utc America/Los_Angeles\nreboot\n"
+      name: "/var/lib/cobbler/kickstarts/terraform-ks"
+   
+Plan: 1 to add, 0 to change, 0 to destroy.
+</font></pre>
+
+
+<h4 id="graph"> Graph </h4>
+
+"Graph" it. 
+
+<pre><font color=green>
+# <b> terraform graph </b>
+digraph {
+        compound = "true"
+        newrank = "true"
+        subgraph "root" {
+                "[root] cobbler_kickstart_file.terraform-test-ks" [label = "cobbler_kickstart_file.terraform-test-ks", shape = "box"]
+                "[root] provider.cobbler" [label = "provider.cobbler", shape = "diamond"]
+                "[root] cobbler_kickstart_file.terraform-test-ks" -> "[root] provider.cobbler"
+                "[root] meta.count-boundary (count boundary fixup)" -> "[root] cobbler_kickstart_file.terraform-test-ks"
+                "[root] provider.cobbler (close)" -> "[root] cobbler_kickstart_file.terraform-test-ks"
+                "[root] provider.cobbler" -> "[root] var.cobbler_password"
+                "[root] provider.cobbler" -> "[root] var.cobbler_url"
+                "[root] provider.cobbler" -> "[root] var.cobbler_username"
+                "[root] root" -> "[root] meta.count-boundary (count boundary fixup)"
+                "[root] root" -> "[root] provider.cobbler (close)"
+        }
+}
+</font></pre>
+
+<h4 id="apply"> Apply </h4>
+
+Apply change. 
+
+<pre><font color=green>
+# <b>terraform apply</b>
+
+var.cobbler_password
+  Enter a value: <i>some-passwd</i>
+
+An execution plan has been generated and is shown below.
+Resource actions are indicated with the following symbols:
+  + create
+
+Terraform will perform the following actions:
+
+  + cobbler_kickstart_file.terraform-test-ks
+      id:   <computed>
+      body: "install\ntext\nurl --url=http://x.x.x.x/cobbler/links/OL-R7-U3-x86_64\nnetwork --device eth0 
+            --bootproto static --ip x.x.x.x --netmask x.x.x.0 --gateway x.x.x.1 --nameserver x.x.x.x --hostname \nrootpw strong-passwd\nfirewall 
+            --disabled\nauthconfig --enableshadow --enablemd5\nselinux --disabled\ntimezone --utc America/Los_Angeles\nreboot\n"
+      name: "/var/lib/cobbler/kickstarts/terraform-ks"
+
+Plan: 1 to add, 0 to change, 0 to destroy.
+
+Do you want to perform these actions?
+  Terraform will perform the actions described above.
+  Only 'yes' will be accepted to approve.
+
+  Enter a value: <i>yes</i>
+
+cobbler_kickstart_file.terraform-test-ks: Creating...
+  body: "" => "install\ntext\nurl --url=http://x.x.x.x/cobbler/links/OL-R7-U3-x86_64\nnetwork --device eth0 
+          --bootproto static --ip x.x.x.x --netmask x.x.x.0 --gateway x.x.x.1 --nameserver x.x.x.x 
+          --hostname \nrootpw strong-passwd\nfirewall --disabled\nauthconfig --enableshadow --enablemd5\nselinux 
+          --disabled\ntimezone --utc America/Los_Angeles\nreboot\n"
+  name: "" => "/var/lib/cobbler/kickstarts/terraform-ks"
+cobbler_kickstart_file.terraform-test-ks: Creation complete after 0s (ID: /var/lib/cobbler/kickstarts/terraform-ks)
+
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+</font></pre>
+
+
+<h4 id="state"> State file </h4>
+
+The file terraform.tfstate is created in the working directory, and "show" argument can read that state of infrastructure. 
+<br>
+So if many people collaborate, have this file on NFS share or cloud (like OCI) object storage (accessible via http)
+
+<pre> <font color=green> <b> # terraform show </b>
+
+cobbler_kickstart_file.terraform-test-ks:
+  id = /var/lib/cobbler/kickstarts/terraform-ks
+  body = install
+text
+url --url=http://x.x.x.x/cobbler/links/OL-R7-U3-x86_64
+network --device eth0 --bootproto static --ip x.x.x.x --netmask x.x.x.0 --gateway x.x.x.1 --nameserver x.x.x.x --hostname
+rootpw strong-passwd
+firewall --disabled
+authconfig --enableshadow --enablemd5
+selinux --disabled
+timezone --utc America/Los_Angeles
+reboot
+
+  name = /var/lib/cobbler/kickstarts/terraform-ks
+</font></pre>
+
+If I remove this ks file from infrastructure code, and run "terraform plan", it's expected to see 'destroy' action : 
+<pre> <font color=green>
+Resource actions are indicated with the following symbols:
+  - destroy
+Terraform will perform the following actions:
+  - cobbler_kickstart_file.terraform-ks
+</font></pre>
+
+Let's apply that, and now 'show' reads nothing, or something without this ks file. <br><br>
+State file is backed up into terraform.tfstate.backup, hence state change can be seen like: 
+
+<pre> <font color=green>
+# <b>diff terraform.tfstate terraform.tfstate.backup</b>
+12c12,29
+<             "resources": {},
+---
+>             "resources": {
+>                 "cobbler_kickstart_file.terraform-ks": {
+>                     "type": "cobbler_kickstart_file",
+>                     "depends_on": [],
+>                     "primary": {
+>                         "id": "/var/lib/cobbler/kickstarts/terraform-ks",
+>                         "attributes": {
+>                             "body": "install\ntext\nurl --url=http://x.x.x.x/cobbler/links/OL-R7-U3-x86_64\nnetwork --device eth0 
+>                                     --bootproto static --ip x.x.x.x --netmask x.x.x.0 --gateway x.x.x.1 --nameserver x.x.x.x 
+>                                     --hostname \nrootpw strong-passwd\nfirewall --disabled\nauthconfig --enableshadow --enablemd5\nselinux 
+>                                     --disabled\ntimezone --utc America/Los_Angeles\nreboot\n",
+>                             "id": "/var/lib/cobbler/kickstarts/terraform-ks",
+>                             "name": "/var/lib/cobbler/kickstarts/terraform-ks"
+>                         },
+>                         "meta": {},
+>                         "tainted": false
+>                     },
+>                     "deposed": [],
+>                     "provider": "provider.cobbler"
+>                 }
+>             },
+</font></pre>
+
+
+<br><br><a href="/index.htm"> Back to the main page </a><br>
+
+<br>
+
+
+</body>
+</html>
+

@@ -1,0 +1,85 @@
+<html>
+          
+<head>
+<meta name="description" content="oracle cloud unix linux ovmm vm oci cloud Exporter Appliance">
+<meta name="keywords" content="oracle cloud unix linux ovmm vm oci cloud Exporter Appliance">
+<title> OCI MySQL database service (with Observium example)</title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h1> Export VM from OVMM into OCI </h1>
+
+These are screen shots of importing a VM from OVMM cluster into OCI. Some call it lift-and-shift. 
+Example is for import of SVN server, ver 1.6.11, running OL6.6.
+Once in OCI, the OS is OL6.10.
+<br><br>
+This is done using Oracle VM Exporter Appliance. 
+So first download Oracle VM Exporter Appliance Open Virtualization Appliance (OVA), 
+create VM Exporter Appliance virtual machine, 
+and configure VM Exporter Appliance virtual machine.
+
+<br><br> In ovmm, right click on VM, and "export to oci". 
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+<img src="exporter-appliance.JPG">
+</pre></td></tr></tbody></table>
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+<img src="oci-info.JPG">
+</pre></td></tr></tbody></table>
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+<img src="instance-info.JPG">
+</pre></td></tr></tbody></table>
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+<img src="vm-disk.JPG">
+</pre></td></tr></tbody></table>
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+<img src="vnics.JPG">
+</pre></td></tr></tbody></table>
+
+<br>
+Verify, looking at summary. 
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+<img src="summary.JPG">
+</pre></td></tr></tbody></table>
+
+<br>
+During import process, follow the logs. 
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+<img src="logs-1.JPG">
+</pre></td></tr></tbody></table>
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+<img src="logs-2.JPG">
+</pre></td></tr></tbody></table>
+
+
+After import, likely you won't be able to SSH to OCI computer, since it still has on-prem IP. 
+<br>
+Hence, create OCI computer console, login in via it, and fix network, hostname, etc. 
+
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+
+</body>
+</html>

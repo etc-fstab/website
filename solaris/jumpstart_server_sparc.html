@@ -1,0 +1,189 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="jumpstart, sparc, zones, states, solaris zone, unix, solaris, linux, system, administration">
+<title> Jumpstart server setup - for SPARC client </title>
+</head>
+
+
+<body>
+
+
+
+
+<br><br><a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue>  Jumpstart server setup - for SPARC client </font></h2>
+<pre>
+<b>Jumpstart installation method</b> is CLI that enables automatic installation of the OS on remote systems. 
+
+It is using:
+1. <b>profile</b> text file (defines software to be installed)
+2. <b>rules</b> text file (defines rules/steps for install) 
+3. <b>scripts</b> for pre and post install tasks
+4. <b>sysidcfg</b> (configuration information)
+
+Note: Sun provides 'check' script that you run to verify rule file, if everything okay, script will generate rules.ok file. 
+ 
+Basically this works like: 
+
+1. Jumpstart reads rules.ok file 
+2. Jumpstart finds profile in rules.ok and use it for installation
+3. If rule(s) doesn't match, regular interactive installation occurs. 
+
+Let's do some exercises and examples in creating Jumpstart server. 
+
+One machine will be use as Boot, Install and Profile server. 
+
+NOTE: <u>this doc assumes client is SPARC, not x86 machine</u>!
+</pre>
+<h3>Jumpstart Directory</h3> 
+<pre>
+First you need Jumpstart directory that is accessible over network. 
+
+Say it is /jumpstart
+
+Share it (add line to <b>/etc/dfs/dfstab</b> file)
+<table bgcolor=cccccc><tr><td>
+share -F nfs -o ro,anon=0 -d "Jumpstart_Share" /jumpstart
+</td></tr></table>
+Run command: 
+<table bgcolor=cccccc><tr><td>
+# shareall 
+</td></tr></table>
+</pre>
+<h3>Installing Jumpstart Server</h3>
+<pre>
+Mount Solaris distribution (DVD or NFS location) and run command:  
+<table bgcolor=cccccc><tr><td><pre>
+# /mnt/Solaris_10/Tools# ./<b>setup_install_server /jumpstart/sparc</b> 
+Verifying target directory...
+Calculating the required disk space for the Solaris_10 product
+Calculating space required for the installation boot image
+Copying the CD image to disk...
+Copying Install Boot Image hierarchy...
+Copying /boot netboot hierarchy...
+Install Server setup complete
+</pre></td></tr></table>
+</pre>
+<h3>Bootparams file</h3>
+<pre>
+SPARC client uses <b>/etc/bootparams</b> (located on the Jumpstart server) file to boot. 
+
+This file will be populated with clients using script <b>add_install_client</b> (located in same directory as setup_install_server script).
+
+Example how file looks:
+<table bgcolor=cccccc><tr><td><pre>
+client_hostname \       
+root=servername:/jumpstart/sparc/Solaris_10/Tools/Boot \
+        install=servername:/jumpstart/sparc \
+        boottype=:in   \
+        sysid_config=servername:/jumpstart/config/client_hostname \
+        install_config=servername:/jumpstart/config/client_hostname \
+        rootopts=:rsize=8192
+</pre></td></tr></table>
+</pre>
+<h3>Rules file</h3>
+<pre>
+Example of the file – use &amp; (logical AND) to join keywords/values in same rule: 
+<table bgcolor=cccccc><tr><td><pre>
+# rules keyword &amp; values   begin script  profile    finish script
+#-----------------------------------------------------------------
+hostname unixlab &amp;&amp; arch sparc   -    profile     finish_script
+</pre></td></tr></table>
+And verify the rules file:
+<table bgcolor=cccccc><tr><td><pre>
+/jumpstart/config/client_hostname # <b>./check</b>
+Validating rules...
+Validating profile profile...
+The custom JumpStart configuration is ok.
+</pre></td></tr></table>
+Note: check Sun docs for other rule's keywords/values. 
+</pre>
+<h3>Begin (Bourne shell) script</h3>
+<pre>
+Here you place action to be performed before Solaris software is installed. 
+
+After installation, logs will be in <b>/var/sadm/system/logs/begin.log</b>
+</pre>
+<h3>Profile file</h3>
+<pre>
+This file defines how to install software. Check Sun docs for many profiles' keywords/values. 
+
+Example of profile with comments:
+<table bgcolor=cccccc><tr><td><pre>
+# keyword		value
+# ============================
+
+# Keyword install_type is MANDATORY
+install_type    initial_install
+
+# If system_type omitted, standalone will be also used
+system_type     standalone
+
+# Cluster is collection of packages that makes functional unit. 
+# Meta-cluster is collection of clusters and packages that creates configuration.
+# They are listed in /mnt/Solaris_10/Product/.clustertoc file.
+# If add/delete is not specified, add is used 
+cluster     SUNWCreq
+cluster 	SUNWCdhcp       add
+cluster 	SUNWC-name      add  nfs server:/servername/path
+
+# partitioning - Defines how disk is divided in slices
+# Must be combined with keyword filesys
+partitioning    explicit
+filesys         rootdisk.s0     4096    /
+filesys         rootdisk.s1     4096    swap
+filesys         rootdisk.s3     4096    /var
+filesys         rootdisk.s4     4096   /usr
+filesys         rootdisk.s5     free    /backup
+filesys         rootdisk.s7     256
+
+# Creating SVM Mirror and State Database Replica
+#filesys         mirror:d10      c1t0d0s0 c1t1d0s0     4096      /
+#filesys         mirror 	 c1t0d0s1 c1t1d0s1     4096    	swap
+#filesys         mirror:d30      c1t0d0s3 c1t1d0s3     4096      /usr
+#filesys         mirror:d40      c1t0d0s4 c1t1d0s4     4096      /var
+#filesys         mirror:d50      c1t0d0s5 c1t1d0s5     free      /backup
+#metadb          c1t0d0s7        count   3
+#metadb          c1t1d0s7        count   3
+</pre></td></tr></table>
+</pre>
+<h3>Finish (Bourne shell) script</h3>
+<pre>
+This performs action after Solaris software is installed but before system reboots. 
+It's ideal for installing third party software, setting root's password, etc. 
+
+After installation, logs will be in <b>/var/sadm/system/logs/finish.log</b>
+
+Note that file system remains mounted on /a until system reboots. 
+</pre>
+<h3>Required services on the Jumpstart server </h3>
+<pre>
+Make sure that three necessary services are running on jumpstart server. 
+
+svc:/network/rarp:default
+svc:/network/rpc/bootparams:default
+svc:/network/tftp/udp6:default
+
+Note: 
+Server must be on same subnet as client, since client bootparam request packet has TTL=1 (can't cross gateway).
+Also RARP doesn't transmit network/router information. 
+</pre>
+<h3>SPARC client installation</h3>
+<pre>
+See <a href="add_sparc_jumpstart_client.html" target="_blank"> the link </a> how to add SPARC client to Jumpstart server. 
+ 
+Then go to the OpenBoot (ok) prompt and boot from network: 
+
+ok <b>boot net -v - install</b>
+</pre>
+<pre>
+- more info to be added later?!
+</pre>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>

@@ -1,0 +1,570 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux sun cluster server storages jbod development">
+<meta name="keywords" content="solaris cluster, unix, solaris, linux, system, administration">
+<title> Working with Solaris Cluster 3.3u1  </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h3> <font color=blue> Working with Solaris Cluster 3.3u1 </font> </h3>
+
+<p>Some commands for managing Solaris Cluster 3.3u1 global configuration/status. </p>
+
+<table border="1">
+<tr bgcolor=silver><td>Command description</td><td>Examples</td></tr> 
+<tr>
+<td>Command: <b>cluster</b>
+<br>Subcommand: <b>list-cmds</b> (list Cluster commands)</td>
+<td><pre>
+# <b>cluster list-cmds</b>
+claccess
+cldevice
+...
+</pre></td>
+</tr> 
+<tr>
+<tr>
+<td><b>cluster list</b></td>
+<td><pre># <b>cluster list</b>
+suncluster
+</pre></td>
+</tr>
+<tr>
+<td><b>cluster show</b></td>
+<td><pre>
+# <b>cluster show</b>
+...show below info ...
+  === Cluster ===
+  Cluster Name:  suncluster
+  === Host Access Control ===
+  === Cluster Nodes ===
+  === Transport Cables ===
+  === Transport Switches ===
+  === Quorum Devices ===
+  === Device Groups ===
+  === Registered Resource Types ===
+  === Resource Groups and Resources ===
+  === DID Device Instances ===
+</pre></td>
+</tr>
+<tr>
+<td><b>cluster status</b></td>
+<td><pre>
+# <b>cluster status</b>
+=== Cluster Nodes ===
+Node Name                                       Status
+---------                                       ------
+unixlab-3                                       Online
+unixlab-2                                       Online
+=== Cluster Transport Paths ===
+Endpoint1               Endpoint2               Status
+---------               ---------               ------
+unixlab-3:e1000g2       unixlab-2:e1000g2       Path online
+unixlab-3:e1000g3       unixlab-2:e1000g3       Path online
+=== Cluster Quorum ===
+--- Quorum Votes Summary from (latest node reconfiguration) ---
+            Needed   Present   Possible
+            ------   -------   --------
+            2        3         3
+--- Quorum Votes by Node (current status) ---
+Node Name       Present       Possible       Status
+---------       -------       --------       ------
+unixlab-3       1             1              Online
+unixlab-2       1             1              Online
+--- Quorum Votes by Device (current status) ---
+Device Name       Present      Possible      Status
+-----------       -------      --------      ------
+d4                1            1             Online
+=== Cluster DID Devices ===
+Device Instance             Node                Status
+---------------             ----                ------
+/dev/did/rdsk/d1            unixlab-3           Ok
+/dev/did/rdsk/d2            unixlab-3           Ok
+/dev/did/rdsk/d3            unixlab-3           Ok
+/dev/did/rdsk/d4            unixlab-2           Ok
+                            unixlab-3           Ok
+/dev/did/rdsk/d6            unixlab-2           Ok
+/dev/did/rdsk/d7            unixlab-2           Ok
+/dev/did/rdsk/d8            unixlab-2           Ok
+</pre><td>
+</tr>
+<tr>
+<td><b>cluster check</b>
+<br>(Check and report whether the cluster is configured correctly)</td>
+<td><pre>
+# <b>cluster check -v </b>
+initializing...
+  initializing xml output...
+  loading auxiliary data...
+  starting check run...
+...
+  finished check run
+  finishing xml output...
+  Maximum severity of all violations: Moderate
+  Reports in: /var/cluster/logs/cluster_check/2013-01-03.15:39:56/
+  cleaning up...
+</pre></td>
+</tr>
+</table>
+
+<p>Some commands for managing Solaris Cluster nodes. </p>
+
+<table border="1">
+<tr bgcolor=silver><td>Command description</td><td>Examples</td></tr> 
+<tr>
+<td><b>clnode list</b></td>
+<td><pre>
+# <b>clnode list</b>
+unixlab-3
+unixlab-2
+</pre></td>
+</tr> 
+<tr>
+<td><b>clnode show</b></td>
+<td><pre># <b>clnode show</b>
+=== Cluster Nodes ===
+Node Name:                unixlab-3
+  Node ID:                1
+  Enabled:                yes
+  privatehostname:        clusternode1-priv
+  reboot_on_path_failure: disabled
+  globalzoneshares:       1
+  defaultpsetmin:         1
+  quorum_vote:            1
+  quorum_defaultvote:     1
+  quorum_resv_key:        0x50E49D1600000001
+  Transport Adapter List: e1000g3, e1000g2
+</pre></td>
+</tr>
+<tr>
+<td><b>clnode status</b></td>
+<td><pre>
+# <b>clnode status -v</b>
+=== Cluster Nodes ===
+--- Node Status ---
+Node Name                                             Status
+---------                                             ------
+unixlab-3                                             Online
+unixlab-2                                             Online
+--- Node IPMP Group Status ---
+Node Name     Group Name     Status     Adapter        Status
+---------     ----------     ------     -------        ------
+unixlab-3     sc_ipmp0       Online     e1000g0        Online
+unixlab-2     sc_ipmp0       Online     e1000g0        Online
+</pre></td>
+</tr>
+<tr>
+<td><b>clnode show-rev</b>
+<br>Show Oracle Solaris Cluster software release and packages</td>
+<td><pre>
+# <b>clnode show-rev -v</b> 
+Oracle Solaris Cluster 3.3u1 for Solaris 10 sparc
+SUNWscu:       3.3.0,REV=2010.07.26.13.19, 145333-08 800222-01
+SUNWsccomu:    3.3.0,REV=2010.07.26.13.19, 145333-08 800222-01
+SUNWsczr:      3.3.0,REV=2010.07.26.13.19, 800222-01
+...
+</pre></td>
+</tr>
+</table>
+
+<p>Some commands for managing Solaris Cluster devices. </p>
+
+<table border="1">
+<tr bgcolor=silver><td>Command description</td><td>Examples</td></tr>
+<tr>
+<td><b>cldevice list -v</b></td>
+<td><pre>
+# <b> cldevice list -v</b>
+DID Device  Full Device Path
+----------  ----------------
+d1          unixlab-3:/dev/rdsk/c0t0d0
+d2          unixlab-3:/dev/rdsk/c0t1d0
+d3          unixlab-3:/dev/rdsk/c0t2d0
+d4          unixlab-3:/dev/rdsk/c4t60003BACCC75000050E2094800021C74d0
+d4          unixlab-2:/dev/rdsk/c4t60003BACCC75000050E2094800021C74d0
+</pre></td>
+</tr>
+<tr>
+<td><b>cldevice show</b></td>
+<td><pre># <b>cldevice show</b>
+=== DID Device Instances ===
+DID Device Name:    /dev/did/rdsk/d1
+  Full Device Path: unixlab-3:/dev/rdsk/c0t0d0
+  Replication:      none
+  default_fencing:  global
+
+DID Device Name:    /dev/did/rdsk/d4
+  Full Device Path: unixlab-2:/dev/rdsk/c4t60003BACCC75000050E2094800021C74d0
+  Full Device Path: unixlab-3:/dev/rdsk/c4t60003BACCC75000050E2094800021C74d0
+  Replication:      none
+  default_fencing:  global
+</pre></td>
+</tr>
+<tr>
+<td>remove internal disk, check device consistency</td>
+<td><pre>
+# <b>cldevice status</b>
+...
+/dev/did/rdsk/d7  unixlab-2   Ok 
+/dev/did/rdsk/d8  unixlab-2   Fail
+# <b>cldevice check</b>
+cldevice:  (C594300) Could not stat "/dev/rdsk/c0t2d0s2" - No such file or directory.
+Warning: Path not loaded - "/dev/rdsk/c0t2d0s2".
+</pre></td>
+</tr>
+<tr>
+<td>Clear all DID references to stale devices
+<br>Refresh the device configuration
+<br>Populate the global-devices namespace</td>
+<td><pre>
+# <b>cldevice clear</b>
+Updating shared devices on node 1
+Updating shared devices on node 2
+# <b>cldevice refresh</b>
+# <b>cldevice populate</b>
+# <b>cldevice status</b>
+...
+/dev/did/rdsk/d7  unixlab-2   Ok
+(there is no d8)
+</pre></td>
+</tr>
+</table>
+
+<p>Some commands for managing Solaris Cluster quorum. </p>
+
+<table border="1">
+<tr bgcolor=silver><td>Command description</td><td>Examples</td></tr>
+<tr>
+<td><b>clquorum list</b></td>
+<td><pre>
+# <b> clquorum list -v</b>
+Quorum              Type
+------              ----
+d4                  shared_disk
+unixlab-3           node
+unixlab-2           node
+</pre></td>
+</tr>
+<tr>
+<td><b>clquorum show</b></td>
+<td><pre># <b>clquorum show</b>
+Node Name:            unixlab-2
+  Node ID:            2
+  Quorum Vote Count:  1
+  Reservation Key:    0x50E49D1600000002
+
+Quorum Device Name:   d4
+  Enabled:            yes
+  Votes:              1
+  Global Name:        /dev/did/rdsk/d4s2
+  Type:               shared_disk
+  Access Mode:        scsi2
+  Hosts (enabled):    unixlab-3, unixlab-2
+</pre></td>
+</tr>
+<tr>
+<td> <b>clquorum status</b>
+<td><pre>
+# <b>clquorum status</b>
+--- Quorum Votes Summary from (latest node reconfiguration) ---
+            Needed   Present   Possible
+            ------   -------   --------
+            2        3         3
+
+--- Quorum Votes by Node (current status) ---
+Node Name       Present       Possible       Status
+---------       -------       --------       ------
+unixlab-3       1             1              Online
+unixlab-2       1             1              Online
+
+--- Quorum Votes by Device (current status) ---
+Device Name       Present      Possible      Status
+-----------       -------      --------      ------
+d4                1            1             Online
+</pre></td>
+</tr>
+</table>
+
+<p>Some commands for managing Solaris Cluster interconnect. </p>
+
+<table border="1">
+<tr bgcolor=silver><td>Command description</td><td>Examples</td></tr>
+<tr>
+<td><b>clinterconnect show</b></td>
+<td><pre>
+# <b> clinterconnect show</b>
+=== Transport Cables ===
+Transport Cable:                                unixlab-3:e1000g3,switch1@1
+  Endpoint1:                                       unixlab-3:e1000g3
+  Endpoint2:                                       switch1@1
+  State:                                           Enabled
+Transport Cable:                                unixlab-3:e1000g2,switch2@1
+  Endpoint1:                                       unixlab-3:e1000g2
+  Endpoint2:                                       switch2@1
+  State:                                           Enabled
+=== Transport Switches ===
+Transport Switch:                               switch1
+  State:                                           Enabled
+  Type:                                            switch
+  Port Names:                                      1 2
+  Port State(1):                                   Enabled
+  Port State(2):                                   Enabled
+Transport Switch:                               switch2
+  State:                                           Enabled
+  Type:                                            switch
+  Port Names:                                      1 2
+  Port State(1):                                   Enabled
+  Port State(2):                                   Enabled
+--- Transport Adapters for unixlab-3 ---
+Transport Adapter:                              e1000g3
+  State:                                           Enabled
+  Transport Type:                                  dlpi
+  device_name:                                     e1000g
+  device_instance:                                 3
+  lazy_free:                                       1
+  dlpi_heartbeat_timeout:                          10000
+  dlpi_heartbeat_quantum:                          1000
+  nw_bandwidth:                                    80
+  bandwidth:                                       70
+  ip_address:                                      172.16.0.129
+  netmask:                                         255.255.255.128
+  Port Names:                                      0
+  Port State(0):                                   Enabled
+</pre></td>
+</tr>
+<tr>
+<td><b>clinterconnect status</b></td>
+<td><pre># <b>clinterconnect status</b>
+=== Cluster Transport Paths ===
+Endpoint1               Endpoint2               Status
+---------               ---------               ------
+unixlab-3:e1000g2       unixlab-2:e1000g2       Path online
+unixlab-3:e1000g3       unixlab-2:e1000g3       Path online
+</pre></td>
+</tr>
+</table>
+
+<p>Shutting down and booting a <b>Global Cluster</b> </p>
+
+<table border="1">
+<tr bgcolor=silver><td>Command description</td><td>Examples</td></tr>
+<tr>
+<td>Shutting down a Global Cluster.
+<br>Run shutdown command on one node (from serial console).
+<br>Both nodes will shutdown.
+<br>Don't power off any nodes untill all nodes are at "ok" prompt (SPARC).
+</td>
+<td><pre>{unixlab-3}/# <b>cluster shutdown -g10 -y</b>
+unixlab-3 cl_runtime: NOTICE: CMM: Cluster members: unixlab-3 unixlab-2.
+unixlab-3 cl_runtime: NOTICE: CMM: node reconfiguration #11 completed.
+RGEVACUATE: Calling clzc halt -n unixlab-3 +
+RGEVACUATE: Calling clnode evacuate
+RGEVACUATE: disabling failfasts
+svc.startd: The system is coming down.  Please wait.
+svc.startd: 131 system services are now being stopped.
+unixlab-3 nrpe[651]: Cannot remove pidfile '/var/run/nrpe.pid' - check your privileges.
+unixlab-3 Cluster.Transport.Privipd: fatal: received signal 15
+unixlab-3 Cluster.Transport.Cznetd: fatal: received signal 15
+unixlab-3 cl_eventlogd[1264]: Going down on signal 15.
+unixlab-3 syslogd: going down on signal 15
+svc.startd: The system is down.
+syncing file systems... done
+WARNING: CMM: Node being shut down.
+Program terminated
+{11} ok
+
+The serial console messages from second node: 
+<br>
+{unixlab-2}/# cl_runtime: NOTICE: CMM: Cluster members: unixlab-3 unixlab-2.
+cl_runtime: NOTICE: CMM: node reconfiguration #11 completed.
+RGEVACUATE: Calling clzc halt -n unixlab-2 +
+RGEVACUATE: Calling clnode evacuate
+RGEVACUATE: disabling failfasts
+svc.startd: The system is coming down.  Please wait.
+svc.startd: 130 system services are now being stopped.
+cl_eventlogd[1248]: Going down on signal 15.
+Cluster.Transport.Privipd: fatal: received signal 15
+Cluster.Transport.Cznetd: fatal: received signal 15
+syslogd: going down on signal 15
+svc.startd: The system is down.
+syncing file systems... done
+WARNING: CMM: Node being shut down.
+NOTICE: CMM: Node unixlab-3 (nodeid = 1) is dead.
+Program terminated
+{13} ok
+</pre></td>
+</tr>
+<tr>
+<td>Booting a Global Cluster.
+<br>Run 'boot' command from 'ok' on each node in the cluster.</td>
+<td><pre>
+The serial console messages from one node:
+<br>
+{13} ok <b>boot</b>
+SC Alert: Host System has Reset
+Sun Fire T200, No Keyboard
+Copyright 2008 Sun Microsystems, Inc.  All rights reserved.
+OpenBoot 4.30.0, 16256 MB memory available, Serial #74104598.
+Ethernet address 0:14:4f:6a:bf:16, Host ID: 846abf16.
+Boot device: disk:a  File and args:
+SunOS Release 5.10 Version Generic_147440-01 64-bit
+Copyright (c) 1983, 2011, Oracle and/or its affiliates. All rights reserved.
+Hostname: unixlab-2
+Booting in cluster mode
+NOTICE: CMM: Node unixlab-3 (nodeid = 1) with votecount = 1 added.
+NOTICE: CMM: Node unixlab-2 (nodeid = 2) with votecount = 1 added.
+cl_runtime: WARNING: CMM: Open failed for quorum device /dev/did/rdsk/d4s2 with error 1.
+cl_runtime: NOTICE: clcomm: Adapter e1000g2 constructed
+cl_runtime: NOTICE: clcomm: Adapter e1000g3 constructed
+cl_runtime: NOTICE: CMM: Node unixlab-2: attempting to join cluster.
+cl_runtime: NOTICE: clcomm: Path unixlab-2:e1000g2 - unixlab-3:e1000g2 online
+cl_runtime: NOTICE: CMM: Node unixlab-3 (nodeid: 1, incarnation #: 1357320249) has become reachable.
+cl_runtime: NOTICE: clcomm: Path unixlab-2:e1000g3 - unixlab-3:e1000g3 online
+cl_runtime: NOTICE: CMM: Cluster has reached quorum.
+cl_runtime: NOTICE: CMM: Node unixlab-3 (nodeid = 1) is up; new incarnation number = 1357320249.
+cl_runtime: NOTICE: CMM: Node unixlab-2 (nodeid = 2) is up; new incarnation number = 1357320329.
+cl_runtime: NOTICE: CMM: Cluster members: unixlab-3 unixlab-2.
+cl_runtime: NOTICE: CMM: node reconfiguration #3 completed.
+cl_runtime: NOTICE: CMM: Node unixlab-2: joined cluster.
+obtaining access to all attached disks
+
+Verify status of nodes in cluster:
+
+{unixlab-2}/# <b>cluster status -t node</b>
+=== Cluster Nodes ===
+--- Node Status ---
+Node Name                                       Status
+---------                                       ------
+unixlab-3                                       Online
+unixlab-2                                       Online
+</pre></td>
+</tr>
+</table>
+
+<p>Shutting down and booting a <b>Single Node in a Cluster</b>  </p>
+
+<table border="1">
+<tr bgcolor=silver><td>Command description</td><td>Examples</td></tr>
+<tr>
+<td>Switch all resource groups, resources 
+<br>and devices groups from node being shut down 
+<br>to other active nodes in cluster.
+<br>Command: <b>clnode evacuate</b> <br>
+<br><br>And shut down the node. 
+<br></td>
+<td><pre>
+{unixlab-2}/# <b>clnode evacuate unixlab-2</b>
+
+{unixlab-2}/# <b>shutdown -g0 -y -i0</b>
+Shutdown started.    09:56:16 AM PST
+Changing to init state 0 - please wait
+Broadcast Message from root (console) on unixlab-2 F
+THE SYSTEM unixlab-2 IS BEING SHUT DOWN NOW ! ! !
+Log off now or risk your files being damaged
+
+{unixlab-2}/# RGEVACUATE: Calling clzc halt -n unixlab-2 +
+RGEVACUATE: Calling clnode evacuate
+RGEVACUATE: disabling failfasts
+svc.startd: The system is coming down.  Please wait.
+svc.startd: 129 system services are now being stopped.
+Cluster.Transport.Privipd: fatal: received signal 15
+Cluster.Transport.Cznetd: fatal: received signal 15
+cl_eventlogd[988]: Going down on signal 15.
+syslogd: going down on signal 15
+umount: /global/.devices/node@2 busy
+umount: /global/.devices/node@1 busy
+svc.startd: The system is down.
+syncing file systems... done
+WARNING: CMM: Node being shut down.
+Program terminated
+
+Check cluster status on remaining running node:
+
+{unixlab-3}/# <b>cluster status -t node,quorum</b>
+=== Cluster Nodes ===
+--- Node Status ---
+Node Name                                       Status
+---------                                       ------
+unixlab-3                                       Online
+<font color=red>unixlab-2                                       Offline</font>
+=== Cluster Quorum ===
+--- Quorum Votes Summary from (latest node reconfiguration) ---
+            Needed   Present   Possible
+            ------   -------   --------
+            2        2         3
+--- Quorum Votes by Node (current status) ---
+Node Name       Present       Possible       Status
+---------       -------       --------       ------
+unixlab-3       1             1              Online
+<font color=red>unixlab-2       0             1              Offline</font>
+--- Quorum Votes by Device (current status) ---
+Device Name       Present      Possible      Status
+-----------       -------      --------      ------
+d4                1            1             Online
+</pre></td>
+</tr>
+<tr>
+<td>Booting a Single Node </td>
+<td><pre>
+{5} ok <b>boot</b>
+SC Alert: Host System has Reset
+...
+WARNING: /scsi_vhci/ssd@g60003baccc75000050e2094800021c74 (ssd0):
+        reservation conflict
+Booting in cluster mode
+NOTICE: CMM: Node unixlab-3 (nodeid = 1) with votecount = 1 added.
+NOTICE: CMM: Node unixlab-2 (nodeid = 2) with votecount = 1 added.
+WARNING: CMM: Open failed for quorum device /dev/did/rdsk/d4s2 with error 1.
+NOTICE: clcomm: Adapter e1000g2 constructed
+cl_runtime: NOTICE: clcomm: Adapter e1000g3 constructed
+cl_runtime: NOTICE: CMM: Node unixlab-2: attempting to join cluster.
+cl_runtime: NOTICE: clcomm: Path unixlab-2:e1000g3 - unixlab-3:e1000g3 online
+cl_runtime: NOTICE: CMM: Node unixlab-3 (nodeid: 1, incarnation #: 1357320249) has become reachable.
+cl_runtime: WARNING: CMM: Open failed for quorum device /dev/did/rdsk/d4s2 with error 1.
+cl_runtime: NOTICE: CMM: Cluster has reached quorum.
+cl_runtime: NOTICE: CMM: Node unixlab-3 (nodeid = 1) is up; new incarnation number = 1357320249.
+cl_runtime: NOTICE: CMM: Node unixlab-2 (nodeid = 2) is up; new incarnation number = 1357322854.
+cl_runtime: NOTICE: CMM: Cluster members: unixlab-3 unixlab-2.
+cl_runtime: NOTICE: CMM: node reconfiguration #6 completed.
+cl_runtime: NOTICE: CMM: Node unixlab-2: joined cluster.
+cl_runtime: NOTICE: clcomm: Path unixlab-2:e1000g2 - unixlab-3:e1000g2 online
+obtaining access to all attached disks
+</pre></td>
+</tr>
+</table>
+
+<p>Files location </p>
+
+<table border="1">
+<tr bgcolor=silver><td>Files</td><td>Examples</td></tr>
+<tr>
+<td>Cluster commands are logged in file /var/cluster/logs/commandlog
+<br>Commands that show config/state of cluster are not logged here.</td>
+<td><pre>
+{unixlab-3}/var/cluster/logs# tail commandlog
+01/03/2013 16:20:59 unixlab-3 16802 root END 0
+01/03/2013 16:21:03 unixlab-3 16796 root END 0
+01/03/2013 17:11:07 unixlab-3 17014 root START - clquorum "disable"
+01/03/2013 17:11:08 unixlab-3 17014 root END 3
+01/03/2013 17:11:16 unixlab-3 17015 root START - clquorum "disable" "unixlab-2"
+01/03/2013 17:11:16 unixlab-3 17015 root END 38
+01/03/2013 17:11:23 unixlab-3 17016 root START - clquorum "disable" "d4"
+01/03/2013 17:11:23 unixlab-3 17016 root END 9
+01/03/2013 17:11:44 unixlab-3 17018 root START - clquorum "disable"
+01/03/2013 17:11:44 unixlab-3 17018 root END 3
+</pre></td>
+</tr>
+</table>
+
+<br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>

@@ -1,0 +1,173 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux">
+<meta name="keywords" content="home, directory, automount, managing, users, groups, accounts, script, coding, unix, solaris, linux, system, administration">
+<title> Managing user accounts and groups  </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2> <font color=blue> Managing Solaris user accounts and groups </font></h2>
+<pre>
+Note: this story is only for local account, no NIS, etc. 
+
+So new employees are coming on board! 
+
+First you need to know what to enter for them. I guess you'll get some info from your HR, the rest you'll determine, like username, password, UID, etc. 
+
+But let's start with some explanations. 
+
+</pre>
+<h3>Files that stores users' and groups information are </h3>
+<pre>
+<b>/etc/passwd</b>
+	Fields are: <i>user-name:x:uid:gid:comment:home directory:login-shell</i>
+	<table border=1>
+	<tr><td> username </td> <td> Consist of 2-8 letters and numerals. The first one must be a letter, and at least one character must be a lowercase letter. No underscores.</td></tr>
+	<tr><td> password </td> <td> This is x. The encrypted password is in the shadow file.</td></tr>
+	<tr><td> UID </td> <td> UIDs for regular users are 100 - 60000. All UID numbers should be unique.</td></tr>
+	<tr><td> GID </td> <td> This is user's primary group. GID must be between 0 and 60000 (60001 = nobody, 60002 = noaccess) FYI: user can belong up to 16 secondary groups. </td></tr>
+	<tr><td> comment </td> <td> Only for information, like full name. It is called the GCOS (General Electric Computer Operating System)</td></tr>
+	<tr><td> Home dir </td> <td> User's home directory pathname.</td></tr>
+	<tr><td> login shell </td> <td> user's default login shell</td></tr>
+	</table>  
+<b>/etc/shadow</b>
+	Fields are: <i>user-name:password:lastchg:min:max:warn:inactive:expire  </i>
+	<table border=1>
+	<tr><td> username </td> <td> Same as /etc/passwd username</td></tr>
+	<tr><td> password </td> <td> Three options: 
+	<br>13-character encrypted 
+	<br>The string *LK* - account is locked
+	<br>The string NP, no password setup for this account 
+	</td></tr>
+	<tr><td> lastchg </td> <td>  Number of days between January 1, 1970 and the last password modification date.</td></tr>
+	<tr><td> min </td> <td>  Min number of days required between password changes</td></tr>
+	<tr><td> max </td> <td> Max number of days password is valid before user has to change it</td></tr>
+	<tr><td> inactive </td> <td> Number of inactivity days allowed for the user before  account is locked.</td></tr>
+	<tr><td> expire </td> <td> It is absolute date when the user account expires. After this user cannot log in to the system.</td></tr>
+	</table>  
+<b>/etc/group</b>
+	Fileds are: <i>group name:group password:gid:user-list </i>  
+<table border=1>
+	<tr><td> groupname </td> <td> Group name</td></tr>
+	<tr><td> group password </td> <td> Usually it's empty </td></tr>
+	<tr><td> GID  </td> <td> User groups range from 100 to 60000
+	<br>60001 = nobody
+	<br>60002 = noaccess
+	<br> Below 100 = system default groups 
+	</td></tr>
+	<tr><td> user list </td> <td>  Contains a list of groups and user names. This is users' secondary group (max of 16 secondary groups)</td></tr>
+	</table>  
+<b>/etc/default/passwd</b>
+
+In /etc/default/passwd file you setup properties for passwords. 
+
+Here are some examples you want to consider. 
+
+PASSREQ=yes # yes, user need passwd
+PASSLENGTH=8 # min number of characters 
+MAXWEEKS=12 # max weeks passwd is valid
+MINWEEKS=0 # min weeks before user can change passwd
+WARNWEEKS=2 # warn user passwd will expire
+MAXRETRY=5 # max number to allow failed logins
+HISTORY=7 # record number of failed login attempt
+</pre>
+<h2>User initialization files</h2>
+<pre>
+Working environment can be adjusted with modifying environment variables in system initialization files. 
+
+When user logs in, machine reads these files and is using environment variables to configure system. 
+
+Each shell has its own initialization files. The Bourne shell is default Solaris shell. Let's stick with this one in the document. 
+<table bgcolor=cccccc><tr><td>
+# echo $SHELL<br>
+/sbin/sh (may be different part on your system)  
+</td></tr></table>
+JFYI, other popular shell are: 
+/bin/bash - Bourne Again shell
+/bin/csh - C shell
+/bin/ksh - Korn shell
+/bin/tcsh - TC shell
+/bin/zsh - Z shell
+
+Here is what is happening when user logs in.
+
+1. System runs <b>system profile file</b> which is <b>/etc/profile</b>
+
+See system profile files for other shells:
+
+/etc/profile (for Bourne and Korn shell)
+/etc/.login (for C shell)
+
+What is this doing?
+
+Define and export some environment variables, define MOTD, setup default permissions with 'umask' 
+
+2. System runs <b>user's profile file</b> which is <b>/home/user/.profile</b> 
+
+See user's profile file(s) for other popular shells (located in user's home dir).
+
+.profile (for the Bourne and Korn shells)
+.bash_profile (for the Bourne Again shell)
+.login and .cshrc (for the C shell)
+.tcshrc and .cshrc (for the TC shell)
+.zlogin and .zshrc (for the Z shell)
+
+3. Use command <b>env</b> to see environment variables currently set on your system 
+
+4. Check templates for user's initialization files in <b>/etc/skel</b> directory. 
+The command <b>useradd</b> copies files from /etc/skel/ to users $HOME and renames them to appropriate name (usually remove local left from dot). 
+<table bgcolor=cccccc><tr><td><pre>
+# /etc/skel> ls
+total 18
+drwxr-xr-x   2 root     sys          512 Jul  2 18:12 .
+drwxr-xr-x  60 root     sys         4096 Aug 20 15:41 ..
+-rw-r--r--   1 root     other        144 Mar 17 10:40 .profile
+-rw-r--r--   1 root     sys          136 Mar 17 10:40 local.cshrc
+-rw-r--r--   1 root     sys          157 Mar 17 10:40 local.login
+-rw-r--r--   1 root     sys          174 Mar 17 10:40 local.profile
+</pre></td></tr></table>
+</pre>
+<h3>Users' Home directories</h3>
+<pre>
+Of course I assume the home directories will be placed on central server (I guess with attached storage, say StorEdge 6120). 
+You may have many home(s) under /export, like home1, home2, etc. each should be separate file system. 
+And users should access home dir through mounted /home/username.
+
+You can mount them manually in /etc/vfstab file but forget that for now. Use automounter service.
+<table bgcolor=cccccc><tr><td><pre>
+# svcs -xv autofs
+svc:/system/filesystem/autofs:default (automounter)
+ State: online since August 13, 2009 12:59:13 PM PDT
+   See: man -M /usr/share/man -s 1M automount
+   See: /var/svc/log/system-filesystem-autofs:default.log
+Impact: None.
+</pre></td></tr></table>
+The <b>/etc/auto_master</b> file will have line:
+<table bgcolor=cccccc><tr><td>
+/home           auto_home
+</td></tr></table>
+And <b>/etc/auto_home</b> file will have lines 
+<table bgcolor=cccccc><tr><td><pre>
+username1          servername:/export/home/username1
+username2          servername:/export/home/& 
+</pre></td></tr></table>
+Note: ampersand (&) expands to value (in key field) for entry where it occurs - in this case it expands to username !
+ 
+So when user logs in, automounter mounts /export/home/username1 from server "servername" to /home/username1 on machine where user logged in.  
+
+Note: 
+When automounter is used to mount home dirs, you are not permitted to manually create anything under /home mount point.  
+
+</pre>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>

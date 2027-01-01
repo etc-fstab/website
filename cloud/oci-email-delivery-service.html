@@ -1,0 +1,153 @@
+<html>
+<head>
+<title> OCI Email Delivery service </title>
+<meta name="viewport" content="width=1200,user-scalable=no" />
+<meta http-equiv="content-type" content="text/html; charset=utf-8" />
+<meta name="description" content="etc, fstab, linux, unix" />
+<meta name="keywords" content="etc, fstab, linux, unix, terraform, infrastructure as code" />
+</head>
+
+<body>
+
+<br><a href="/index.htm"> Back to the main page </a><br>
+
+<h1> OCI Email Delivery service  </h1>
+
+<ul>
+<li><a href='#intro'> Intro </a></li>
+<li><a href='#components'> Email Service components </a></li>
+  <ul class='toc-indentation'>
+    <li><a href='#approvedsender'> Approved sender  </a></li>
+    <li><a href='#spf'> SPF authentication  </a></li>
+    <li><a href='#conf'> Email configuration </a></li>
+    <li><a href='#suppresion'> Suppresion list  </a></li>
+  </ul>
+<li><a href='#smtpcred'> SMTP credentials </a></li>
+<li><a href='#sending'> Sending email </a></li>
+</ul>
+
+
+<h2 id="intro"> Intro </h2>
+
+This page explains how to send an email using OCI Email Delivery service. 
+This has been successfully tested with certain condition (who sends and from where), 
+your case may be different!?
+
+<h2 id="components"> Email Service components </h2>
+
+<h3 id="approvedsender"> Approved sender  </h3>
+
+You must set up an approved sender for all "From:" addresses sending mail via OCI or mail will be rejected.
+An approved sender is associated with a compartment and only exists in the region where the approved sender is configured. 
+That is, if you create an approved sender in the Phoenix (PHX) region, you cannot send email through the Ashburn (IAD) region.
+<br>
+Best Practice: Approved senders should not be created in the root compartment. 
+
+<br><br>
+<font color=red>
+Hamburger menu (for specific region) - Email Delivery - Email Approved Senders - Create Approved Sender - first.last@domain.com 
+</font>
+
+<h3 id="spf"> SPF authentication  </h3>
+
+The Sender Policy Framework (SPF) is method to prevent sender address forgery. 
+The SPF protects the envelope sender address, which is used for the delivery of messages. 
+
+<br><br>Compare this with traditional post office mailing. 
+The sending address on an envelope is who sending it (say your friend), and it's also return address. 
+But when you open envelope, letter inside can read that it's sent from someone else who want to sell you something. 
+This means that unknown person/seller somehow "stole" your friends address and using it now. 
+So SPF will try preventing forgery of your friends address.  
+ 
+<br><br>For approved sender, select " View SPF ".
+<ul>
+<li>For some domains, expect to see "SPF Record Exists for this Approved Sender"</li>
+<li>For some other senders/domains, you may see "No SPF Record Found". This has to be somehow resolved in DNS.
+</li>
+</ul>
+
+<h3 id="conf"> Email configuration  </h3>
+
+<h4>SMTP Sending Information</h4>
+
+Server Name: <i> smtp.us-ashburn-1.oraclecloud.com </i>  (this is Regional SMTP endpoint, used in this test)
+<br>Port: <i> 25, 587     </i>                               (Email Delivery supports TLS on port 25 or 587)
+<br>Use Transport Layer Security (TLS):    <i> Yes </i>
+
+<h3 id="suppresion"> Suppresion list  </h3>
+
+You can manually add an email address to the suppression list to prevent it from being part of your sending list.
+
+<h2 id="smtpcred"> SMTP credentials </h2>
+
+An email sender (OCI user) will need to have SMTP credentials in order to authenticate to OCI SMTP server (SMTP endpoint) and sends an email. <br>
+<br>To create credentials, go to : 
+
+<br><br> <font color=red> Identity - Users -User Details - SMTP Credentials </font>
+
+<br><br> After creating credentials, save username and password. The password cannot be recovered if not saved here. <br>
+<br>The local account (member of tenancy admin group) is used for creating SMTP credentials. 
+Likely SMTP credentials of a federated (SSO) account can be used, but that account must have certain privileges, 
+otherwise emails fails with error like <i> "471 Authorization Failed: Envelope From Address 'user' not authorized</i>
+
+<h2 id="sending"> Sending email </h2>
+
+Sending email was successfully tested from OCI instance and from a host on external public network. 
+<br>One test is with swaks (Swiss Army Knife SMTP, the all-purpose smtp transaction tester). 
+
+<pre> <p style="border:1px;  border-style:solid; padding: 1em">
+$ swaks -tls --header "Subject: This is test email" \
+--server smtp.us-ashburn-1.oraclecloud.com:587 \
+--from &lt;approved-sender&gt; \
+--to &lt;recipient-email&gt; \
+--auth-user '&lt;oci_id_for_user_smtp_cred&gt;' \
+--auth-password '&lt'smtp_cred_password&gt;' \
+--body "some email body, oci email test"
+</p></pre>
+
+And expect to see:
+
+<pre> <p style="border:1px;  border-style:solid; padding: 1em">
+=== Trying smtp.us-ashburn-1.oraclecloud.com:587...
+=== Connected to smtp.us-ashburn-1.oraclecloud.com.
+<-  220 smtpf6-ad1-02-usashburn1.oci.dynback.net ESMTP smtp-in
+ -> EHLO <oci-vm>.oraclevcn.com
+<-  250-smtpf6-ad1-02-usashburn1.oci.dynback.net
+<-  250-STARTTLS
+<-  250 Ok
+ -> STARTTLS
+ 
+..shortened ..
+ 
+<~  250 Ok
+ ~> QUIT
+<~  221 Bye <id: 6400fcbf-e003-4271-8f6a-5260a6eaaeac>
+=== Connection closed with remote host.
+</p></pre>
+
+
+The second test is with mailx command.
+
+<pre> <p style="border:1px;  border-style:solid; padding: 1em">
+$ echo "oci delivery test from myself" | \
+mailx -v -r &lt;approved-sender&gt; -s "OCI Ashburn test from myself" \
+-S smtp="smtp.us-ashburn-1.oraclecloud.com:587" \
+-S nss-config-dir="/etc/pki/nssdb/" \
+-S ssl-verify=ignore \
+-S smtp-use-starttls \
+-S smtp-auth=plain \
+-S smtp-auth-user="&lt;smtp-cred-username&gt;" \
+-S smtp-auth-password="&lt;smtp-cred-password&gt;" &lt;recipient-email&gt; 
+</p></pre>
+
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>
+
+
+

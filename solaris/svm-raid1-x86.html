@@ -1,0 +1,113 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux solaris svm x86 raid1 mirror server storages jbod development">
+<meta name="keywords" content="intel, x86, solaris volume manager, raid 1, mirror, concatenation, metadb, unix, linux, system, administration">
+<title> SVM RAID 1 for x86 </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> SVM - RAID 1 (Mirror) only for x86  </font></h2>
+<pre>
+So I need to write this doc now, since boot process for x86 platform is different then for SPARC. 
+
+A x86 disk is different than SPARC one, because more than one OS can run on the x86.
+
+The GRUB was created to manage which OS to boot to. 
+Solaris 10 is using GRUB for booting, read more about this <a href="grub_booting.html" target="_blank"> here </a>
+
+Before partitioning disk, a <b>Solaris fdisk</b> partition must be created. 
+
+The fdisk partition is portion of disk dedicated for Solaris. Of course, the easiest way is if whole disk is dedicated for Solaris. 
+
+Tips about fdisk: 
+
+1. Max numbers of fdisk partitions are 4.  
+2. Solaris fdisk partition must begin at cylinder 1 on the first disk. Master boot record goes to cylinder 0. 
+
+The command <b>format</b> on x86 includes <b>fdisk</b> program. You cannot find this under "sparc format" command. 
+
+This is example for SunFire X4200, how to create SVM Mirror (RAID 1) for root FS
+
+<u>Creating 2 submirrors</u>
+
+<table bgcolor=cccccc><tr><td>
+# metainit -f d10 1 1 c1t0d0s0 
+</td></tr></table>
+(-f = force it, since FS is mounted on this slice) 
+
+<table bgcolor=cccccc><tr><td>
+# metainit d20 1 1 c1t1d0s0
+</td></tr></table>
+
+<u>Creating one-way mirror</u>
+
+<table bgcolor=cccccc><tr><td>
+# metainit d0 -m d10
+</td></tr></table>
+
+<u>Edit /etc/vfstab file </u> 
+
+<table bgcolor=cccccc><tr><td>
+# metaroot d0 
+</td></tr></table>
+
+(This edits the /etc/vfstab and /etc/system files) 
+
+This line shows in /etc/vfstab
+ 
+<i> /dev/md/dsk/d0 /dev/md/rdsk/d0 / ufs 1 no -  </i>
+
+These lines shows in /etc/system file 
+
+<i>* Begin MDD root info (do not edit) 
+rootdev:/pseudo/md@0:0,0,blk 
+* End MDD root info (do not edit) </i>
+
+<u>Reboot</u>
+
+# init 6
+
+<u>Attach second submirror</u>
+
+<table bgcolor=cccccc><tr><td>
+# metattach d0 d20
+</td></tr></table>
+(resync starts)
+
+<u>Install GRUB on second slice</u>
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>installgrub -fm /boot/grub/stage1 /boot/grub/stage2 /dev/rdsk/c1t1d0s0 </b>
+
+stage1 written to partition 0 sector 0 (abs 16065)
+stage2 written to partition 0, 233 sectors starting at 50 (abs 16115)
+stage1 written to master boot sector
+</pre></td></tr></table>
+<u>Find physical path of alternate root device</u> - slice we attached to one-way mirror
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>ls -l /dev/rdsk/c1t1d0s0</b>
+/dev/rdsk/c0t1d0s0 -> ../../devices/pci@0,0/pci1022,7450@2/pci1000,3060@3/sd@1,0:a,raw
+</pre></td></tr></table>
+Setup boot "environment variables" for second/alternate path. This is done with command <b>eeprom</b> and information is stored in file <b>/boot/solaris/bootenv.rc</b>
+
+<table bgcolor=cccccc><tr><td>
+# <b>eeprom altbootpath=/pci@0,0/pci1022,7450@2/pci1000,3060@3/sd@1,0:a</b>
+</td></tr></table>
+The file <b>/boot/solaris/bootenv.rc</b> now has these lines:
+<table bgcolor=cccccc><tr><td><pre>
+setprop bootpath '/pci@0,0/pci1022,7450@2/pci1000,3060@3/sd@0,0:a'
+setprop altbootpath '/pci@0,0/pci1022,7450@2/pci1000,3060@3/sd@1,0:a'
+</pre></td></tr></table>
+</pre>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>

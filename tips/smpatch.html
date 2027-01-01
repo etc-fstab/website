@@ -1,0 +1,76 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="smpatch, unix, solaris, linux, system, administration">
+<title> smpatch command  </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2> <font color=blue> The command <i> smpatch </i></font> </h2>
+
+The <i> smpatch </i> is great toor for analyze/download/apply/remove Solaris patches (has so many features so check man page). <br>
+But in order to use it, you'll have to register with Sun (so ask your company to get Sun Online Account :) <br>
+
+<br>
+I remember once, Sunsolve web site was kind of down and I couldn't get patches, 
+but 'smpatch' worked fine and I didn't waste time waiting for Sunsolve site to start working.<br>    
+
+<br>Let's say you are using 'smpatch' without having a system registered with Sun. The outcome is below. <br>
+
+<br>
+<b> # smpatch analyze </b><br>
+<i>
+Failure: Cannot connect to retrieve detectors.jar: 
+This system is currently unregistered and is unable to retrieve patches from the Sun Update Connection. 
+Please register your system using the Update Manager, 
+/usr/bin/updatemanager or provide valid Sun Online Account(SOA) credentials. </i><br><br>
+
+So feel free to use my <a href="../scripting/host_registration.html" target="_blank"> script </a> and register the system with Sun. <br>
+
+Run the scipt: <b> sh host_registration.sh </b><br><br>
+
+Now enjoy 'smpatch' command. Below are some examples/tips, please check man page. <br> 
+
+<ul>
+
+<li> Get smpath working environment: <b> smpatch get </b> </li>
+	<ul>
+	<li> patchpro.backout.directory      -       ""	</li>
+	<li> patchpro.baseline.directory     -       /var/sadm/spool	</li>
+	<li> patchpro.download.directory     -       /var/sadm/spool	</li>
+	<li> patchpro.install.types          -       rebootafter:reconfigafter:standard	</li>
+	<li> patchpro.patch.source           -       https://getupdates1.sun.com/	</li>
+	<li> patchpro.patchset               -       current2	</li>
+	<li> patchpro.proxy.host             -       ""	</li>
+	<li> patchpro.proxy.passwd           ****    ****	</li>
+	<li> patchpro.proxy.port             -       8080	</li>
+	<li> patchpro.proxy.user             -       ""	</li>
+	</ul>
+
+<li> Download the patch you need: <b> smpatch download -i 141740-01 </b> </li>
+<li> If you want to download more patches at once, put them in the file, after each patch_id must be new line. </li>
+	<ul>
+	<li> <b> smpatch download -f -x idlist=/var/sadm/spool/patches.txt </b></li>
+	<li> -f = force exact patch revision </li>
+	<li> Put full file path as 'idlist' </li>
+	<li> Patches are downloaded (in /var/sadm/spool) as .JAR archive, but no need to unzip it </li> 
+	<li> After installation, a patch will be stored in /var/sadm/patch directory </li>
+	<li> Note: Always read about patch to see how to install - maybe need reboot after, or install in single user mode </li>
+	</ul>
+<li> Install the patch <b> smpatch add -i 141740-01 </b> </li>
+<li> Get list of patches you need for a system: <b>  smpatch analyze</b> </li>
+
+</ul>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>

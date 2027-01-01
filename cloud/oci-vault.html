@@ -1,0 +1,196 @@
+<html>
+<head>
+<title> OCI Vault service </title>
+<meta name="viewport" content="width=1200,user-scalable=no" />
+<meta http-equiv="content-type" content="text/html; charset=utf-8" />
+<meta name="description" content="Vault, secret, key, cloud, OCI, OL, Oracle" />
+<meta name="keywords" content="Vault, secret, key, cloud, OCI, OL, Oracle" />
+</head>
+
+<body>
+
+<br><a href="/index.htm"> Back to the main page </a><br>
+
+<h1> OCI Vault service   </h1>
+
+<ul>
+<li><a href='#intro'> Intro </a></li>
+<li><a href='#setup'> Setup  </a></li>
+  <ul class='toc-indentation'>
+    <li><a href='#createvault'> Create Vault  </a></li>
+    <li><a href='#createkey'> Create Key  </a></li>
+    <li><a href='#createsecret'> Create Secret  </a></li>
+  </ul>
+<li><a href='#usage'> Usage </a></li>
+  <ul class='toc-indentation'>
+    <li><a href='#find'> Find a secret (or password)  </a></li>
+    <li><a href='#script'> Use a secret (password) in a script or application </a></li>
+    <li><a href='#python'> Python-SDK </a></li>
+  </ul>
+</ul>
+
+<h2 id="intro"> Intro </h2>
+
+The OCI Vault can manage both keys and secrets.
+<br><br>
+<ul>
+<li> Keys are used to encrypt and decrypt data, protecting the data (secrets) where it is stored. </li>
+<li> Secrets can be passwords, SSH private keys, or anything secret. 
+     A secret can have versions (ex. more passwords for one account), hence you can decide which version is the current one. 
+     The older versions can be promoted to be current one, which is example of a password rotation. </li>
+</ul>
+
+One of common use case is to retrieve a secret from Vault in order to access a resource. 
+Additionally, an applications can be designed to cache a secret and use it as long as it's needed.  
+
+<h2 id="setup"> Setup </h2>
+
+<h3 id="createvault"> Create Vault </h3>
+
+Burger menu - Security - Vault
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;">
+<img src="create-vault.JPG">
+</td></tr></tbody></table>
+
+<h3 id="createkey"> Create Key </h3>
+
+In the Vault, create a key that will be used to protect your secrets. 
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;">
+<img src="create-key.JPG">
+</td></tr></tbody></table>
+
+<h3 id="createsecret"> Create Secret </h3>
+
+Finally create secrets, with one or more versions (if secret is to be rotated). 
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;">
+<img src="create-secret.JPG">
+</td></tr></tbody></table>
+
+<h2 id="usage"> Usage </h2>
+
+<h3 id="find"> Find a secret (or password)  </h3>
+
+For those who has access rights, the secret's content can be seen via OCI Console, or using oci command, or Python SDK.  
+
+<h3 id="script"> Use a secret (password) in a script or application  </h3>
+
+But the more useful use case is getting a secret from the Vault and using it in a script or application. 
+Ex, this oci command (adding sed and base64) can be used to read secret named "well_known_root_password". 
+You must know secret OCID. 
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+$ oci secrets secret-bundle get --secret-id=ocid1.vaultsecret.oc1.iad.amayzvoveqahzqpzagexotmoinw6rkfkyy5a7zgo2r2xzyvu2xizlca \
+  --query 'data."secret-bundle-content".content' | sed 's/"//g' | base64 -d
+ 
+youknowme
+</pre></td></tr></tbody></table>
+
+<br>
+This code can be used in other scripts that require usage of this password. 
+In case of password rotation (or setup new one), no change is needed in script/application, 
+since above code returns the current (valid) password.
+
+<br><br>
+Similarly, this can be used to SSH as root into a host (zdudic-host). 
+The sshpass (noninteractive ssh password provider) runs SSH using the mode "keyboard-interactive" password authentication, 
+but as non-interactive!
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+$ sshpass -p \
+> `oci secrets secret-bundle get --secret-id=ocid1.vaultsecret.oc1.iad.amayzvoveqahzqpzagexotmoinw6rkfkyy5a7zgo2r2xzyvu2xizlca \
+> --query 'data."secret-bundle-content".content' | sed 's/"//g' | base64 -d` \
+> ssh root@zdudic-host
+ 
+Last login: Wed Apr  8 17:15:32 2020 from dhcp-xxx
+[root@zdudic-host ~]#
+</pre></td></tr></tbody></table>
+
+<h3 id="python"> Python-SDK </h3>
+
+This is short Python3 script to read a secret (password) by querying a Vault and using secret's OCID. 
+Again, this code can be used by other tools, or function inside other scripts.
+<br><br>
+If OCI config file and profile are not default values, you can provide values for your case.
+
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+$ read-secret.py -h
+usage: read-secret.py [-h] -s SECRET_ID [-c CONFIG] [-p PROFILE]
+ 
+Read OCI secret
+ 
+optional arguments:
+  -h, --help            show this help message and exit
+  -s SECRET_ID, --secret_id SECRET_ID
+                        OCI secret ID
+  -c CONFIG, --config CONFIG
+                        OCI config file, default is ~/.oci/config
+  -p PROFILE, --profile PROFILE
+                        Config profile, default is DEFAULT
+
+ 
+$ read-secret.py -s ocid1.vaultsecret.oc1.iad.amayzvoveqahzqpzagexotmoinw6rkfkyy5a7zgo2r2xzyvu2xizlca
+
+youknowme
+</pre></td></tr></tbody></table>
+
+The code:
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+#!/usr/bin/python3
+import os
+import sys
+import oci
+import base64
+import argparse
+ 
+parser = argparse.ArgumentParser(
+         description="Read OCI secret")
+parser.add_argument("-s", "--secret_id", help="OCI secret ID", required=True)
+parser.add_argument("-c", "--config", help="OCI config file, default is ~/.oci/config", default="~/.oci/config")
+parser.add_argument("-p", "--profile", help="Config profile, default is DEFAULT", default="DEFAULT")
+args = parser.parse_args()
+config=args.config
+secret_id=args.secret_id
+profile=args.profile
+ 
+ociconfig = oci.config.from_file(config, profile)
+ 
+try:
+    secret_client = oci.secrets.SecretsClient(ociconfig)
+    response = secret_client.get_secret_bundle(secret_id)
+    base64_Secret_content = response.data.secret_bundle_content.content
+    base64_secret_bytes = base64_Secret_content.encode('ascii')
+    base64_message_bytes = base64.b64decode(base64_secret_bytes)
+    secret_content = base64_message_bytes.decode('ascii')
+    print(secret_content)
+except oci.exceptions.ConfigFileNotFound:
+    sys.exit("oci.exceptions.ConfigFileNotFound: {0}")
+except oci.exceptions.ProfileNotFound:
+    sys.exit("oci.exceptions.ProfileNotFound: {0}")
+except:
+    sys.exit("Cannot get secret " + args.secret_id)
+</pre></td></tr></tbody></table>
+
+
+
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+
+</body>
+</html>
+

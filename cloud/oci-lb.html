@@ -1,0 +1,200 @@
+<html>
+          
+<head>
+<meta name="description" content="unix solaris linux ">
+<meta name="keywords" content="oracle cloud, oci, cloud, load balancer, lb, ingress, egress">
+<title> OCI Load Balancer </title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h1> OCI (Oracle Cloud Infrastructure) Load Balancer  </h1>
+<ul>
+<li><a href='#intro'> Introduction</a></li>
+<li><a href='#vcn'> Create VCN </a></li>
+<li><a href='#ssh'> Create SSH keys </a></li>
+<li><a href='#compute'> Create two compute instances </a></li>
+ <ul class='toc-indentation'>
+   <li><a href='#compone'> Create first compute instance </a></li>
+   <li><a href='#comptwo'> Create second compute instance </a></li> 
+ </ul>
+<li><a href='#web'> Install web servers </a></li>
+<li><a href='#lbprep'> Prep work for Load Balancer creation </a></li>
+<li><a href='#lb'> Create Load Balancer </a></li>
+<li><a href='#seclist'> Update security list </a></li>
+</ul>
+
+<h2 id="intro"> Introduction </h2>
+
+There has been active development, new features are comming all the time, so this applies for say end of 2018 - start of 2019. 
+<br>
+OCI has regions, one is Phoenix, TX, USA. Region usually has three Availability Domain (AD), these are just data centres. 
+They are ~60 miles apart. Virtual Cloud Network (VCN) is regional service. 
+See picture below, we'll use two ADs, each AD has two subnets for this setup.   
+<br><br>
+<img src="oci-lb.png">
+
+<h2 id="vcn"> Create VCN, Virtual Cloud Network  </h2>
+
+A VCN is regional service, so for Phoenix region, create new VCN. 
+From menu, <img src="oci-menu.png"> select "Networking - VCN"
+
+<ul>
+<li> select compartment </li>
+<li> click "create VCN" </li>
+<li> see pop up window </li>
+  <ul>
+    <li> verify compartment name </li>
+    <li> put meaningful name, like ha_vcn_etcfstab </li>
+    <li> select "create vcn plus related resources </li>
+    <li> create vcn - close </li>
+  </ul>
+</ul>
+
+<br><br>
+<img src="halb_create_vcn.png">
+
+<h2 id="ssh"> Create SSH keys </h2>
+
+Create public/private SSH keys, for launch and ssh into computer instances. Use ssh-keygen command. 
+
+<h2 id="compute"> Create two compute instances </h2>
+
+<h3 id="compone"> Create first compute instance  </h3>
+
+From menu, Compute - Instance - Create instance
+
+<ul>
+<li> name "webone" </li>
+<li> select, verify </li>
+  <ul>
+    <li> AD </li>
+    <li> image OL7.6 </li>
+    <li> type: VM  </li>
+    <li> shape E2.1  </li>
+    <li> boot volume, default </li>
+    <li> ssh keys: add yours  </li>
+    <li> VCN: select your ha_vcn_etcfstab   </li>
+    <li> select your compartment </li>
+    <li> subnet: select subnet 3, as per diagram </li> 
+    <li> <img src="halb_instance1.png"> </li>
+  </ul>
+<li> click Create </li>
+</ul>
+
+Take note of public IP, 129.213.50.233. Private IP is on subnet3, see diagram above. 
+
+<h3 id="comptwo"> Create second compute instance  </h3>
+
+Repeat for the second instance, webtwo. <br>
+<img src="halb_instance2.png">
+<br>
+Public IP 129.213.125.34 and private IP is in subnet 4, see diagram above. 
+
+<h2 id="web"> Install web servers </h2>
+
+<ul>
+<li> SSH to instances, command is "ssh -i &lt;private-key&gt; opc@public-IP" </li>
+<li> <img src="halb_running_instances.png">  </li>
+<li> Install Apache: "sudo yum -y install httpd" </li>
+<li> add httpd firewall rule: </li>
+  <ul>
+     <li> sudo firewall-cmd --permanent --add-port=80/tcp </li>
+     <li> sudo firewall-cmd --reload </li>
+</ul>
+<li> Start Apache </li>
+<li> Create some test web page, like /var/www/html/index.html that reads "this is webone", or "webtwo". </li>
+</ul>
+
+<h2 id="lbprep"> Prep work for Load Balancer creation </h2>
+
+LB should be in different subnet then instances, 
+and we'll have ingress (incoming traffic) and egress (outgoing traffic) rules. 
+Basically, instances are secure in private subnets, and public Internet traffic is allowed to LB in public subnets.   
+
+
+
+<ul>
+ <li> Create security list, to be used by LB </li>
+    <ul>
+       <li> VCN - Security list - create security list </li>
+       <li> Give name as "lbweb_security_list" </li>
+       <li> delete ingress/egress default entries </li>
+       <li> click create </li>
+    </ul>
+ <li> Create route table, to be used by two new subnets, 1 and 2 </li>
+    <ul>
+       <li> VCN details - Route Table - create route table  </li>
+       <li> Give name as "lbweb_routetable" </li>
+       <li>  <img src="halb_create_route_table.png">  </li>
+     </ul>
+ <li> Create two subnets, in different AD, subnet 1 and 2, see diagram </li> 
+     <ul>
+       <li> VCN - Subnets - create subnet   </li>
+       <li> Give name as "lbweb-subnet1" </li>
+       <li> CIDR: 10.0.4.0/24 </li>
+       <li> route table: lbweb_routetable </li>
+       <li> subet access: public </li>
+       <li> dhcp: default </li>
+       <li> security list: lbweb_security_list </li>
+     </ul>
+     <ul>
+       <li> Repeat for lbweb-subnet2, 10.0.5.0/24 </li>
+       <li> <img src="halb_create_two_subnets.png"> </li>
+     </ul>
+</ul>
+
+
+<h2 id="lb"> Create Load Balancer </h2>
+
+From menu, Networking - Load Balancer 
+
+<ul>
+  <li> Give name as lb-myweb  </li>
+  <li> Shape: 100 Mbps  </li>
+  <li> Visibility: public  </li>
+  <li> VCN: ha_vcn_etcfstab  </li>
+  <li> Subnet: lbweb-subnet1  </li>
+  <li> Listener: http / 80  </li>
+  <li> Backend Setup info: Weighted round robin, and add both instances (webone and webtwo)  </li>
+  <li> <img src="halb_backend_info.png"> </li>
+  <li> <img src="halb_lb.png">  </li>
+  <li> Note LB public IP, 129.213.142.63  </li>
+</ul> 
+<br>
+So, only one LB is created by me, then OCI creates second "LB service" in second subnet, for failover purpose. 
+
+
+<h2 id="seclist"> Update security list  </h2>
+
+Basically, each instance has default security list. List has stateful and stateless rules. 
+
+<ul>
+  <li> Stateful means that connection tracking is used, for any traffic that matches rule. 
+       When instance receives traffic matching the stateful ingress rule, 
+       the response is tracked and automatically allowed back to the originating host, 
+       regardless of any egress rules applicable to the instance. </li>
+  <li> Stateless means that connection tracking is not used for any traffic that matches that rule.
+       So response traffic is not automatically allowed, but a corresponding stateless egress rule needs to exist. </li>
+</ul>
+
+<br>
+So default stateful ingress for newly created instance is : <br>
+Allow TCP traffic on destination port 22 (SSH) from source 0.0.0.0/0 and any source port. 
+So you can quickly SSH to it and do work. 
+
+<br><br>
+Usually when you create ingress rule, things to specify are: stateful or stateless, source stuff and then destination. 
+Then with egress, you define first destination, then source stuff. 
+<br>
+<img src="halb_ingress_egress_rules.png">
+
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>

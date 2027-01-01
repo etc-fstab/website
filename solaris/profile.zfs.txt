@@ -1,0 +1,74 @@
+# ZFS profile
+# ------------------
+# see link for Profile Keywords and Values
+# http://docs.oracle.com/cd/E19253-01/819-6397/egkcv/index.html
+
+# command to boot from network and install
+
+install_type    initial_install
+system_type     standalone
+
+
+
+# use disks and creates the file systems that are specified by the filesys keywords
+partitioning    explicit
+
+# ZFS
+#
+pool rpool auto 32g auto mirror any any
+#pool rpool auto 32g 0 mirror any any
+bootenv installbe bename zfsroot dataset /var
+
+# Cluster is collection of packages that makes functional unit.
+# Meta-cluster is collection of clusters and packages that creates configuration.
+# They are listed in /mnt/Solaris_10/Product/.clustertoc file.
+# If add/delete is not specified, add is used
+# Install Entire Solaris Software Group Plus OEM Support
+cluster           SUNWCXall
+
+package           SUNWtnetr delete
+package           SUNWtnetd delete
+locale            de_DE
+locale            fr_FR
+locale            it_IT
+locale            es_ES
+locale            da_DK
+locale            nl_NL
+locale            no_NO
+locale            pt_PT
+locale            fi_FI
+locale            sv_SE
+locale            hu_HU
+
+
+# Install sudo
+package SMClgcc346 add nfs://16.106.64.56/export/mvs/software/sudo/sparc/5.10
+package SMCliconv add nfs://16.106.64.56/export/mvs/software/sudo/sparc/5.10
+package SMClintl add nfs://16.106.64.56/export/mvs/software/sudo/sparc/5.10
+package SMCsudo add nfs://16.106.64.56/export/mvs/software/sudo/sparc/5.10
+
+# Install Perl 5.8.8
+package SMCperl add nfs://16.106.64.56/export/mvs/software/perl/sparc/5.10
+
+# Install Security Toolkit 4.2.0
+package SUNWjass add nfs://16.106.64.56/export/mvs/software/security
+
+# Install memconf
+package MTImemc add nfs://16.106.64.56/export/mvs/software/memconf
+
+# Install additional HP BCS packages via NFS
+package HPQsys add nfs://16.106.64.56/jumpstart/pkg
+package HPIT-ACCTMGR add nfs://16.106.64.56/jumpstart/pkg
+package CPQary3 add nfs://16.106.64.56/jumpstart/pkg
+package INTCGigaE add nfs://16.106.64.56/jumpstart/pkg
+package HPQsmh add nfs://16.106.64.56/jumpstart/pkg
+# only for Proliant
+#package HPQhealth add nfs://16.106.64.56/jumpstart/pkg
+#package HPQhma add nfs://16.106.64.56/jumpstart/pkg
+#package HPQilo add nfs://16.106.64.56/jumpstart/pkg
+
+
+# Install all patches for Sol10
+patch patch_order nfs 16.106.64.56:/export/mvs/patches/sparc/sol_10_u11_recommended/10_Recommended/patches
+patch 122608-08 nfs 16.106.64.56:/export/mvs/JASS_security-scripts
+

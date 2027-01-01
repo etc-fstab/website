@@ -1,0 +1,180 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="monitor, troubleshooting, network, performance, unix, solaris, linux, system, administration">
+<title>  Troubleshooting network services </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> Troubleshooting Solaris network services and issues - <i> ping, snoop, netstat, nfsstat </i></font></h2>
+
+<p>This page will give you some of troubleshooting steps if you suspect any kind of network issues. </p>
+
+<b><font color=red> PING </font></b><br><br>
+
+Usually first in mind is physical problem, say unplugged cable or something. And everyone first tries 'ping'. <br><br>
+
+The ping tells you if a host (gek in these examples) is alive. <br><br>
+
+<table bgcolor=cccccc><tr><td><pre>
+# ping gek
+gek is alive
+</pre></td></tr></table>
+<br>
+Sometimes you need more information. <br>
+Use -s and ping will each second send a datagram (56 bytes) and give you round trip time (in milliseconds) and packet loss statistics. <br><br>
+
+<table bgcolor=cccccc><tr><td><pre>
+# ping -s gek
+</pre></td></tr></table>
+<br>
+To change interval (in seconds) of sending datagrams use -I. So with command below I send datagram every 5 seconds. <br><br>
+
+<table bgcolor=cccccc><tr><td><pre>
+# ping -s -I 5 gek
+</pre></td></tr></table>
+<br>
+If you want sending different size of datagram, use option like below (datagram is 1024 bytes). <br><br>
+
+<table bgcolor=cccccc><tr><td><pre>
+# ping -s gek 1024
+PING gek: 1024 data bytes
+1032 bytes from gek.genesyslab.com (192.168.etc.etc): icmp_seq=0. time=1.39 ms
+Etc,etc
+</pre></td></tr></table>
+<br>
+
+<b><font color=red> SNOOP </font></b>
+
+<p> snoop captures packets from the network and  displays  their contents.  </p>
+
+<table bgcolor=cccccc><tr><td><pre>
+# snoop
+Using device /dev/eri (promiscuous mode)
+</pre></td></tr></table>
+
+<br>When you run snoop, the NIC will work in promiscuous mode, meaning the NIC will pass all traffic to CPU (not only traffic address to it). <br>
+
+<br>You can capture only packets addresses to your machine (and broadcast/multicast) using option -P.
+
+<table bgcolor=cccccc><tr><td><pre>
+# snoop -P
+Using device /dev/eri (non promiscuous)
+....
+</pre></td></tr></table>
+
+<br>You can capture packets in the file for later analyzing. <br><br>
+
+<table bgcolor=cccccc><tr><td><pre>
+# snoop -q -o /tmp/snoop.txt
+</pre></td></tr></table>
+
+<b>-q</b> = doesn't show packet count which improves capturing performance (but at same time you may not capturing anything and you are not aware of this) <br><br>
+
+To view this file use:
+<br><br>
+<table bgcolor=cccccc><tr><td><pre>
+# snoop -i /tmp/snoop.txt
+</pre></td></tr></table>
+
+ 
+<p>Tips:</p>
+
+<ul> 
+<li>	I like option <b> -V </b> since gives nice output (try it: snoop -V).  </li>
+<li>	Have more than one NIC? Use <b> snoop -d bge1 </b> (example for second NIC in SunFire V240)  </li>
+<li>	Use <b> -r </b> not to resolve IP and prevent snoop from generating network traffic.  </li>
+<li>	If you really need lots of details try: <b> snoop -v </b></li>
+<li>	To capture packets with host hostname as either source or destination: <b> snoop hostname </b></li>
+<li>	To capture packets between 2 hosts: <b> snoop host1 host2 </b></li>
+</ul>
+
+<b><font color=red> NETSTAT </font></b>
+
+<pre>
+Netstat shows network status. Some of the most common options are:  
+
+1. To show state of interface(s). 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>netstat -i</b>
+<i>Name  Mtu  Net/Dest      Address        Ipkts  Ierrs Opkts  Oerrs Collis Queue
+lo0   8232 loopback      localhost      400    	0     400    0     0      0
+eri0  1500 unixlab-1     unixlab-1      1730873 0     60662  0     0      0</i>
+</pre></td></tr></table>
+Divide number of Collision counts (Collis) with number of out packets (Opkts), multiple with 100 and if percentage is greater than 5-10% you my have a problem. 
+
+The machine might be dropping packets if input error is over 0.25% (Ierrs x 100)/Ierrs
+
+Have more than one NIC? Use "-I" to specify it, see example for second NIC in SunFire V240 - capture info every 10 sec. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>netstat -I bge1 10</b>
+    <i>input   bge1      output       input  (Total)    output
+packets errs  packets errs  colls  packets errs  packets errs  colls
+303712691 0     160988476 0     0      936921091 0     540020651 0     0
+21      0     27      0     0      87      0     94      0     0
+3329    0     1690    0     0      3403    0     1761    0     0</i>
+</pre></td></tr></table> 
+2. To display routing table
+<table bgcolor=cccccc><tr><td><pre>
+# <b>netstat -r</b>
+<i>Routing Table: IPv4
+  Destination           Gateway           	Flags  	Ref     Use     Interface
+-------------------- -------------------- ----- ----- ---------- ---------
+default              gw-vl528.genesyslab.com 	UG        1        355
+192.168.28.0         unixlab-1            	U         1        153 		eri0
+BASE-ADDRESS.MCAST.NET unixlab-1            	U         1          0 		eri0
+localhost            localhost            	UH        1          0 		lo0</i>
+</pre></td></tr></table>
+3. To show statistic of UDP, TCP, ICMP, IGMP
+
+# <b>netstat -s</b>
+
+4. Use -n to see IP addresses and who has established state with your host.
+<table bgcolor=cccccc><tr><td><pre>
+# <b>netstat -n</b>
+<i>TCP: IPv4
+   Local Address        Remote Address    Swind Send-Q Rwind Recv-Q    State
+-------------------- -------------------- ----- ------ ----- ------ -----------
+192.168.28.100.37626 192.168.28.100.33326 49152      0 49152      0 ESTABLISHED
+192.168.28.100.33326 192.168.28.100.37626 49152      0 49152      0 ESTABLISHED</i>
+</pre></td></tr></table>
+5. To see state of all sockets use <b>netstat -a</b>
+</pre>
+<b><font color=red>NFSSTAT</font></b>
+<pre>
+Little background on this: 
+The NFS is using RPC that translates local command into request for remote system. 
+While server is working on call and waits the result return, the client application is suspended. 
+
+If server doesn't respond, client retransmit request, which increase traffic. 
+Too many retransmission affects NFS performance. Other problems are: overloaded server is slow, NIC is dropping packets, network congestion is slowing packets. 
+
+Use next option to see NFS statistics: 
+
+nfsstat -c		client statistics
+nfsstat -s		server statistics
+nfsstat -n		server and client statistics
+nfsstat -r		RPC statistics
+nfsstat -m		network statistics for each mounted NFS
+
+There are tons of outputs here and the ones you will probably look first are: 
+
+calls : number of calls (sent for cleitn and receives for server) 
+badcalls : number of rejected calls
+retrans : number of retransmittions   
+
+</pre>
+
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>

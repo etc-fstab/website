@@ -1,0 +1,257 @@
+<html>
+
+<head>
+<meta name="verify-v1" content="sahjMi6Chw9igao0v8TWTbylVehrrGn8oya5OJLcWOA=" >
+<meta name="description" content="unix solaris linux ">
+<meta name="keywords" content="virtualization, unix, solaris, linux, non-global zones, system, administration">
+<title> Non-global Solaris 10 zones  </title>
+</head>
+
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> Non-global Solaris 10 zones </font></h2>
+<pre>
+Sun's solution for virtualization is Solaris Containers. Actually this solution has two categories: 
+
+1. <b>Zones</b> - application isolation
+2. Resource management
+
+This doc is about Zones only. 
+
+Zone is virtualized OS environment within single instance of Solaris OS. 
+
+Every Solaris 10 system contains a global zone (default zone for system and for managing other non-global zones).
+<table bgcolor=cccccc><tr><td><pre>
+# zoneadm list -v
+  ID NAME             STATUS     PATH     BRAND    IP
+   0 global           running    /        native   shared
+</pre></tr></td></table>
+Zone features: 
+
+1. Each zone has zone name
+2. Each zone also has node name - /etc/nodename (can be different than zone name)
+3. Global zone always has name global 
+4. Each zone has unique number (assigned by system when zone boots)
+5. Global zone always has number ID 0
+6. Non-global zone's path to root directory is relative to global zone's root dir (/)
+
+Non-global zones features: 
+
+1. Contains s/w packages shared from global zone
+2. Contain additional s/w packaged not shared from global zone
+3. Not aware of other zones
+4. Has specific non-global zone FS table 
+5. Communicate over each zone's IP network connection (shared or exclusive)
+
+See <a href="zones_states.html" target="_blank"> state of non-global zones </a> and specific commands for each zone state. 
+
+Note: 
+
+Since non-global zone is like "separate machine", sometimes you don't want to boot it at same time as global zone. 
+To do this, disable zones service. 
+<table bgcolor=cccccc><tr><td><pre>
+# svcadm -v disable zones
+svc:/system/zones:default disabled.
+
+# svcs zones
+STATE          STIME    FMRI
+disabled       15:24:37 svc:/system/zones:default
+</pre></tr></td></table>
+<u>What is disk space requirement for zones? </u>
+
+Regarding to this, here we have two type of zones: 
+
+1. <b>Spare root zone</b> - Read-only loopbacks FS (specified by <b>inherit-pkg-dir</b>) from global zone, say needs 100MB (more if you install lots of additional packages later) 
+2. <b>Whole Root zone</b> - maximum configurability, since all packages are installed in private FS
+
+Tip: use separate partitions as non-global zone's root in order to limit disk consumptions per zone. 
+ 
+<u>Configuring non-global zone</u>
+
+Only two mandatory elements are: zonename and zonepath. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>zonecfg -z zone-1</b>
+zone-1: No such zone configured
+Use 'create' to begin configuring a new zone.
+zonecfg:zone-1> <font color=red>create</font>
+zonecfg:zone-1> <font color=red>set zonepath=/.0/zone-1</font>
+zonecfg:zone-1> <font color=red>add net</font>
+zonecfg:zone-1:net> <font color=red>set physical=eri0</font>
+zonecfg:zone-1:net> <font color=red>set address=192.168.etc.etc</font>
+zonecfg:zone-1:net> <font color=red>end</font>
+zonecfg:zone-1> <font color=red>verify</font>
+zonecfg:zone-1> <font color=red>commit</font>
+zonecfg:zone-1> <font color=red>exit</font>
+</pre></tr></td></table>
+Previous verify didn't say anything but as per below, there is warning about zone path's ownership. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>zoneadm -z zone-1 verify</b>
+/.0/zone-1 must not be group readable.
+/.0/zone-1 must not be group executable.
+/.0/zone-1 must not be world readable.
+/.0/zone-1 must not be world executable.
+could not verify zonepath /.0/zone-1 because of the above errors.
+zoneadm: zone zone-1 failed to verify
+</pre></tr></td></table>
+Fix this to be 700. 
+
+Check the zone info and see inherited directories. 
+By default, zone doesn't boot at same time as global zone - see autoboot. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>zonecfg -z zone-1 info</b>
+zonename: zone-1
+zonepath: /.0/zone-1
+brand: native
+autoboot: false
+bootargs:
+pool:
+limitpriv:
+scheduling-class:
+ip-type: shared
+inherit-pkg-dir:
+        dir: /lib
+inherit-pkg-dir:
+        dir: /platform
+inherit-pkg-dir:
+        dir: /sbin
+inherit-pkg-dir:
+        dir: /usr
+net:
+        address: 192.168.x.x
+        physical: eri0
+        defrouter not specified
+</pre></tr></td></table>
+So zone is just configured now. There is still nothing in zone path directory /.0/zone-1. 
+
+<u>Installing non-global zone</u>
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>zoneadm -z zone-1 install</b>
+Preparing to install zone &lt;zone-1>.
+Creating list of files to copy from the global zone.
+Copying &lt;9161> files to the zone.
+Initializing zone product registry.
+Determining zone package initialization order.
+Preparing to initialize &lt;426> packages on the zone.
+Initialized &lt;426> packages on zone.
+Zone &lt;zone-1> is initialized.
+The file &lt;/.0/zone-1/root/var/sadm/system/logs/install_log> contains a log of the zone installation 
+</pre></tr></td></table>
+See below list of zones. Zone-1 doesn't have ID, will get it upon reboot. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>zoneadm list -vi</b>
+  ID NAME             STATUS     PATH                           BRAND    IP
+   0 global           running    /                            native   shared
+   - zone-1           installed  /.0/zone-1                   native   shared
+</pre></tr></td></table>
+This zone doesn't have associated virtual platform. Associate virtual platform by making zone ready. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>zoneadm -z zone-1 ready</b>
+
+# <b>zoneadm list -vi</b>
+  ID NAME             STATUS     PATH                           BRAND    IP
+   0 global           running    /                           native   shared
+   1 zone-1           ready      /.0/zone-1                   native   shared
+</pre></tr></td></table>
+Zone-1 now has ID=1.
+
+<u>Booting zone</u>
+
+The zone can be booted from ready or even installed state (virtual platform will be associated automatically before boot). 
+
+Tip: use sysidcfg file to automatically configure OS in zone, otherwise you need to do it manually when first login to zone. 
+Before booting zone, create and place sysidcfg file in /.0/zone-1/root/etc directory.
+
+See man sysidcfg.
+<table bgcolor=cccccc><tr><td><pre>
+# <b>zoneadm -z zone-1 boot</b>
+
+# <b>zoneadm list -vi</b>
+  ID NAME             STATUS     PATH                           BRAND    IP
+   0 global           running    /                              native   shared
+   4 zone-1           running    /.0/zone-1                     native   shared
+</pre></tr></td></table> 
+After zone boots, login to the zone's console first.  
+<table bgcolor=cccccc><tr><td><pre>
+# <b>zlogin -C zone-1</b>
+
+[Connected to zone 'zone-1' console]
+Creating new rsa public/private host key pair
+Creating new dsa public/private host key pair
+Configuring network interface addresses:.
+rebooting system due to change(s) in /etc/default/init
+
+[NOTICE: Zone rebooting]
+
+SunOS Release 5.10 Version Generic_139555-08 64-bit
+Copyright 1983-2009 Sun Microsystems, Inc.  All rights reserved.
+Use is subject to license terms.
+Hostname: zone-1-zone
+Reading ZFS config: done.
+
+<font color=blue>zone-1-zone</font> console login: 
+</pre></tr></td></table>
+Notice that zone's name is different then hostname - not convenient but done like this only for this presentation. 
+
+Exit from console with <b><font color=red>~.</font></b>
+
+Also login to zone like: 
+<table bgcolor=cccccc><tr><td><pre>
+# zlogin zone-1
+</pre></tr></td></table>
+<u>Deleting/Removing zone </u>
+
+First shut it down: 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>zlogin zone-1 shutdown</b>
+
+# <b>zoneadm list -vi</b>
+  ID NAME             STATUS     PATH                           BRAND    IP
+   0 global           running    /                              native   shared
+   - zone-1           installed  /.0/zone-1                     native   shared
+</pre></tr></td></table>
+Uninstall it. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>zoneadm -z zone-1 uninstall -F</b>
+
+# <b>zoneadm list -vi</b>
+  ID NAME             STATUS     PATH                           BRAND    IP
+   0 global           running    /                              native   shared
+</pre></tr></td></table>
+But info about zone's configuration is still there, even directory /.0/zone-1 is deleted.  
+<table bgcolor=cccccc><tr><td><pre>
+# <b>zonecfg -z zone-1 info</b>
+zonename: zone-1
+zonepath: /.0/zone-1
+brand: native
+autoboot: false
+bootargs:
+pool:
+limitpriv:
+scheduling-class:
+ip-type: shared
+inherit-pkg-dir:
+        dir: /lib
+inherit-pkg-dir:
+        dir: /platform
+inherit-pkg-dir:
+        dir: /sbin
+inherit-pkg-dir:
+        dir: /usr
+</pre></tr></td></table>
+Delete zone's configuration. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>zonecfg -z zone-1 delete -F</b>
+
+#  <b>zonecfg -z zone-1 info</b>
+zone-1: No such zone configured
+</pre></tr></td></table>
+</pre><a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>

@@ -1,0 +1,136 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="vulnerability scanner, nessus, unix, solaris, linux, system, administration">
+<title>  Nessus, vulnerability scanner  </title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> Nessus - vulnerability scanner </font></h2>
+
+<p>
+The Nessus is scanner that tries to discover and warn of vulnerability on scanned system. 
+<br>
+It's using plugins, which are actually scripts that do vulnerability checks. 
+A plugin can be developed using NASL - Nessus Attack Scripting language. 
+<br>
+Once scanning is over, a result can be reported, say like HTML file. 
+<br><br>
+This is example of working with Nessus on Solaris. Get the Solaris package from Nessus.org.
+</p>
+It comes as datastream, so first translate it to a package. 
+
+<table bgcolor=cccccc><tr><td>
+> pkgtrans Nessus-4.2.2-solaris-sparc.pkg .
+</td></tr></table>
+<br>
+Then install it. 
+
+<table bgcolor=cccccc><tr><td>
+> pkgadd -d . TNBLnessus
+</td></tr></table>
+
+<br>
+Installation will advise next things to be done: 
+<br>
+<ul>
+<li> Please run /opt/nessus/sbin/nessus-adduser to add a user </li>
+<li> Register your Nessus scanner at http://www.nessus.org/register/ to obtain all the newest plugins </li>
+<li> You can start nessusd by typing /etc/init.d/nessusd start </li>
+</ul>
+
+
+NOTE: you may need to add additional library path: 
+<table bgcolor=cccccc><tr><td>
+>setenv LD_LIBRARY_PATH /opt/nessus/lib:${LD_LIBRARY_PATH}
+</td></tr></table>
+
+<br>
+Okay, so let's add a user who can login to Nessu engine and perform scans
+
+
+<table bgcolor=cccccc><tr><td><pre>
+> /opt/nessus/sbin/nessus-adduser
+Login : nessus
+Login password :
+Login password (again) :
+Do you want this user to be a Nessus 'admin' user ? (can upload plugins, etc...) (y/n) [n]:
+User rules
+----------
+nessusd has a rules system which allows you to restrict the hosts that nessus has the right to test. 
+For instance, you may want him to be able to scan his own host only.
+
+Please see the nessus-adduser manual for the rules syntax
+
+Enter the rules for this user, and enter a BLANK LINE once you are done :
+(the user can have an empty rules set)
+		&lt;-------------- press ENTER, no rules, so user can scan any IP range !! 
+
+Login             : nessus
+Password         : ***********
+Rules             :
+Is that ok ? (y/n) [y]
+User added
+</pre></td></tr></table>
+
+<br>
+The Nessus has to be registered in order to be used. 
+This is free for home use. Register and get activation code from Nessus web site. 
+<br><br>
+
+Once you have registration code (format as in next command), go and register nessus. 
+
+<table bgcolor=cccccc><tr><td><pre>
+>/opt/nessus/bin/nessus-fetch --register 1234-AAAA-BBBB-CCCC-0000
+Your activation code has been registered properly - thank you.
+Now fetching the newest plugin set from plugins.nessus.org...
+Your Nessus installation is now up-to-date.
+If auto_update is set to 'yes' in nessusd.conf, Nessus will update the plugins by itself.
+</pre></td></tr></table>
+
+<br>
+Finally start Nessus
+
+<table bgcolor=cccccc><tr><td><pre>
+> /etc/init.d/nessusd start
+
+> pgrep -l nes
+ 6505 nessusd
+ 6504 nessus-service
+</pre></td></tr></table>
+
+<br>
+To use it (with web browser), connect to https://nessus-server:8834/
+<br>
+<br>
+Once there, first create a policy for scanning. 
+<br><br>
+<img src="nessus1.gif"><br><br>
+
+<br>
+Then define host you want to scan and launch scan. 
+<br><br>
+<img src="nessus2.gif"><br><br>
+
+<br>
+Say that scanning of one host takes 10 min, monitor the progress. 
+<br><br>
+<img src="nessus3.gif"><br><br>
+
+<br>
+Once scanning is done, a report can be downloaded with selecting format, like HTML. 
+
+<br><br>
+<img src="nessus4.gif"><br><br>
+<br>
+
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>

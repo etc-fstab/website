@@ -1,0 +1,142 @@
+<html>
+<head>
+<title> OCI Docker Registry [OCIR] service </title>
+<meta name="viewport" content="width=1200,user-scalable=no" />
+<meta http-equiv="content-type" content="text/html; charset=utf-8" />
+<meta name="description" content="OCI, registry, OCIR, docker, containers, linux, Oracle" />
+<meta name="keywords" content="OCI, registry, OCIR, docker, containers, linux, Oracle" />
+</head>
+
+<body>
+
+<br><a href="/index.htm"> Back to the main page </a><br>
+
+
+<h1> OCI Docker Registry [OCIR] service  </h1>
+
+<ul>
+<li><a href='#intro'> Intro </a></li>
+<li><a href='#auth'> Auth Token  </a></li>
+<li><a href='#login'> Login to OCIR from Docker CLI  </a></li>
+<li><a href='#repo'> Repository  </a></li>
+<li><a href='#prepush'> Push an image to OCIR repo </a></li>
+  <ul class='toc-indentation'>
+    <li><a href='#tag'> Tag an image </a></li>
+    <li><a href='#push'> Push an image  </a></li>
+   </ul>
+<li><a href='#pull'> Pull an image from OCIR repo  </a></li>
+</ul>
+
+<h2 id="intro"> Intro </h2>
+
+OCI Registry is an Oracle-managed docker registry. OCIR can be:
+<ul>
+ <li> Private for internal use, allowing pushing and pulling Docker images to and from OCIR repository, using Docker V2 API and Docker CLI. </li>
+ <li> Public, enabling any user (Anonymous) with internet access and knowledge of the appropriate URL to pull (not push) images from its repositories. </li>
+</ul>
+
+<h2 id="auth"> Auth Token </h2>
+
+A user needs the Auth Token in order to push images to the Registriy's repository. 
+To generate one:
+<ul>
+   <li> Login to to OCI console </li>
+   <li> User settings </li>
+   <li> Resources - Auth Tokens </li>
+   <li> Generate token - enter description - create token </li>
+   <li> Copy the auth token immediately to a secure location from where you can retrieve it later, 
+        the auth token is not available in OCI console any more. </li>
+</ul>
+
+<h2 id="login"> Login to OCIR from Docker CLI </h2>
+
+Before you attempt to push an image to repository, make sure you have access right. 
+Login using the command: <b> docker login <region-code>.ocir.io </b>
+<br>
+In this example, our region is Ashburn, hence login to iad.ocir.io. Additionally username can be:
+<ul>
+    <li> &lt;tenancy&gt;/&lt;identity-provider&gt;/&lt;account&gt; (ex. mytenancy/oracle/mickymouse) </li>
+    <li> &lt;tenancy&gt;/&lt;local-OCI-account&gt; (ex. mytenancy/minimouse) </li>
+</ul>
+
+<h2 id="repo"> Repository </h2>
+
+One of ways is to create it manually via OCI console: 
+<b> Solutions and Platform - Developer Services - Registry (OCIR) - Create Repository </b> - Give repository name - decide on access (private or public).
+<br>
+Later, the access can be switched between private and public. 
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+<img src="ocir.JPG">
+</pre></td></tr></tbody></table>
+
+
+
+<h2 id="prepush"> Push an image to OCIR repo</h2>
+
+In this example, on your machine, first pull oraclelinux image from Docker Hub. 
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+# docker pull oraclelinux
+ 
+# docker images
+REPOSITORY                   TAG                 IMAGE ID            CREATED             SIZE
+oraclelinux                  latest              a803b2474b20        8 days ago          235MB
+</pre></td></tr></tbody></table>
+
+<h3 id="tag"> Tag an image </h3>
+
+Give a tag to the image you plan to push to OCIR repo. 
+The syntax is: 
+<b> docker tag <font color=red>&lt;image-to-push&gt;</font> <font color=blue>&lt;region&gt;.ocir.io/&lt;tenancy&gt;/&lt;repo&gt;/&lt;image&gt;:&lt;tag&gt; </font> </b>
+
+<br>Ex:
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+# docker tag oraclelinux iad.ocir.io/linuxtenancy/labops/ol:7.6
+ 
+# docker images
+REPOSITORY                               TAG                 IMAGE ID            CREATED             SIZE
+oraclelinux                              latest              a803b2474b20        8 days ago          235MB
+iad.ocir.io/linuxtenancy/labops/ol       7.6                 a803b2474b20        8 days ago          235MB
+</pre></td></tr></tbody></table>
+
+<h3 id="push"> Push an image </h3>
+
+Ex.
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+# docker push iad.ocir.io/linuxtenancy/labops/ol:7.6
+ 
+The push refers to repository [iad.ocir.io/linuxtenancy/labops/ol]
+52623949541e: Pushed
+</pre></td></tr></tbody></table>
+
+<h2 id="pull"> Pull an image from OCIR repo  </h2>
+
+Since this is the public repo, anyone should be able to pull an image from it. 
+
+<br>
+Ex.
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+# docker pull iad.ocir.io/linuxtenancy/labops/ol:7.6
+ 
+7.6: Pulling from linuxtenancy/labopsol
+c93adbd5ca8c: Pull complete
+Digest: sha256:8b72525bf36671bead1b0aba00ffc784c2ed7ba95962ecb565830cb22dd1a087
+Status: Downloaded newer image for iad.ocir.io/linuxtenancy/labops/ol:7.6
+</pre></td></tr></tbody></table>
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>
+
+
+

@@ -1,0 +1,126 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux grub booting">
+<meta name="keywords" content="grub, boot, booting, installgrub, bootadm, unix, solaris, linux, system, administration">
+<title> GRUB booting on Solaris x86 </title>
+</head>
+
+
+<body>
+
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> GRUB booting on Solaris x86 </font></h2>
+
+Let's talk bit more about booting the Solaris on x86 architecture (NOT on SPARC) <br><br>
+
+Now, on Solaris 10, the default boot loader is GRUB (GRand Unified Bootloader). <br><br>
+
+The GRUB loads boot archive in system's memory. <br><br>
+
+Okay so what's boor archive now? <br><br>
+
+Well, simply it's bunch of critical files that's needed during boot time before / (root) file system is mounted. 
+And these critical files are kernel modules and configuration files. <br><br>
+
+Sun says, "Boot archive is interface that is used to boot Solaris OS". Remember, there is not boot archive on SPARC, only on x86 architecture. <br><br>
+
+The GRUB has menu so you can select OS instance you want to boot. <br><br>
+
+Sometimes you may need to perform next two tasks below and luckily, there are nice commands for that. I'll talk about them more later. <br><br>
+
+<ul>
+<li> Rebuild the boot archive </li>
+<li> Install the GRUB boot loader </li>
+</ul><br>
+
+
+But let's do first thing first and this is overview of booting. <br>
+
+<ul>
+<li>    The system is powered on. </li>
+<li>    BIOS (yes this is x86, not SPARC) initializes CPU, memory and platform hardware </li>
+<li> 	BIOS loads boot loader (GRUB) from boot device </li>
+<li> 	GRUB takes control now </li>
+<li> 	GRUB shows menu with boot options (predefined in configuration file /boot/grub/menu.list) </li>
+<li> 	There are also options for edit command - press <b> "e" </b> or for CLI - press <b> "c" </b> </li>
+<ul>
+	<li> Example: Boot in a single user mode </li>
+	<li> Press <b> e </b> when GRUB main menu shows up</i> </li>
+	<li> Move to <b> kernel /platform/i86pc/multiboot </b> line. It has additional options if you boot from ZFS. </li>
+	<li> Press <b> e </b> to edit this command. Prompt <i> grub edit> </i> shows up.  </li>
+	<li> Type <b> -s </b> at the end of line. Press Enter brings you back to main menu. 
+	<li> Once in main menu, press <b> b </b> to boot in single user mode. </li>
+	<li> Same can be done for reconfigure boot with adding <b> -r </b> </li>
+	<li> If you need verbose for better troubleshooting, use <b> -v </b> </li>
+</ul>
+<li> 	GRUB boots <u> primary boot archive </u> (see menu.list file <i> module /platform/i86pc/boot_archive </i> ) and <u> multiboot program </u> (see this in menu.list file: <i> kernel /platform/i86pc/multiboot </i>).   </li>
+<li> 	Primary boot archive is file system image containing kernel modules and data. This goes into memory in this moment. </li>
+<li> 	Multiboot program is executable file and takes control from GRUB.  </li>
+<li> 	Multiboot program reads boot archive and assembles core kernel modules into memory.  </li>
+</ul>
+
+GRUB functional components are: <br>
+
+<ul>
+<li> 	stage-1 installed on first sector of fdisk partition. </li>
+<li> 	stage-2 installed in reserved area in fdisk partition. This is the core image of GRUB. </li>
+<li> 	/boot/grub/menu.list   </li>
+</ul>
+
+The boot behavior can be modified using command eeprom which will edit file /boot/solaris/bootenv.rc. See the file for more info. <br>
+
+
+<h3> Update a corrupt boot archive </h3>
+
+Well, sooner or later you will have to do this, trust me :( <br>
+<ul>
+
+<li> 	Boot "Solaris failsafe"  </li>
+<li> 	You may get prompt to sync out-of-date boot archive on say /dev/dsk/c0t0d0s0 - do it with Y </li>
+<li> 	Mount device with corrupted boot archive on /a </li>
+<li> 	And forcibly update corrupted boot archive on alternate root: <font color=red> bootadm update-archive -f -R /a </font></li>
+<li> 	umount /a </li>
+<li> 	init 6 </li>
+<li> 	Good luck! </li>
+<li> 	Tip: setup cron job to run <font color=red> bootadm update-archive </font> on regular basis and do it manually after system upgrade or patch install.  </li>
+</ul>
+
+
+Primary boot archive has files below (if any of them is updated, rebuild boot archive with "bootadm update-archive". <br> <br>
+
+boot/solaris/bootenv.rc <br>
+boot/solaris.xpm <br>
+etc/dacf.conf <br>
+etc/devices <br>
+etc/driver_aliases <br>
+etc/driver_classes <br>
+etc/match <br>
+etc/name_to_sysnum <br>
+etc/path_to_inst <br>
+etc/rtc_config <br>
+etc/system <br>
+kernel <br>
+platform/i86pc/biosint <br>
+platform/i86pc/kernel <br><br>
+
+Actually, beside primary boot archive, there is one more - Failsafe boot archive. It can boot on its own, require no maintenance and is created during OS installation.  <br> <br>
+
+<h3> Installing GRUB </h3>
+
+This is also something you may need to do, say you are mirroring two disks using SVM and want to install GRUB on second disk in case you need to boot from there.   <br><br>
+
+So to install GRUB in master boot sector run (replace c1t0d0s0 with yours if needed): <br> <br>
+<font color=red> installgrub -fm /boot/grub/stage1 /boot/grub/stage2 /dev/rdsk/c1t0d0s0 </font> <br><br>
+
+See man page for "installgrub" <br>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>

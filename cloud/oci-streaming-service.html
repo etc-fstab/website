@@ -1,0 +1,189 @@
+<html>
+          
+<head>
+<meta name="description" content="oracle cloud oci unix linux streaming">
+<meta name="keywords" content="oracle cloud oci unix linux streaming">
+<title> OCI streaming service  </title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h1> OCI streaming service  </h1>
+<ul>
+<li><a href='#intro'> Intro </a></li>
+<li><a href='#design'> Design </a></li>
+<li><a href='#usage'> Usage </a></li>
+
+
+<h2 id='intro'> Intro </h2> 
+
+The OCI Streaming service is storage solution for ingesting continuous, 
+high-volume streams of data that you can consume and process in real time. 
+Streaming can be used for messaging, ingesting high-volume data such as application logs, 
+and other use cases in which data is produced and processed continually and 
+sequentially. 
+
+<h2 id='design'> Design </h2> 
+
+In Streaming there is producer and consumer. <br>
+<ul>
+ <li> A producer publishes messages to a stream, which is an append-only log. 
+     These messages can be distributed among the partitions (nodes/machines) for scalability. </li>
+ <li> A consumer can read messages from streams. 
+     Each message is marked with an offset value, so a consumer can pick up where it left off. </li>
+</ul>
+
+
+<h2 id='usage'> Usage </h2> 
+
+To create a Stream : <b> Burger menu - Analytics - Streaming </b> <br><br>
+
+<ul>
+ <li> Create some stream pool first, for ex. admin-stream-pool </li>
+ <li> Create stream 
+    <br>ex. 
+    <br>name:  <i> zd-stream-log </i>
+    <br>Messages Endpoint:  <i> https://api.cell-1.&lt;oci-region&gt;.streaming.oci.oraclecloud.com </i>
+    <br>Stream Pool: <i> admin-stream-pool  </i>  
+    <br>Number of partitions: 1
+    <br>Retention: 24h
+    <br>Read Throughput: 2 MB/s
+    <br>Write Throughput: 1 MB/s
+  </li>
+  <li> To test stream, click "Produce test message", type some message and expect to see "success" </li>
+  <li> To see 50 messages in last min, click "Load Messages", and you should see your test. </li>
+</ul>
+
+<br>
+<img src="oci-stream.jpg"> 
+<br>
+
+To emit or put message into stream. 
+<br><br>
+
+<ul>
+ <li> We can use <oci> command in this example, and run it in OCI console shell. </li>
+ <li> I am not sure on proper input, so I use this command to see what's JSON file syntax to use. 
+ <pre> <p style="border:1px;  border-style:solid; padding: 1em">
+ <i>ZARKO@cloudshell</i>: <b> oci streaming stream message put --generate-param-json-input messages </b>
+ </p></pre>
+ </li>
+ <li> The output is : 
+ <pre> <p style="border:1px;  border-style:solid; padding: 1em">
+ [
+   {
+     "key": "string",
+     "value": "string"
+   },
+   {
+     "key": "string",
+     "value": "string"
+   }
+ ]
+ </p></pre>
+ </li>
+ <li> The string is base64 data, hence I'll be using this one for "city,SF,state,CA"
+  <pre> <p style="border:1px;  border-style:solid; padding: 1em">
+ echo city | base64
+ Y2l0eQo=
+ echo SF | base64
+ U0YK
+ echo state | base64
+ c3RhdGUK
+ echo CA | base64
+ Q0EK
+ </p></pre>
+ </li>
+ <li> So my json file (stream-input.json) with stream input data looks: 
+   <pre> <p style="border:1px;  border-style:solid; padding: 1em">
+ [
+   {
+     "key": "Y2l0eQo=",
+     "value": "U0YK"
+   },
+   {
+     "key": "c3RhdGUK",   
+     "value": "Q0EK"
+   }
+ ]
+ </p></pre>
+ </li>
+ <li> And my final command to emit into Stream (I know stream-id and endpoint from stream creation action): 
+ <pre> <p style="border:1px;  border-style:solid; padding: 1em">
+<i>ZARKO@cloudshell</i>: <b> oci streaming stream message put --stream-id ocid1.stream.oc1.iad.aaaaaa-shortened-kdxlp4dtkfimh6p6h5aa \
+--messages file://stream-input.json --endpoint https://api.cell-1.&lt;oci-region&gt;.streaming.oci.oraclecloud.com </b>
+ </p></pre> 
+ </li>
+ <li> Recent messages are: <br><br><img src="oci-stream-messages.jpg"> </li>
+</ul>
+
+<br><br>
+First we need to create a <b> Cursor </b>, in order to read from Stream. 
+<br><br>
+
+<pre> <p style="border:1px;  border-style:solid; padding: 1em">
+<i>ZARKO@cloudshell</i>: <b> oci streaming stream cursor create-cursor --partition 0 --stream-id ocid1.stream.oc1.iad.aaaa-shortened-kfimh6p6h5aa \
+--type TRIM_HORIZON --endpoint https://api.cell-1.&lt;oci-region&gt;.streaming.oci.oraclecloud.com </b>
+
+... output is the cursor ... 
+{
+  "data": {
+    "value": "eyJjdXJzb-shortened-XJzb3JUeXBlIjoicGFydGl0aW9uIn0="
+  }
+}
+</p></pre>
+
+Now use the cursor to get messages from Stream. <br><br>
+
+<pre> <p style="border:1px;  border-style:solid; padding: 1em">
+<i>ZARKO@cloudshell</i>: <b>  oci streaming stream message get --stream-id ocid1.stream.oc1.iad.aaaa-shortened-p6h5aa \
+ --endpoint https://api.cell-1.&lt;oci-region&gt;.streaming.oci.oraclecloud.com  \
+ --cursor eyJjdXJzb-shortened-XJzb3JUeXBlIjoicGFydGl0aW9uIn0= </b>
+</p></pre>
+
+The message reading is like this, so we still need to find way to read this properly. 
+
+<pre> <p style="border:1px;  border-style:solid; padding: 1em">
+{
+  "data": [
+    {
+      "key": "Y2l0eQo=",
+      "offset": 70,
+      "partition": "0",
+      "stream": "zd-stream-log",
+      "timestamp": "2020-03-05T00:44:20.740000+00:00",
+      "value": "U0YK"
+    },
+    {
+      "key": "countrw=",
+      "offset": 71,
+      "partition": "0",
+      "stream": "zd-stream-log",
+      "timestamp": "2020-03-05T00:44:20.740000+00:00",
+      "value": "usY="
+    },
+    
+   -shortened- 
+
+  ],
+  "opc-next-cursor": "eyJjdXJ-shortened-SI6InBhcnRpdGlvbiJ9"
+}
+</p></pre>
+
+This can help to figure some values: 
+
+<pre> <p style="border:1px;  border-style:solid; padding: 1em">
+echo U0YK | base64 -d
+SF
+</p></pre>
+
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>

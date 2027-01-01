@@ -1,0 +1,141 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="ufs, ufssnap, snapshot, solaris, linux, system, administration">
+<title> ufs snapshot </title>
+</head>
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> UFS snapshot  </font></h2>
+<pre>
+Basically, a snapshot is read-only copy of a file system (for the purpose of backup). 
+
+The command <b>fssnap</b> creates snapshot of the UFS file system. 
+
+More precisely, <b>fssnap</b> creates virtual device and backing-store file. 
+<b>Virtual device</b> acts like real device and can be backed up. 
+<b>Backing-store file</b> contains copies of pre-snapshot data (files) that have been changed since snapshot creation. 
+
+So now for example, when you have virtual device (created while snapshot was taken), you can use say ufsdump command to backup FS. 
+Before fssnap was invented, you had to bring system in the single user mode and then use ufsdump. 
+Now when you have snapshot, you can back it up, while FS is mounted and do its work. 
+
+Tips:
+
+1. UFS snapshot isn't persistent across reboots (but virtual device and backing-store are still in the system, except they are not specified as unlinked)
+2. During snapshot creation, system performance (write, not read) can be degraded. 
+3. Initially backing-store file is zero and grows when FS data is changing. 
+4. Backing-store file must be located out of FS that is being snapshoot. 
+
+First always check if any snapshot exist and its state. Below command list all snapshots that exist in the system. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>fssnap -i</b> (no snapshot for now)
+
+# <b>fssnap -F ufs -o bs=/backing-store-.0 /.0</b>
+/dev/fssnap/0
+
+# <b>fssnap -i</b>
+0	/.0
+</pre></td></tr></table>
+Not much info with this fssnap command. 
+
+# which fssnap
+/usr/sbin/fssnap
+
+Let's use UFS specific fssnap command (gives info we want to see). 
+
+# <b>diff /usr/lib/fs/ufs/fssnap /usr/sbin/fssnap</b>
+Binary files /usr/lib/fs/ufs/fssnap and /usr/sbin/fssnap differ
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>/usr/lib/fs/ufs/fssnap -i /.0</b>
+Snapshot number               : 0
+Block Device                  : /dev/fssnap/0
+Raw Device                    : /dev/rfssnap/0
+Mount point                   : /.0
+Device state                  : idle
+Backing store path            : /backing-store-.0
+Backing store size            : 0 KB <font color=blue>(initially zero, but grows when /.0 is changing)</font>
+Maximum backing store size    : Unlimited
+Snapshot create time          : Thu Nov 19 16:18:44 2009
+Copy-on-write granularity     : 32 KB
+</pre></td></tr></table>
+Let's check snapshot persistence across reboot. Reboot the system. 
+<table bgcolor=cccccc><tr><td><pre>
+# fssnap -i
+# fssnap -i /.0
+</pre></td></tr></table>
+Shows nothing, but backing-store file is still here (<b>unlink</b> option hasn't been used). 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>fssnap -F ufs -o bs=/backing-store-.0 /.0</b>
+fssnap: Fatal: /backing-store-.0 already exists.
+
+# rm /backing-store-.0
+
+# <b>fssnap -F ufs -o bs=/backing-store-.0 /.0</b>
+/dev/fssnap/0
+
+# <b>/usr/lib/fs/ufs/fssnap -i</b>
+Snapshot number               : 0
+Block Device                  : /dev/fssnap/0
+Raw Device                    : /dev/rfssnap/0
+Mount point                   : /.0
+Device state                  : idle
+Backing store path            : /backing-store-.0
+Backing store size            : 0 KB
+Maximum backing store size    : Unlimited
+Snapshot create time          : Thu Nov 19 16:49:08 2009
+Copy-on-write granularity     : 32 KB
+</pre></td></tr></table>
+As I said, fssnap creates virtual block device /dev/fssnap/0. This can be also mounted as read-only FS and later backup if needed. 
+
+# <b>mount -o ro /dev/fssnap/0 /my-snapshot</b>
+
+Deleting UFS snapshot
+
+In previous examples I didn't specified that backing-store file is unlinked, so after deleting snapshot, the file still exists and should be removed manually. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>fssnap -i</b>
+   0    /.0
+
+# <b>fssnap -d /.0</b>
+Deleted snapshot 0.
+
+# <b>rm /backing-store-.0</b>
+</pre></td></tr></table>
+Let's do quick example how to create <font color=blue>unlinked</font> ufs snapshot. 
+
+Note that in this case backup-store file is hidden. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>fssnap -F ufs -o bs=/backup-store-.0,<font color=blue>unlink</font> /.0</b>
+/dev/fssnap/0
+
+# <b>/usr/lib/fs/ufs/fssnap -i</b>
+Snapshot number               : 0
+Block Device                  : /dev/fssnap/0
+Raw Device                    : /dev/rfssnap/0
+Mount point                   : /.0
+Device state                  : idle
+Backing store path            : /backup-store-.0 &lt;UNLINKED&gt;
+Backing store size            : 256 KB
+Maximum backing store size    : Unlimited
+Snapshot create time          : Fri Nov 20 09:56:48 2009
+Copy-on-write granularity     : 32 KB
+</pre></td></tr></table>
+Now when snapshot is deleted, backup-store file is also gone. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>fssnap -d /.0</b>
+Deleted snapshot 0.
+</pre></td></tr></table>
+</pre>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>

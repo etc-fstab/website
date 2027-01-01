@@ -1,0 +1,307 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux san solaris server storages jbod development">
+<meta name="keywords" content="vxvm, veritas, san add, unix, solaris, linux, system, administration">
+<title> SAN Add on Solaris with Veritas file system </title>
+</head>
+
+
+<body>
+
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> SAN Add on Solaris with Veritas file system </font></h2>
+
+<p> 
+More disk space is always needed, and <b> SAN add </b> is usual activity for system admin. 
+And after receiving request from customer, or business owner of file system, this has to be designed properly before implementation. 
+Here is the example when using Veritas file system. 
+</p>
+
+<p>
+It's good idea to have standard form to be filled by requestor, like hostname, mount point, ownership, 
+permissions, size (current, additional), dedicated/shared/replicated LUN.
+<br>Once you have this info, you can design the work. Adding new LUN (file system) is simplier then increasing existing one, which has to be planned in more details. 
+<br>In most cases, you end up adding bigger LUN, mirroring data (logical volume, actually plex within it), 
+then removing plex from smaller LUN, removing LUN from disk group and finally a Storage team can reclaim LUN.
+</p>
+
+<h3><font color=red> Discover newly allocated LUNs </font> </h3>
+
+<p>Once new LUNs are allocated, run commands so system can recognize them. </p>
+<table bgcolor=cccccc><tr><td><pre>
+# devfsadm
+# vxdctl enable
+</pre></td></tr></table>
+
+<br>Then use <a href="../scripting/solaris_san_lun_info.html" target="_blank"> script san_sol_info.sh </a> to list SAN LUNs or use one line command (note about ignoring channels 5/6)</br><br>
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>luxadm probe | grep Logical | grep -v /dev/rdsk/c6 | grep -v /dev/rdsk/c5  |awk -F: '{print $2}'</b>
+
+/dev/rdsk/c4t20110002AC0086D2d2s2
+....
+/dev/rdsk/c4t20110002AC0086D2d29s2
+</pre></td></tr></table>
+
+<br>Or the example in the <b>sh</b> shell
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>for i in `luxadm probe | grep Logical | grep -v /dev/rdsk/c6 | grep -v /dev/rdsk/c5 | awk -F: '{print $2}'`</b>
+&gt; do
+&gt; echo $i ": \c" ; luxadm -v display $i | grep capacity | awk -F: '{print $2}'
+&gt; done
+/dev/rdsk/c4t20110002AC0086D2d2s2 :     16384.000 MBytes
+....
+/dev/rdsk/c4t20110002AC0086D2d28s2 :    524288.000 MBytes
+</pre></td></tr></table>
+
+<h3><font color=red> Prepare LUNs for Veritas use </font> </h3>
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b> /etc/vx/bin/vxdisksetup -f -i c4t20110002AC0086D2d29 </b>
+VxVM vxdisksetup ERROR V-5-2-43 c4t20110002AC0086D2d29: Invalid disk device for vxdisksetup
+</pre></td></tr></table>
+<br>
+If you see above error, format/label disk with Solaris command "format" (this may not be necessary all the time). 
+If vxdisksetup still doesn't work, try below command: 
+
+<table bgcolor=cccccc><tr><td><pre>
+# cat format.cmd
+label
+quit
+
+# foreach i (`cat newluns`)
+ foreach? echo --- formating $i
+ foreach? format -f format.cmd $i
+ foreach? end
+</pre></td></tr></table>
+
+<br>
+<table bgcolor=cccccc><tr><td><pre>
+# <b> vxdisk -f init c4t20110002AC0086D2d29 </b>
+</pre></td></tr></table>
+
+<br>So basically, if you have all new LUNs in file "newluns" you can prepare them for Veritas use with: 
+
+<table bgcolor=cccccc><tr><td><pre>
+# foreach i (`cat newluns`)
+ foreach? echo --- Preparing $i for Veritas use -----
+ foreach? /etc/vx/bin/vxdisksetup -f -i $i
+ foreach? vxdisk -f init $i
+ foreach? end
+</pre></td></tr></table>
+
+<h3><font color=red>  Create Veritas Disk Group </font></h3>
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b> vxdg init dgtest dgtest_disk001=c4t20110002AC0086D2d29 </b>
+
+# <b> vxdg list </b>
+NAME         STATE           ID
+dgtest       enabled,cds          1389999403.91.sap05.austin.hp.com
+</pre></td></tr></table>
+
+<br>To <u> add </u> additional disk to DG:
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b> vxdg -g &lt;dg&gt; adddisk &lt;dg&gt;_disk002=c4t201100xxxxxxxxxxxdx </b>
+</pre></td></tr></table>
+
+<br>To remove disk from DG (example from sap05):
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b> vxdg -g dg10cl1 rmdisk dg10cl1_disk001 </b>
+VxVM vxdg ERROR V-5-1-16414 Disk dg10cl1_disk001 is used by one or more subdisks which are pending to be reclaimed.
+ Use "vxdisk reclaim 3pardata0_0_6" to reclaim space used by these subdisks, and retry "vxdg rmdisk" command.
+ Note: reclamation is irreversible.
+</pre></td></tr></table>
+
+<br> Okay, this is something not seen on HP-UX, but this is Solaris. 
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>vxdisk reclaim 3pardata0_0_6 </b>
+Disk 3pardata0_0_6 : Done.
+</pre></td></tr></table>
+
+<br>Now remove disk command works:
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b> vxdg -g dg10cl1 rmdisk dg10cl1_disk001 </b>
+</pre></td></tr></table>
+
+<h3><font color=red> Create Veritas logical volume </font> </h3>
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b> vxassist -g dgtest make lvol1 16000m </b>
+
+# <b> vxprint -hrt </b>
+Disk group: dgtest
+
+DG NAME         NCONFIG      NLOG     MINORS   GROUP-ID
+ST NAME         STATE        DM_CNT   SPARE_CNT         APPVOL_CNT
+DM NAME         DEVICE       TYPE     PRIVLEN  PUBLEN   STATE
+RV NAME         RLINK_CNT    KSTATE   STATE    PRIMARY  DATAVOLS  SRL
+RL NAME         RVG          KSTATE   STATE    REM_HOST REM_DG    REM_RLNK
+CO NAME         CACHEVOL     KSTATE   STATE
+VT NAME         RVG          KSTATE   STATE    NVOLUME
+V  NAME         RVG/VSET/CO  KSTATE   STATE    LENGTH   READPOL   PREFPLEX UTYPE
+PL NAME         VOLUME       KSTATE   STATE    LENGTH   LAYOUT    NCOL/WID MODE
+SD NAME         PLEX         DISK     DISKOFFS LENGTH   [COL/]OFF DEVICE   MODE
+SV NAME         PLEX         VOLNAME  NVOLLAYR LENGTH   [COL/]OFF AM/NM    MODE
+SC NAME         PLEX         CACHE    DISKOFFS LENGTH   [COL/]OFF DEVICE   MODE
+DC NAME         PARENTVOL    LOGVOL
+SP NAME         SNAPVOL      DCO
+EX NAME         ASSOC        VC                       PERMS    MODE     STATE
+SR NAME         KSTATE
+
+dg dgtest       default      default  28000    1389999403.91.sap05.austin.hp.com
+
+dm dgtest_disk001 3pardata0_0_27 auto 65536    33483648 -
+
+v  lvol1        -            ENABLED  ACTIVE   16384    SELECT    -        fsgen
+pl lvol1-01     lvol1        ENABLED  ACTIVE   16384    CONCAT    -        RW
+sd dgtest_disk001-01 lvol1-01 dgtest_disk001 0 16384    0         3pardata0_0_27 ENA
+</pre></td></tr></table>
+
+<h3><font color=red> Create Veritas file system </font> </h3>
+
+<table bgcolor=cccccc><tr><td><pre>
+#  <b> mkfs -F vxfs -o bsize=8192,largefiles /dev/vx/rdsk/dgtest/lvol1 </b>
+    version 9 layout
+    32768000 sectors, 2048000 blocks of size 8192, log size 2048 blocks
+    rcq size 128 blocks
+    largefiles supported
+</pre></td></tr></table>
+
+<br>Add line to /etc/vfstab file and mount file system.
+
+<table bgcolor=cccccc><tr><td><pre>
+# dgtest
+/dev/vx/dsk/dgtest/lvol1 /dev/vx/rdsk/dgtest/lvol1 /dgtest-growing vxfs 2 yes largefiles
+</pre></td></tr></table>
+
+
+<h3><font color=red> Resizing (mostly growing) existing LVOL </font> </h3>
+
+For example, to add 50G to lvol, execute (the file system grows automatically)
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b> /opt/VRTS/bin/vxresize -g &lt;dg_name> &lt;lvol_name> +50G </b>
+</pre></td></tr></table>
+
+<br> Or to resize to desired size execute:
+<table bgcolor=cccccc><tr><td><pre>
+# <b> /opt/VRTS/bin/vxresize -g &lt;dg_name&gt; &lt;lvol_name> &lt;desired_size>&lt;M|G> </b>
+</pre></td></tr></table>
+
+<br> The command to show max size of new volume to be created in a DG
+<table bgcolor=cccccc><tr><td><pre>
+# <b> vxassist -g dg# maxsize </b>
+</pre></td></tr></table>
+
+<br> The command to show max grow of lvol in DG
+<table bgcolor=cccccc><tr><td><pre>
+# <b> vxassist -g dg# maxgrow lvol# </b>
+</pre></td></tr></table>
+
+<h3><font color=red> Mirroring LVOL to new LUNs and releasing old LUNs  </font> </h3>
+
+Sometimes it's needed to mirror LVOLs to new LUNs, and release old ones. 
+The most common situations is because some old stripes are created with too many number of columns, I've seen 18 or 33. 
+Better practice is to have stripe with ncol=2 or 4 (number of new LUNs is the one that can be divided by 4)
+<br>
+Once new LUNs are added to a DG, start mirroring (in background with -b)
+<table bgcolor=cccccc><tr><td><pre>
+# <b> vxassist -b -g &lt;dg_name> mirror &lt;lvol_name> layout=stripe stripeunit=128k nstripe=4 alloc=&lt;disk1>,&lt;disk2>,&lt;etc> </b>
+</pre></td></tr></table>
+
+<br>Use vxtask to monitor progress of mirroring:
+<table bgcolor=cccccc><tr><td><pre>
+# vxtask list
+</pre></td></tr></table>
+
+<br> Also use "<b> vxprint -g &lt;dg> -hrt </b>" to make sure mirroring is done when you see all plexes are active.
+
+<br>Once mirroring is done on all LVOLs, dissociate (dis) and remove (rm) old plexes:
+<table bgcolor=cccccc><tr><td><pre>
+# <b> vxplex -g &lt;dg_name> -o rm dis &lt;plex_name> </b>
+</pre></td></tr></table>
+
+<br>Then remove disks from DG
+<table bgcolor=cccccc><tr><td><pre>
+# <b> vxdg -g &lt;dg_name> rmdisk &lt;disk_name> </b>
+</pre></td></tr></table>
+
+<br>Initialize disk again and it's now ready to be returned to Storage Team:
+<table bgcolor=cccccc><tr><td><pre>
+# <b> /opt/VRTS/bin/vxdisksetup -i &lt;disk_name> </b>
+</pre></td></tr></table>
+
+
+
+<h3><font color=red> Adding SWAP </font> </h3>
+
+<u> Create a Veritas disk group </u>
+<br><br>
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b> vxdg init dgswap dgswap_disk001=c4t20110002AC0086D2d4 </b>
+
+# vxdg list
+NAME         STATE           ID
+dgtest       enabled,cds          1390002309.94.sap05.austin.hp.com
+dgswap       enabled,cds          1390003875.96.sap05.austin.hp.com
+
+# swap -l
+swapfile             dev  swaplo blocks   free
+/dev/zvol/dsk/rpool/swap 256,1      16 67108848 67108848
+
+# swap -s
+total: 135976k bytes allocated + 25776k reserved = 161752k used, 88976288k available
+</pre></td></tr></table>
+
+<br>
+<u> Create logical volume </u>
+<br><br>
+<table bgcolor=cccccc><tr><td><pre>
+# <b> vxassist -g dgswap make lvol1 32000m </b>
+# <b> vxprint -g dgswap -hrt </b>
+</pre></td></tr></table>
+
+<br>
+<u> Add swap </u>
+<br><br>
+
+<table bgcolor=cccccc><tr><td><pre>
+# swap -a /dev/vx/dsk/dgswap/lvol1
+
+# swap -s
+total: 136816k bytes allocated + 25736k reserved = 162552k used, 121742560k available
+
+# swap -l
+swapfile             dev  swaplo blocks   free
+/dev/zvol/dsk/rpool/swap 256,1      16 67108848 67108848
+/dev/vx/dsk/dgswap/lvol1 349,25000     16 65535984 65535984
+</pre></td></tr></table>
+
+<br>
+<u> Add to /etc/vfstab </u>
+<br><br>
+
+<table bgcolor=cccccc><tr><td><pre>
+# dgswap
+/dev/vx/dsk/dgswap/lvol1  -   -    swap    -    no      -
+</pre></td></tr></table>
+
+
+<br> <a href="/index.htm"> Back to the main page </a><br><br>
+
+</body>
+</html>
+
+
+

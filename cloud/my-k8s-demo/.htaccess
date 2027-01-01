@@ -1,0 +1,4 @@
+# list directories
+Options +Indexes
+# show full name of file
+IndexOptions NameWidth=*

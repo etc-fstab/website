@@ -1,0 +1,79 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux solaris zones  storages jbod development">
+<meta name="keywords" content="zones, states, solaris zone, unix, solaris, linux, system, administration">
+<title> States of non-global zones  </title>
+</head>
+
+
+<body>
+
+<br><br><a href="/index.htm"> Back to the main page </a><br>
+
+
+<h3><font color=blue>  State on non-global zones </font></h3>
+
+Sometimes you get lost with state of non-global zones and what applicable command you can use for specific state, 
+so I guess the table below can help .... <br><br>
+Note: run these commands from global zone. <br><br>
+
+ 
+<table cols=3 border="1">
+
+<tr align=center bgcolor=black> 
+<td><u><b> <font color=00cc00> States of non-global Zone </font></b></u></td>
+<td> <u><b> <font color=00cc00> Description </font></b></u></td> 
+<td> <u><b> <font color=00cc00> Applicable commands </font></b></u></td>
+</tr>
+
+
+<tr  bgcolor=yellow> 
+<td>Configured </td>
+<td>The Zone's configuration is complete and committed to stable storage. 
+But elements at environment that must be specified after initial boot are not yet present. </td>
+<td> <i> zonecfg -z zone_name verify <br> zonecfg -z zone_name commit <br> zonecfg -z zone_name delete <br>
+     zoneadm -z zone_name attach <br> zoneadm -z zone_name verify <br> zoneadm -z zone_name install <br>
+     zoneadm -z zone_name clone  </i></td>  
+</tr>
+
+<tr bgcolor=cc9966> 
+<td> Incomplete </td> 
+<td>State during installation or uninstallation process. </td>
+<td> <i> zoneadm -z zone_name uninstall </i></td>
+</tr>
+
+<tr bgcolor=6666ff> 
+<td > Installed </td> 
+<td>The zone's configuration is installed on system. Packages are installed under zone's root path.
+Zone has no associated virtual platform. </td>
+<td><i> zoneadm -z zone_name ready <br> zoneadm -z zone_name boot <br> zoneadm -z zone_name uninstall <br>
+       zoneadm -z zone_name move path <br> zoneadm -z zone_name detach </i><td>
+</tr>
+
+<tr bgcolor=ccff66> 
+<td> Ready </td>
+<td> The virtual platform is established. The kernel creates "zsched" process, network interface is ready,
+file systems are mounted and devices configured. Zone has unique ID. But processes are not started. </td>
+<td> <i> zoneadm -z zone_name boot <br> zoneadm halt </i> </td>
+</tr>
+
+<tr bgcolor=00cc00> 
+<td> Running </td> 
+<td> Processes are running </td> 
+<td> <i> zlogin zone_name <br> zoneadm -z zone_name reboot <br> zoneadm -z zone_name halt </i></td>
+</tr>
+
+<tr bgcolor=red>
+<td> Shutting down and Down </td>
+<td> Transitional state while zone is being halted </td>
+<td> NA </td>
+</tr>
+
+</table>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>

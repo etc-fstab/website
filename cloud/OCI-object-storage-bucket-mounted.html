@@ -1,0 +1,132 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux ">
+<meta name="keywords" content="script, oracle, OCI, aws, s3fs, object storage, bucker, fuse">
+<title> Mounting OCI Object Storage Bucket as File System </title>
+</head>
+
+
+<body>
+
+<br><a href="/index.htm"> Back to the main page </a><br>
+
+<h1> Mounting OCI Object Storage Bucket as File System </h1>
+
+<ul>
+<li><a href='#intro'> Intro </a></li>
+<li><a href='#create-bucket'> Create OCI object storage bucket </a></li>
+<li><a href='#s3fs'> Install s3fs on OL7 </a></li>
+<li><a href='#cred'> Configure credentials </a></li>
+<li><a href='#mount'> Mount file system </a></li>
+<li><a href='#usage'> Usage </a></li>
+<li><a href='#limit'> Limitations </a></li>
+</ul>
+
+<h1 id="intro"> Intro </h1>
+
+This has been tested on Oracle Linux 7. <br>
+It's done using s3fs-fuse, that allows OL to mount OCI (Oracle Cloud Infrastructure) bucket via FUSE. 
+The FUSE allows implementation of fully functional filesystem in a userspace program.
+
+<h1 id="create-bucket"> Create OCI object storage bucket </h1>
+
+For example, via OCI console, make standard one, named bucket2fs. <br><br>
+
+<img src="create-bucket.png">
+
+<br><br>And upload some file. <br><br>
+
+<img src="upload-object.png">
+
+<h1 id="s3fs">  Install s3fs on OL7  </h1>
+
+Install this on a system that will mount a bucket. 
+<pre>
+<p style="border:1px;  border-style:solid; padding: 1em">
+yum install https://dl.fedoraproject.org/pub/epel/7/x86_64/Packages/s/s3fs-fuse-1.85-1.el7.x86_64.rpm
+</p></pre>
+
+<h1 id="cred"> Configure credentials </h1>
+
+The system mounts bucket using credentials. Same credential file can be used on multiple systems. 
+<br><br>
+
+Generate secret key: 
+In OCI console - User Settings - Click Customer Secret Keys - click Generate Secret Key. 
+Give name, for example s3fs-mount  
+
+<br><br>
+Copy and save the secret key because it won't be shown again. 
+The S3 credentials are created by using an access key and the secret key. The access key is displayed in the Customer Secret Keys area of the Console.
+<br>
+Save credentials in OL7, in the file /root/.s3fs-password   (root:root 600), file example:
+
+<pre>
+<p style="border:1px;  border-style:solid; padding: 1em">
+# access-key:secret-key
+16ca909a8889c8d0c5da6dxxxxxxcb696d980f4a:HzkbW8wSA4Aoxxxxxxbhb715wxqZHUUZZZ6twikcu3Q=
+</p></pre>
+
+
+<h1 id="mount"> Mount file system </h1>
+
+For example, create /u01 and mount object storage bucket.  
+Since this is OCI object storage, options in below commands are mandatory (in case of AWS, they can be omitted).
+<br>
+Note that URL is <b> https://&lt;tenancy&gt;.compat.objectstorage.&lt;region&gt;.oraclecloud.com </b>
+
+
+<pre>
+<p style="border:1px;  border-style:solid; padding: 1em">
+# s3fs bucket2fs /u01 -o passwd_file=/root/.s3fs-password -o url=https://&lt;my-tenancy&gt;.compat.objectstorage.&lt;my-region&gt;.oraclecloud.com/ -o nomultipart -o use_path_request_style
+ 
+# ls -la /u01
+total 864261
+drwx------   1 root root         0 Dec 31  1969 .
+dr-xr-xr-x. 32 root root      4096 Aug 15 15:05 ..
+-rw-r-----   1 root root 884998144 Aug 15 14:25 OVS-3.4.4-1709.iso
+ 
+# mount | grep /u01
+s3fs on /u01 type fuse.s3fs (rw,nosuid,nodev,relatime,user_id=0,group_id=0)
+</p></pre>
+
+If you want mount to be persistent over reboot, better adding the line in /etc/fstab
+
+<pre>
+<p style="border:1px;  border-style:solid; padding: 1em">
+#s3fs
+bucket2fs /u01 fuse.s3fs nomultipart,use_path_request_style,passwd_file=/root/.s3fs-password,url=https://&lt;my-tenancy&gt;.compat.objectstorage.&lt;my-region&gt;.oraclecloud.com/
+</p></pre>
+
+This can be done on any systems that mount a bucket. 
+
+<h1 id="usage"> Usage </h1>
+
+OCI object storage can be of two types: 
+frequently accessed "hot" storage (Object storage), and less frequently accessed "cold" storage (Archive storage). 
+There is potential of on premises system to mount and use it, instead of NFS share, or additional local or iSCSI disks. 
+
+<ul>
+<li> Use Object Storage for data to which you need fast, immediate, and frequent access, examples can be backup, logs, repositories. </li>
+<li> Use Archive Storage for data to which you seldom or rarely access, but that must be retained and preserved for long periods of time. </li>
+</ul>
+
+<h1 id="limit"> Limitations  </h1>
+
+Some of them are:
+<ul>
+<li> no hard links </li>
+<li> concern about coordination between multiple clients mounting the same bucket, 
+     although vi of a file in one client creates swap file, hence other clients are prevented of editing same file.  </li>
+</ul>
+
+<br><a href="/index.htm"> Back to the main page </a><br>
+
+
+
+
+</body>
+</html>
+
+

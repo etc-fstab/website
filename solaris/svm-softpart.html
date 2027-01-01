@@ -1,0 +1,146 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux solaris svm soft partition server storages jbod development">
+<meta name="keywords" content="solaris volume manager, soft partition, unix, solaris, linux, system, administration">
+<title> SVM - soft partition   </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> SVM - soft partition </font></h2>
+<pre>
+If you need to divide disk/volume in more than 8 partitions, this is what you need to use. 
+
+For best practices, place soft partition directly above disk slice or on top of mirror/stripe/raid5 volume (volume built from slices). Avoid other combinations. 
+
+Each soft partition can be separate file system. Say you have 100 users, so you create 100 soft partitions over RAID1/5 volume and each user has home directory on separate FS. 
+
+<u>Example 1:</u> 
+
+Creating soft partition from whole disk size 16G.
+
+<b>-p</b> = soft partition is specified.  
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>metainit d10 -p c1t1d0s2 16g</b>
+d10: Soft Partition is setup
+</pre></td></tr></table>
+<table bgcolor=cccccc><tr><td><pre>
+# <b>metastat d10</b>
+d10: Soft Partition
+    Device: c1t1d0s2
+    State: Okay
+    Size: 33554432 blocks (16 GB)
+        Device     Start Block  Dbase Reloc
+        c1t1d0s2       3636     No    No
+
+        Extent              Start Block              Block count
+             0                     3637                 33554432
+Device Relocation Information:
+Device   Reloc  Device ID
+c1t1d0   No     -
+</pre></td></tr></table>
+<table bgcolor=cccccc><tr><td><pre>
+# <b>metastat -p</b>
+d10 -p c1t1d0s2 -o 3637 -b 33554432
+</pre></td></tr></table>
+Create new FS
+<table bgcolor=cccccc><tr><td><pre>
+# <b>newfs -v /dev/md/rdsk/d10</b>
+</pre></td></tr></table>
+Mount FS
+Add line in /etc/vfstab
+<table bgcolor=cccccc><tr><td><pre>
+/dev/md/dsk/d10         /dev/md/rdsk/d10        /.1     ufs     2       yes     -
+</pre></td></tr></table>
+# <b>mount /.1</b>
+
+Check the FS
+<table bgcolor=cccccc><tr><td><pre>
+# df -h /.1
+Filesystem             size   used  avail capacity  Mounted on
+/dev/md/dsk/d10         16G    16M    16G     1%    /.1
+</pre></td></tr></table>
+
+<u>Example 2:</u>
+
+Create 11 soft partitions on disk (you can have max of 8 traditional partitions). 
+<table bgcolor=cccccc><tr><td><pre>
+# foreach i ( 1 2 3 4 5 6 7 8 9 10 11 )
+foreach? <b>metainit d${i}0 -p c1t1d0s2 1g</b>
+foreach? end
+</pre></td></tr></table>
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>metastat -p</b>
+d110 -p c1t1d0s2 -o 20975167 -b 2097152
+d100 -p c1t1d0s2 -o 18878014 -b 2097152
+d90 -p c1t1d0s2 -o 16780861 -b 2097152
+d80 -p c1t1d0s2 -o 14683708 -b 2097152
+d70 -p c1t1d0s2 -o 12586555 -b 2097152
+d60 -p c1t1d0s2 -o 10489402 -b 2097152
+d50 -p c1t1d0s2 -o 8392249 -b 2097152
+d40 -p c1t1d0s2 -o 6295096 -b 2097152
+d30 -p c1t1d0s2 -o 4197943 -b 2097152
+d20 -p c1t1d0s2 -o 2100790 -b 2097152
+d10 -p c1t1d0s2 -o 3637 -b 2097152
+</pre></td></tr></table>
+	Create new FS(s)
+<table bgcolor=cccccc><tr><td><pre>
+# foreach i ( 1 2 3 4 5 6 7 8 9 10 11 )
+foreach? <b>newfs /dev/md/rdsk/d${i}0</b>
+foreach? end
+</pre></td></tr></table>
+	Mount new FS(s) - update /etc/vfstab file
+<table bgcolor=cccccc><tr><td><pre>
+# foreach i ( 1 2 3 4 5 6 7 8 9 10 11 )
+foreach? <b>echo "/dev/md/dsk/d${i}0 /dev/md/rdsk/d${i}0 /.${i} ufs 2 yes - " >> /etc/vfstab</b>
+foreach? end
+</pre></td></tr></table>
+# mountall
+
+Let's say you want to add 2G to soft partition (has 1G).
+<table bgcolor=cccccc><tr><td><pre>
+# <b>metattach d110 2g</b>
+d110: Soft Partition has been grown
+</pre></td></tr></table>
+You can see now that soft partition has 3g. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>metastat d110</b>
+d110: Soft Partition
+    Device: c1t1d0s2
+    State: Okay
+    Size: 6291456 blocks <font color=red>(<b>3.0 GB</b>)</font>
+        Device     Start Block  Dbase Reloc
+        c1t1d0s2       3636     No    No
+</pre></td></tr></table>
+But FS is still 1G and you need to make it grow. 
+<table bgcolor=cccccc><tr><td><pre>
+#df -h /.11
+Filesystem             size   used  avail capacity  Mounted on
+/dev/md/dsk/d110       <font color=red>962M</font>   1.0M   904M     1%    /.11
+</pre></td></tr></table>
+Use command: 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>growfs -M /.11 /dev/md/rdsk/d110</b>
+</pre></td></tr></table>
+As you can see, soft partition has to be mounted when you do this. 
+
+You are good to go now. All data is still there on FS /.11
+<table bgcolor=cccccc><tr><td><pre>
+# df -h /.11
+Filesystem             size   used  avail capacity  Mounted on
+/dev/md/dsk/d110       <font color=red>2.8G</font>   3.0M   2.8G     1%    /.11
+</pre></td></tr></table>
+</pre>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>

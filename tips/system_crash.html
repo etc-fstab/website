@@ -1,0 +1,89 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="system crash, unix, solaris, linux, system, administration">
+<title> Managing system crash </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> Managing Solaris system crash </font></h2>
+
+<h3>Why I want to do this </h3>
+
+<p>Because when a system crashes you want to have saved crash dump file in order to troubleshoot an issue.</p>
+
+What can happen - see below: 
+
+<ul>
+<li> Hardware, I/O and software problem can cause system to crash  </li>
+<li> System crashes and display errors on the console   </li>
+<li> Copy of physical memory is written to the dump device  </li>
+<li> The system reboots automatically  </li>
+<li> When system reboots, command <i> savecore </i> runs and retreive data from dump device  </li>
+	<ul>
+	<li> Note 1: You can get crash dump of live running system with command: <i> savecore -L </i> </li>
+	<li> Note 2: This will require dedicated dump device , you cannot use swap  </li>
+	</ul>
+<li> The saved crash dump is written to 'savecore' directory  </li>
+<li> Written files are unix.X and vmcore.X and X is dump sequence number  </li>
+<li> Be careful - don't confuse crash dump files with 'core' files which occures when application terminates abnormally.  </li>
+<li> By default, crah dump files are saved in /var/crash/hostname directory  (can be changed, see later ...) </li>
+</ul>
+
+<h3>How to manage system crash dump </h3>
+
+Use the command <i> dumpadm </i> to configure (make sure service <i> svc:/system/dumpadm:default </i> is enabled):
+
+<ul>
+	<li> dump content </li>
+	<li> dump device </li>
+		<ul>
+		<li> This stores dump data temporarilly as system crashes.  
+		     If it is not swap, <i> savecore </i> runs in the background, which speeds up boot process. 
+		</ul>
+	<li> directory where crash dump files are saved  </li>
+</ul>
+
+Note: I've been seeing people use swap as dump device. 
+In such setup, the swap is under control of SVM and this is recommended. 
+But in this case, Sun documentation advises to keep dump device separate.  <br> <br>
+
+
+Syntax - see man page for details  <br> <br>
+
+<i> dumpadm -c content -d dump_device -m min_free_disk_space -n -s savecore_dir </i>  <br> <br>
+
+-c = kernel | all |curproc <br>
+-d = must be block device, like /dev/dsk/c1t0d0s4 <br>
+-m = something like 100m <br>
+-n = don't run 'savecore' when system reboots <br>
+-s = specify alternate dir for storing crash dump file, the default is /var/crash/hostname  <br>
+
+
+<h3>What now after having crash dump ?</h3>
+
+I guess you'll send to support provider, or you can examine yourself using 'mdb' tool, something like: <br><br>
+
+<i> mdb -k unix.0 </i> <br><br>
+
+> ::status <br>
+
+... see some output  (note: 2 x : before status) <br>
+
+>::system  <br>
+
+... see some output  <br>
+
+exit with Ctrl+D  <br>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>

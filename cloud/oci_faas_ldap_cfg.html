@@ -1,0 +1,279 @@
+<html>
+          
+<head>
+<meta name="description" content="oracle cloud unix linux ldap python fn faas oci hotwrap fdk fdk-python">
+<meta name="keywords" content="oracle cloud unix linux ldap python fn faas oci hotwrap fdk fdk-python">
+<title> LDAP configuration on OCI compute using FaaS  </title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h1> LDAP configuration on OCI compute using FaaS  </h1>
+<ul>
+<li><a href='#intro'> Intro </a></li>
+<li><a href='#ocir'> OCIR (OCI Registry) </a></li>
+<li><a href='#app'> Application </a></li>
+<li><a href='#fn-hotwrap'> fn-hotwrap  </a></li>
+   <ul class='toc-indentation'>
+     <li><a href='#build'> Build function </a></li>
+     <li><a href='#deploy'> Deploy function </a></li>
+     <li><a href='#invoke'> Invoke function </a></li>
+   </ul>
+<li><a href='#fn-python'> fn-python  </a></li>
+   <ul class='toc-indentation'>
+     <li><a href='#build'> Build function </a></li>
+     <li><a href='#deploy'> Deploy function </a></li>
+     <li><a href='#invoke'> Invoke function </a></li>
+   </ul>
+<li><a href='#github'> Github location </a></li>
+</ul>
+
+<h2 id='intro'> Intro </h2> 
+
+Oracle Functions is Functions-as-a-Service (FaaS) platform, powered by the Fn Project.
+Functions are "container-native", each function (your code in one of supported languages, like Java, Python, Node, Go, and Ruby) is a self-contained Docker image, stored in OCIR Docker Registry.
+
+<h2 id='ocir'> OCIR (OCI Registry) </h2> 
+
+Docker images containing a function code are stored in the OCIR. 
+A function uses an image to run a container and performs a work. 
+
+<h2 id='app'> Application </h2> 
+
+An application is a logical grouping of functions. 
+To create an application (written circa June 2020): Solution and Platforms - Developer Services - Functions - Create Application.
+<br>  <br>
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;">
+<img src="faas-app.JPG">
+</td></tr></tbody></table>
+
+Let's login to Object storage. 
+
+<h2 id='fn-hotwrap'> fn-hotwrap </h2>
+
+This example doesn't use supported languages (Java, Python, Node, Go, and Ruby), but HotWrap tool (see github.com/fnproject/hotwrap), 
+that creates a function based on traditional Linux commands or shell script.
+
+<ul>
+ <li> In OCI shell, create working location, like /home/zarko/fn/ldap_hotwrap </li>
+ <li> Create your code, in this case there is the shell scripts ldap_config.sh (LDAP configuration), and public key for opc user (id_rsa-opc) </li>
+ <li> Create func.yaml (metadata definition file, to describe function) </li>
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+# schema version determines supported fields
+schema_version: 20180708
+# name matches directory name containing the code
+name: ldap-hotwrap
+version: 0.0.1
+# 2min for function execution
+timeout: 120
+</pre></td></tr></tbody></table>
+
+ <li> Create Dockerfile (ENV COMPUTE is hard-coded, so this is one time use fn, it has to be re-built for each host)</li>
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+FROM docker.io/oraclelinux:7
+ 
+# Install hotwrap binary in the container
+COPY --from=fnproject/hotwrap:latest  /hotwrap /hotwrap
+ 
+# Function runs by fn user (uid 1000), it has to be created
+# RUN commit changes into new image during build time
+RUN groupadd --gid 1000 fn && \
+     adduser --uid 1000 --gid fn -d /home/fn fn && \
+     mkdir -p /home/fn/.ssh && chown -R fn:fn /home/fn/.ssh && chmod 700 /home/fn/.ssh
+COPY id_rsa-opc /home/fn/.ssh/id_rsa-opc
+RUN chown fn:fn /home/fn/.ssh/id_rsa-opc && chmod 400 /home/fn/.ssh/id_rsa-opc
+COPY ldap_config.sh /ldap_config.sh
+ 
+# hard-coded OCI compute name
+ENV COMPUTE &lt;oci-compute-name&gt;
+RUN echo $COMPUTE > /compute.txt
+ 
+# CMD defines argument for ENTRYPOINT
+CMD "/bin/scp -i /home/fn/.ssh/id_rsa-opc -o \"StrictHostKeyChecking no\" /ldap_config.sh opc@`echo $COMPUTE`:/tmp && /bin/ssh -i /home/fn/.ssh/id_rsa-opc -o \"StrictHostKeyChecking no\" opc@`echo $COMPUTE` \"sudo /tmp/ldap_config.sh\" "
+# Defines what to executes during container runtime
+ENTRYPOINT ["/hotwrap"]
+</pre></td></tr></tbody></table>
+
+
+<h3 id='build'> Build function </h3>
+
+In OCI console shell, build the function, with verbose (or DEBUG=1 in front of fn): 
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+fn -v build
+</pre></td></tr></tbody></table>
+
+<h3 id='deploy'> Deploy function </h3>
+
+This creates a function (function name is same as directory name) within application (ldap-app), 
+and pushes Docker image into OCIR.
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+Syntax:
+<b> fn -v deploy --app &lt;application-name&gt; </b>
+Ex:
+<b> fn -v deploy --app ldap-app </b>
+</pre></td></tr></tbody></table>
+
+Check OCI console web interface to see a function, and check OCI to see repo with image you just created/deployed.
+
+<h3 id='invoke'> Invoke function </h3>
+
+The function can be invoked from OCI shell (if app and compute are in same VCN subnet) or on-prem host (requirement is to have proper ~/.oci/config).
+
+<ul>
+ <li> Using oci command, need to know function ocid</li>
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+oci fn function invoke \
+--function-id ocid1.fnfunc.oc1.iad.aaaa-shortened-wdka \
+--file "-" --body ""
+</pre></td></tr></tbody></table>
+
+ <li> Using fn command from OCI console shell or on-prem host (need to install fn with: <i> curl -LSs https://raw.githubusercontent.com/fnproject/cli/master/install | sh </i>) </li>
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+Syntax:
+<b> fn -v invoke &lt;application-name&gt; &ltfunction-name&gt; </b>
+Ex:
+<b> fn -v invoke ldap-app ldap-hotwrap </b>
+</pre></td></tr></tbody></table>
+</ul>
+That's it, function metrics read the ldap configuration takes about 40 sec. Now SSH to compute with you ldap account. 
+
+
+<h2 id='fn-python'> fn-python </h2>
+
+The python FDK lets you write functions in python 3.6/3.7 (visit fdk-python on GitHub ).
+To build function, create working directory named as function. The files we have are: 
+<ul>  
+ <li> id_rsa-opc  (opc user private key)
+ <li> ldap_config.sh (script to configure LDAP)
+ <li> requirements.txt (contains list of modules to be installed via pip3, here it's only "fdk>=0.1.16")
+ <li> Dockerfile
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+FROM oraclelinux:8
+ 
+RUN groupadd --gid 1000 fn && \
+    adduser --uid 1000 --gid fn -d /home/fn fn && \
+    mkdir -p /home/fn/.ssh && chown -R fn:fn /home/fn/.ssh && chmod 700 /home/fn/.ssh
+ 
+WORKDIR /function
+ADD requirements.txt /function/
+ADD id_rsa-opc /home/fn/.ssh
+ 
+RUN yum -y install python36 && pip3 install --no-cache --no-cache-dir -r requirements.txt && \
+     rm -fr ~/.cache/pip /tmp* requirements.txt func.yaml Dockerfile .venv && \
+     chown fn:fn /home/fn/.ssh/id_rsa-opc && chmod 400 /home/fn/.ssh/id_rsa-opc
+ 
+ADD . /function/
+RUN rm -fr /function/.pip_cache
+ 
+ENTRYPOINT ["/usr/local/bin/fdk", "/function/func.py", "handler"]
+</pre></td></tr></tbody></table>
+
+ <li> func.py (my code)
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+import os
+import sys
+import io
+import json
+from fdk import response
+ 
+def handler(ctx, data: io.BytesIO=None):
+    """
+    input is '{"compute" : "some oci compute"}', invoke function as:
+    $ echo -n '{"ocicompute" : "some-oci-compute-fqdn"}' | fn -v invoke ldap-app fn-python
+    """
+    body = json.loads(data.getvalue())
+    ocicompute = body["ocicompute"]
+    resp = ldap_cfg(ocicompute)
+    return response.Response(
+        ctx,
+        response_data=json.dumps(resp),
+        headers={"Content-Type": "application/json"}
+    )
+ 
+# ----- my code
+def ldap_cfg(ocicompute):
+ 
+    opc_public_key="/home/fn/.ssh/id_rsa-opc"
+    try:
+        os.system('ssh -i %s -o "StrictHostKeyChecking no" opc@%s "sudo bash -s" < /function/ldap_config.sh >/dev/null' % (opc_public_key, ocicompute))
+    except Exception as err:   # general exception
+        sys.exit("Error: {0}".format(err))
+     
+    resp = ("LDAP is configured on " + ocicompute)
+    return resp
+</pre></td></tr></tbody></table>
+
+ <li> func.yaml (metadata definition file, describing function)
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+schema_version: 20180708
+name: fn-python
+version: 0.0.1
+runtime: python
+entrypoint: /usr/local/bin/fdk /function/func.py handler
+memory: 256
+timeout: 120
+</pre></td></tr></tbody></table>
+
+</li>
+</ul>
+
+<h3 id='build'> Build function </h3>
+
+fn -v build
+
+<h3 id='deploy'> Deploy function </h3>
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+Syntax:
+fn -v deploy &lt;application-name&gt;
+ 
+Example:
+fn -v deploy --app ldap-app
+</pre></td></tr></tbody></table>
+
+<h3 id='invoke'> Invoke function </h3>
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+Syntax:
+$ echo -n '{"ocicompute" : "some-oci-compute-name"}' | fn -v invoke &lt;applicattion-name&gt; &lt;function-name&gt;
+ 
+Ex:
+$ echo -n '{"ocicompute" : "instance-20200706-2139.devops.tenancylhr.oraclevcn.com"}' | fn -v invoke ldap-app fn-python
+</pre></td></tr></tbody></table>
+
+Now SSH to compute with you ldap account. 
+
+<h2 id='github'> GitHub location </h2> 
+
+<a href="https://github.com/etc-fstab/oci_faas", target="_blank"> <img src="github.JPG"> </a>
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+
+</body>
+</html>
+

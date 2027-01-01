@@ -1,0 +1,252 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux ufs dump restore server storages jbod development">
+<meta name="keywords" content="ufsdump, ufs, dump, restore, monitor, troubleshooting, network, performance, unix, solaris, linux">
+<title>  UFS dump and restore </title>
+</head>
+
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> UFS dump and restore</i></font></h2>
+
+<h3> Backing UFS file system </h3>
+<pre>
+A UFS file system can be backed up using command <b>ufsdump</b>. 
+
+Note that you should use it on unmounted or read-only FS. 
+Even better, you can first create snapshot of FS (read only copy of FS) and use ufsdump on snapshot. 
+
+Check how to work with <a href="ufs-snapshot.html" target="_blank"> UFS snapshots </a>. 
+ 
+The command ufsdump has many options so you better read man page.
+
+Probably first thing you want to do is to determine size of your backup, say you need to know how many tapes you need, if you backup on tapes. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>ufsdump -S /my-filesystem</b>
+30567424
+</pre></td></tr></table>
+
+Note: the size is in bytes !!
+
+Say, I am doing: 
+
+1. full backup (option 0). 1-9 is for incremental backups. 
+2. record info in <b>/etc/dumpdates</b> file (option u)
+3. use option 'a' to archive dump table of content to binary file named "archive-file" so ufsrestore can determine whether a file to be restored is in dump file
+4. dump FS to the file <font color=blue>fs-dump</font>.
+ 
+<table bgcolor=cccccc><tr><td><pre>
+# <B>ufsdump 0u<font color=red>a</font><font color=blue>f</font> <font color=red>archive-file</font> <font color=blue>fs-dump</font> /my-filesystem</b>
+  DUMP: Date of this level 0 dump: December 2, 2009 11:44:19 AM PST
+  DUMP: Date of last level 0 dump: the epoch
+  DUMP: Dumping /dev/rdsk/c1t0d0s4 (hostname:/my-filesystem) to <font color=blue>fs-dump</font>.
+  DUMP: Mapping (Pass I) [regular files]
+  DUMP: Mapping (Pass II) [directories]
+  DUMP: Writing 32 Kilobyte records
+  DUMP: Estimated 44732 blocks (21.84MB).
+  DUMP: Dumping (Pass III) [directories]
+  DUMP: Dumping (Pass IV) [regular files]
+  DUMP: 44670 blocks (21.81MB) on 1 volume at 1720 KB/sec
+  DUMP: Archiving dump to `<font color=red>archive-file</font>`
+  DUMP: DUMP IS DONE
+  DUMP: Level 0 dump on December 2, 2009 11:44:19 AM PST
+</pre></td></tr></table>
+
+Check the file /etc/dumpdates. Should have the line:  
+<table bgcolor=cccccc><tr><td><pre>
+/dev/rdsk/c1t0d0s4    0 Wed Dec 2 11:44:19 2009
+</pre></td></tr></table>
+
+Note: beside FS name (like /my-filesystem), you can also use something like /dev/dsk/c1t0d0s4 or /dev/rdsk/c1t0d0s3.
+</pre>
+<h3> Restoring UFS file system </h3>
+<pre>
+The command <b>ufsrestore</b> restores complete FS or individual files. 
+
+Note 1: ufsrestore restores backup hierarchy in the current directory. 
+
+Note 2: even temporarily, do not restore files in /tmp directory (usually it is mounted as TMPFS and does not support UFS FS attributes, like ACL)
+
+Say, you want to restore individual file(s). 
+
+In order to find them in backup (file or tape), list content of backup (using "t"). 
+In this case it is good having <font color=red>dump archive file</font> (created with ufsdump command). 
+
+Note: I am in the directory where archive-file is located. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>ufsrestore t<font color=red>a archive-file</font></b>
+         2      .
+        78      ./139434-01
+        79      ./139434-01/copyright
+        80      ./139434-01/Install.info
+        81      ./139434-01/LEGAL_LICENSE.TXT
+        82      ./139434-01/README.139434-01  
+	Etc etc etc
+</pre></td></tr></table>
+If list is long, grep for what you need. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>ufsrestore t<font color=red>a archive-file</font> | grep Install</b>
+        80      ./139434-01/Install.info
+        92      ./1/Install.info
+       104      ./2/Install.info
+       116      ./3/Install.info
+       128      ./4/Install.info
+       140      ./5/Install.info
+</pre></td></tr></table>
+Or if you look for specific file, look only for it. 
+
+Note: you must specify whole path. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>ufsrestore t<font color=red>a archive-file</font> ./3/Install.info</b>
+116	./3/Install.info
+</pre></td></tr></table>
+<u>Restoring files interactively (option "i")</u>
+
+Say, go to /var/tmp directory and restore file there. Note I type full path of 'backup file' /backup/<font color=blue>fs-dump</font>. 
+<table bgcolor=cccccc><tr><td><pre>
+# /var/tmp> <b>ufsrestore i<font color=blue>f /backup/fs-dump</font></b>
+ufsrestore > <b>help</b> <i><font color=green>comment: use help to find available commands</font></i>
+Available commands are:
+        ls [arg] - list directory
+        marked [arg] - list items marked for extraction from directory
+        cd arg - change directory
+        pwd - print current directory
+        add [arg] - add `arg' to list of files to be extracted
+        delete [arg] - delete `arg' from list of files to be extracted
+        extract - extract requested files
+        setmodes - set modes of requested directories
+        quit - immediately exit program
+        what - list dump header information
+        verbose - toggle verbose flag (useful with ``ls'')
+        paginate - toggle pagination flag (affects ``ls'' and ``marked'')
+        setpager - set pagination command and arguments
+        help or `?' - print this list
+If no `arg' is supplied, the current directory is used
+ufsrestore > <b>ls</b>
+.:
+ 3/                            
+ 4/                            
+ 5/                                                    
+ufsrestore > <b>cd 4</b>
+ufsrestore > <b>ls</b>
+./4:
+ Install.info
+ LEGAL_LICENSE.TXT
+ README.139434-01
+ copyright
+ufsrestore > <b>add Install.info</b> <i><font color=green>comment: add files to restore</font></i>
+ufsrestore > <b>ls</b>
+./4:
+*Install.info
+ LEGAL_LICENSE.TXT
+ README.139434-01
+ufsrestore > <b>what</b> <i><font color=green>comment: get some more info</font></i>
+Dump   date: December  2, 2009 12:25:08 PM PST
+Dumped from: the epoch
+Level 0 dump of /my-filesystem on hostname:/dev/dsk/c1t0d0s4
+Label: none
+ufsrestore > <b>extract</b> <i><font color=green>comment: extract/restore selected files</font></i>
+You have not read any volumes yet.
+Unless you know which volume your file(s) are on you should start
+with the last volume and work towards the first.
+Specify next volume #: <b>1</b> <i><font color=green>comment: in most cases is volume 1</font></i>
+set owner/mode for '.'? [yn] <b>n</b> <i><font color=green>comment: NO when restoring in directory other then one from which files were dumped</font></i>
+			       <i><font color=green>comment: YES if restoring in same directory from were dump was performed.</font></i>
+ufsrestore > <b>quit</b>
+</pre></td></tr></table>
+Check restored files. 
+<table bgcolor=cccccc><tr><td><pre>
+# /var/tmp> cd 4
+
+# /var/tmp/4> ls
+total 28
+drwxr-xr-x   2 root     root         512 Nov 20 12:03 .
+drwxrwxrwt   3 root     sys          512 Dec  2 13:36 ..
+-rw-r--r--   1 root     root       12035 Dec 18  2008 Install.info <i><font color=green>comment: okay, file is here</font></i>
+</pre></td></tr></table>
+
+<u>Restoring files non-interactively (option 'x')  </u>
+
+Say, you already know what you want to restore and know exact 'backup' path of the file(s). 
+I also type full path of backup file (/backup/fs-dump).  
+<table bgcolor=cccccc><tr><td><pre>
+# <b>ufsrestore xv<font color=blue>f /backup/fs-dump</font> ./5/sysfwdownload ./5/sysfwdownload.README</b>
+Verify volume and initialize maps
+Media block size is 126
+Dump   date: December  2, 2009 12:25:08 PM PST
+Dumped from: the epoch
+Level 0 dump of /my-filesystem on hostname:/dev/dsk/c1t0d0s4
+Label: none
+Extract directories from tape
+Initialize symbol table.
+Make node ./5
+Extract requested files
+You have not read any volumes yet.
+Unless you know which volume your file(s) are on you should start
+with the last volume and work towards the first.
+Specify next volume #: 1
+extract file ./5/sysfwdownload
+extract file ./5/sysfwdownload.README
+Add links
+Set directory mode, owner, and times.
+set owner/mode for '.'? [yn] n
+</pre></td></tr></table>
+
+<u>Restoring complete FS (option 'r')</u>
+
+Say, drive is gone and you want to restore FS that was there. 
+
+So you: 
+
+1. Replace the drive
+2. Create the new FS (with <b>newfs</b>)
+3. Mount to temporarily mount point, like /mnt
+4. Go to /mnt directory 
+5. Restore FS like below
+  
+<table bgcolor=cccccc><tr><td><pre>
+# <b>ufsrestore rv<font color=blue>f /backup/fs-dump</font></b>
+Verify volume and initialize maps
+Media block size is 126
+Dump   date: December  2, 2009 12:25:08 PM PST
+Dumped from: the epoch
+Level 0 dump of /my-filesystem on hostname:/dev/dsk/c1t0d0s4
+Label: none
+Begin level 0 restore
+Initialize symbol table.
+Extract directories from tape
+Calculate extraction list.
+Make node ./139434-01
+Make node ./cs2
+Make many nodes, etc, etc
+Extract new leaves.
+Check pointing the restore
+extract file ./hsperfdata_root-ttt/382
+extract file ./ogl_select209
+extraxt many files, etc, etc
+Add links
+Set directory mode, owner, and times.
+Check the symbol table.
+Check pointing the restore
+</pre></td></tr></table>
+6. Verify restored files with command ls 
+7. There is file /mnt/<b>restoresymtable</b>. Delete it. 
+8. Go to / (cd /)
+9. Unmount restored FS (unmount /mnt)
+10.Mount 'old' FS 
+(in file /etc/vfstab enable line: 
+/dev/dsk/c1t0d0s4       /dev/rdsk/c1t0d0s4      /.0     ufs     2       yes     -)
+
+Note: if you are restoring root FS (/) you need to install bootblock, like:
+
+# /usr/platform/SUNW,UltraAX-i2/lib/fs/ufs> installboot bootblk /dev/rdsk/c1t0d0s0 
+</pre>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>

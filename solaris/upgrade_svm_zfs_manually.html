@@ -1,0 +1,339 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux solaris ufs zfs server storages jbod development">
+<meta name="keywords" content="zfs, solaris volume manager, linux, solaris, system admin">
+<title> Upgrade of SVM to ZFS based system  </title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> Upgrade of SVM to ZFS based system  </font></h2>
+
+<p>
+Here is the real-life-production example of upgrading SunFire V240 from system based on Solaris Voluma Manager (SVM) to one based on a ZFS. 
+<br>
+The system has running ClearCase software, which supports software configuration management of source code. 
+<br>
+The SVM system is Solaris 9 and the new one will be of course Solaris 10. 
+<br><br>
+So here is the file system layout (the V240 has 2 x 73G and 2 x 146G disks). 
+
+<img src="upgrade.svm.zfs.1.jpg"><br>
+
+<br>
+The info about operational environment file systems: 
+<table bgcolor="cccccc"><tr><td><pre>
+{host}/> df -F ufs -h
+Filesystem             size   used  avail capacity  Mounted on
+/dev/md/dsk/d0         486M    84M   353M    20%    /
+/dev/md/dsk/d3         1.5G   905M   529M    64%    /usr
+/dev/md/dsk/d4         1.5G   639M   795M    45%    /var
+/dev/md/dsk/d5         194G   174G    19G    91%    /.0
+</pre></td></tr></table>
+
+The info about file systems for ClearCase:  
+<table bgcolor="cccccc"><tr><td><pre>
+{host}/> df -F lofs -h
+Filesystem             size   used  avail capacity  Mounted on
+/export/vobstore       194G   174G    19G    91%    /vobstore
+/export/viewstore      194G   174G    19G    91%    /viewstore
+/export/shipping       194G   174G    19G    91%    /shipping
+/export/ccase_rls      194G   174G    19G    91%    /ccase_rls
+</pre></td></tr></table>
+
+And status of SVM metadevices: 
+<table bgcolor="cccccc"><tr><td><pre>
+{host}/> metastat -p
+d5 -m d25 d15 1
+d25 2 1 c1t1d0s5 \
+         1 c1t3d0s0
+d15 2 1 c1t0d0s5 \
+         1 c1t2d0s0
+d1 -m d11 d21 1
+d11 1 1 c1t0d0s1
+d21 1 1 c1t1d0s1
+d4 -m d14 d24 1
+d14 1 1 c1t0d0s4
+d24 1 1 c1t1d0s4
+d3 -m d13 d23 1
+d13 1 1 c1t0d0s3
+d23 1 1 c1t1d0s3
+d0 -m d10 d20 1
+d10 1 1 c1t0d0s0
+d20 1 1 c1t1d0s0
+</pre></td></tr></table>
+
+And the info about replicas of the metadevice state database. 
+<table bgcolor="cccccc"><tr><td><pre>
+{host}/> metadb -i
+        flags           first blk       block count
+     a m  p  luo   r    16              8192            /dev/dsk/c1t0d0s7
+     a    p  luo   r    8208            8192            /dev/dsk/c1t0d0s7
+     a    p  luo   r    16              8192            /dev/dsk/c1t1d0s7
+     a    p  luo   r    8208            8192            /dev/dsk/c1t1d0s7
+</pre></td></tr></table>
+<br>
+
+In short, the idea is to: 
+<ul>
+<li> Detach a small disk from SVM </li>
+<li> Replace it with new 300G one, with installed Solaris 10 (with ZFS) </li>
+<li> Install the Clearcase </li>
+<li> Access legacy UFS file systems and restore Clearcase data    </li>  
+<li> Replace other old disks with 300G ones </li>
+<li> Attached them to zpool to have RAID1 (mirror) </li>
+</ul>
+
+<h3> The upgrade process: </h3>
+	
+<h4> 1. Delete SVM DB from disk0 (c1t0d0) </h4>
+
+> metadb -d /dev/dsk/c1t0d0s7  
+
+<h4> 2. Detach/clear disks 0 and 2 from SVM mirror </h4> 
+
+Detach/clear disk 0 (c1t0d0) from the SVM (only slices 0, 1, 3 and 4 which are Operational Environment)
+
+<table bgcolor="cccccc"><tr><td><pre>
+>foreach i (0 1 3 4)
+>metadetach d${i} d1${i}
+>metaclear d1${i}
+>end
+d0: submirror d10 is detached
+d10: Concat/Stripe is cleared
+d1: submirror d11 is detached
+d11: Concat/Stripe is cleared
+d3: submirror d13 is detached
+d13: Concat/Stripe is cleared
+d4: submirror d14 is detached
+d14: Concat/Stripe is cleared
+</pre></td></tr></table>
+
+Detach/clear disk0 slice 5 and disk 2 (c1t2d0) from SVM (which is Clearcase data)
+
+<table bgcolor="cccccc"><tr><td><pre>
+>metadetach d5 d15
+d5: submirror d15 is detached
+
+>metaclear d15
+d15: Concat/Stripe is cleared
+
+> metastat -p
+d5 -m d25 1
+d25 2 1 c1t1d0s5 \
+         1 c1t3d0s0
+d4 -m d24 1
+d24 1 1 c1t1d0s4
+d3 -m d23 1
+d23 1 1 c1t1d0s3
+d1 -m d21 1
+d21 1 1 c1t1d0s1
+d0 -m d20 1
+d20 1 1 c1t1d0s0
+</pre></td></tr></table>
+
+<h4> 3. Insert 300G disks in slot 0 and 2 </h4>
+
+<h4> 4. The disk0 slice0 (c1t0d0s0) is 32G and has installed Solaris 10 </h4>
+
+<h4> 5. The disk0 slice1 (c1t0d0s1) is formatted with SMI label to take the rest of the disk space.  </h4>
+
+<h4> 6. Go to OpenBoot prompt: init 0  </h4>
+
+<h4> 7. Boot from the disk0: {ok} boot </h4>
+
+<h4> 8. Change hostname, reboot </h4>  
+
+Host name is left over from installation on test machine, so verify files: <br>
+/etc/nodename, /etc/inet/hosts, /etc/netmasks, /etc/hostname.bge0, /etc/defaultrouter, /etc/defaultdomain, 
+<br>also make sure to see all disks (command: devfsadm)
+
+<h4> 9. Install NIS slave </h4>
+<ul>
+<li> Check existence of NIS servers in /etc/hosts file </li>
+<li> Set domain name with command: . domainname ournisdomain.com. </li>
+<li> Run ./usr/sbin/ypinit .c. (first install NIS client) </li>
+<li> Add NIS master server and other NIS slaves </li>
+<li> Start NIS client service </li>
+<li> Verify existence of user vobadm and group ccusers </li>
+<li> Run .ypinit .s nis-master. </li>
+<li> Start NIS server service </li>
+</ul> 
+       
+<h4> 10. Create zpool space-CC on c1t0d0s1 with Clearcase file system layout.  </h4>
+
+The file systems vobstore and viewstore have compression OFF.  
+
+Basically options for Clearcase file systems are something like in the table below.
+<table border=1>
+<tr> <td>File system</td><td>Mount point</td> <td>quota</td><td>owner</td> <td>permissions</td> <td>NFS options</td> </tr>
+<tr> <td>space-CC/cc-pri/var_adm_rational</td> <td>/var/adm/rational</td> <td>1</td> <td>root:root</td> <td>0755</td> <td>off</td> </tr>
+<tr> <td>space-CC/cc-pri/vobstore</td> <td>/vobstore</td> <td>400</td> <td>vobadm:ccusers</td> <td>0755</td> <td>rw=usershosts (one of our NIS netgroups)</td></tr>
+<tr> <td>space-CC/cc-pri/viewstore</td> <td>/viewstore</td> <td>20</td> <td>vobadm:ccusers</td> <td>2775</td> <td>rw=usershosts</td> </tr>
+<tr> <td>space-CC/cc-pri/ccase_rls</td> <td>/ccase_rls</td> <td>20
+</td> <td>vobadm:ccusers</td> <td>0755</td> <td>ro</td> </tr>
+<tr> <td>space-CC/cc-pri/vobadm</td> <td>/vobadm</td> <td>5</td> <td>vobadm:ccusers</td> <td>0755</td> <td>off</td> </tr>
+<tr> <td>space-CC/cc-pri/buildstore</td> <td>/buildstore</td> <td>20</td> <td>vobadm:ccusers</td> <td>2775</td> <td>rw=usershosts</td> </tr>
+<tr> <td>space-CC/cc-pri/shipping</td> <td>/shipping</td> <td>5</td> <td>root:root</td> <td>0555</td> <td>off</td> </tr>
+</table>
+<br>
+Set vobstore and viewstore compression to OFF.
+
+<table bgcolor="cccccc"><tr><td><pre>
+> zfs set compression=off space-CC/cc-pri/vobstore 
+> zfs set compression=off space-CC/cc-pri/viewstore
+
+> zfs get compression space-CC/cc-pri/viewstore
+NAME                       PROPERTY     VALUE     SOURCE
+space-CC/cc-pri/viewstore  compression  off       local
+> zfs get compression space-CC/cc-pri/vobstore
+NAME                      PROPERTY     VALUE     SOURCE
+space-CC/cc-pri/vobstore  compression  off       local
+</pre></td></tr></table>
+
+<h4> 11. Configure access to legacy UFS data </h4>
+
+<table bgcolor="cccccc"><tr><td><pre>
+- If some disk(s) not visible, run .devfsadm.. 
+
+- Services metainit/meta/mdmonitor has to run
+        > svcadm enable -r metainit meta mdmonitor
+        
+- Create SVM database replica on swap slice on disk1: 
+        > metadb -afc 3 c1t1d0s1 
+        
+- Create file /etc/lvm/md.tab and create metadevices from this file with command: 
+        >metainit -a
+
+>cat /etc/lvm/md.tab
+# /.0
+d25 2 1 c1t1d0s5 \
+         1 c1t3d0s0
+# /var
+d24 1 1 c1t1d0s4
+# /usr
+d23 1 1 c1t1d0s3
+# /
+d20 1 1 c1t1d0s0
+
+> metainit -a
+d25: Concat/Stripe is setup
+d24: Concat/Stripe is setup
+d23: Concat/Stripe is setup
+d20: Concat/Stripe is setup
+
+Create legacy mount points
+        >umask 22
+        >mkdir .p /legacy/root ; mkdir .p /legacy/usr
+        >mkdir .p /legacy/var ; mkdir .p /legacy/.0
+
+Add lines to /etc/vfstab:
+/dev/md/dsk/d20  /dev/md/rdsk/d20 /legacy/root   ufs     1   no   ro
+/dev/md/dsk/d23  /dev/md/rdsk/d23 /legacy/usr    ufs     1   no   ro
+/dev/md/dsk/d24  /dev/md/rdsk/d24 /legacy/var    ufs     1   no   ro
+/dev/md/dsk/d25  /dev/md/rdsk/d25 /legacy/.0     ufs     2   no   ro
+
+Run: 
+mount /legacy/root
+mount /legacy/usr
+mount /legacy/var
+mount /legacy/.0
+</pre></td></tr></table>
+
+<h4> 12. Restore /ccase_rls and /vobadm from legacy to space-CC (needed for CC installation) </h4>
+<table bgcolor="cccccc"><tr><td><pre>
+> rsync -avH /legacy/.0/ccase_rls/ /ccase_rls/
+> rsync -avH /legacy/root/home/vobadm/ /vobadm/
+</pre></td></tr></table>
+
+<h4> 13. Now let developers install Clearcase on zpool space0 </h4>
+
+<h4> 14. Transfer CC data from legacy to space-CC </h4>
+<table bgcolor="cccccc"><tr><td><pre>
+>rsync -avH /legacy/var/adm/rational/ /var/adm/rational/
+>rsync -avH /legacy/.0/viewstore/ /viewstore/
+>rsync -avH /legacy/.0/vobstore/ /vobstore/
+>rsync -avH /legacy/.0/shipping/ /shipping/
+</pre></td></tr></table>
+
+<h4> 15. Configure NFS </h4>
+
+Adjust NFS startup script to have verbose logging: 
+<table bgcolor="cccccc"><tr><td><pre>
+> egrep mountd /lib/svc/method/nfs-server
+# Start up mountd and nfsd if anything is exported.
+/usr/lib/nfs/mountd .v
+</pre></td></tr></table>  
+
+Enable NFS client and server.       
+         
+<h4> 16. Configure samba </h4>
+
+Use existent host account, restore file: <br>
+/legacy/usr/local/samba/private/ secrets.tdb
+<br><br>
+Join ourwindomain domain: <br>
+>net rpc join -U ourwindomain/zarko
+<br><br>
+Verify Samba is running. 
+
+<h4> 17. Wait until Clearcase people verify Clearcase functionality and data on space-CC </h4>
+
+<h4> 18. Un-mount /legacy/root(usr,var,.0) </h4>
+
+<h4> 19. Delete temporarily SVMDB from disk1/s1 </h4>
+>metadb -df /dev/dsk/c1t1d0s1
+
+<h4> 20. Move file /etc/lvm/md.tab to /etc/lvm/.md.tab </h4>
+
+<h4> 21. Unconfigure disks 1 and 3  </h4>
+>cfgadm -c unconfigure c1::dsk/c1t1d0
+<br>
+>cfgadm -c unconfigure c1::dsk/c1t3d0
+
+<h4> 22. Replace disk 1 and 3 with 300G ones. </h4>
+
+<h4> 23. Format disk1 with SMI label </h4>
+
+<h4> 24. Copy VTOC from disk0 to disk1 </h4>
+>prtvtoc /dev/rdsk/c1t0d0s2 | fmthard -s - /dev/rdsk/c1t1d0s2
+
+<h4> 25. Attach disk1 slice0 to space0 </h4>
+>zpool attach -f space0 c1t0d0s0 c1t1d0s0
+
+<h4> 26. Wait space0 to finish resilvering  </h4>
+
+<h4> 27. Install bootblock on c1t1d0s0 </h4>
+> installboot -F zfs /usr/platform/SUNW,Sun-Fire-V240/lib/fs/zfs/bootblk /dev/rdsk/c1t1d0s0
+
+<h4> 28. Check/verify OpenBoot parameter, test boot from disk1 (ok boot mirrdisk) </h4>
+<table bgcolor="cccccc"><tr><td><pre>
+boot-device=bootdisk mirrdisk 
+use-nvramrc?=true 
+nvramrc=
+devalias bootdisk /pci@1c,600000/scsi@2/disk@0,0:a
+devalias mirrdisk /pci@1c,600000/scsi@2/disk@1,0:a
+</pre></td></tr></table>
+
+<h4> 29. Restore, if needed, vobadm cronjob from backup </h4>
+
+<h4> 30. Reboot and verify services cron/nfs/samba/CC </h4>
+
+<h4> 31. Attach disk1 slice1 (c1t1d0s1) to space-CC </h4>
+>zpool attach -f space-CC c1t0d0s1 c1t1d0s1
+
+<h4> 32. Wait for space-CC to resilver </h4>
+
+<h4> 33. Add mirrored disk 2 and 3 to space-CC </h4>
+>zpool add space-CC mirror c1t2d0 c1t3d0
+
+<h4> 34. Done </h4>
+
+<img src="upgrade.svm.zfs.2.jpg"><br>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+</body>
+</html>

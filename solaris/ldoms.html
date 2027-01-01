@@ -1,0 +1,157 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux sparc ldom">
+<meta name="keywords" content="virtualization, ldom, t5240, unix, solaris, linux, system, administration, oracle vm">
+<title> LDoms on T5240 </title>
+</head>
+
+
+<body>
+
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2> <font color=red> LDoms on Sun SPARC Enterprise T5240 </font> </h2>
+
+<h3><u><font color=blue> What </font></u></h3>
+
+<p>
+It is the third generation Chip Multithreading Technology (CMT) Ultra SPARC 2T Plus CPU. 
+I did work on this configuration : 128 virtul CPUs, 64GB RAM, 16 cryptographic units (MAU) and total of 16 hard disks. 
+</p>
+
+<h3><u><font color=blue> Why we need them </font></u></h3>
+
+<p>Drive up utilization and consolidate workloads with built-in virtualization technology - Logical Domains LDoms. </p>
+
+<h3><u><font color=blue> How to install LDoms - control one </font></u></h3>
+
+<p>
+Get the file <i> LDoms_Manager-1_1.zip </i> from Sun, unzip it and you'll get directory <i> LDoms_Manager-1_1 </i><br>
+Go to <i>LDoms_Manager-1_1/Install </i> and run the command <i> install-ldm -d none </i> <br>
+In this way, you'll not harden your system using Solaris Security Toolkit drive, otherwise you may not be able to login agan.<br>
+And now you'll have 2 new dirs in /opt - SUNWldm and SUNWjass. <br><br>
+Also don't forget to add /opt/SUNWldm/bin in PATH and /opt/SUNWldm/man in MANPATH <br>
+Make sure service <i> <b> svc:/ldoms/ldmd:default </b></i> is running. <br>
+Okay, so <b> 'primary' </b> is now your control domain and will take care of all other LDoms. <br>
+</p>
+
+Now it's time to install Virtual I/O to primary control domain. 
+
+<ul>
+<li> Virtual service for disk server : <b> ldm add-vds vds-${ldom_name} primary </b></li>
+<li> Virtual network terminal server : <b> ldm add-vcc port-range=5000-5010 vcc-console primary </b></li>
+<li> Virtual service for network switch : <b> ldm add-vsw net-dev=${eth_name} vsw-${sub_name} primary </b> </li>
+ <ul> <li> example of ${eth_name} is nxge0 </li></ul>
+ <ul> <li> example of ${sub_name} is dmz or sub1 </li></ul>
+<li> Verify what you did : <b> ldm list-services </b></li>
+</ul>
+
+Primary still has all resources [factory default], so let's allocate some to it and free others for guest LDoms. 
+
+<ul>
+<li> Cryptographic engine : <b> ldm set-mau &lt; number &gt; primary </b> </li>
+<li> Virtual CPU : <b> ldm set-vcpu &lt; number &gt; primary </b> </li>
+<li> Memory : <b> ldm set-memory &lt; number &gt;g primary </b> </li>
+</ul>
+
+<img src="ldom-resources.jpg">
+<br>
+
+All this make primary to be in delayed configuration, so save configuration first and poweroff/poweron.
+
+<ul>
+<li> Check configuration : <b> ldm list-spconfig </b> </li>
+<li> Add configuration : <b> ldm add-spconfig name</b> </li>
+<li> verify resources are allocated to primary : <b> ldm list </b> </li>
+<li> Power off : <b> init 0 </b> </li>
+<li> One note here : "init 5" behaives as "init 6", strange. So I "init 0" and from ALOM do <b> poweroff </b>  </li>
+</ul>
+
+
+<h3><u><font color=blue> How to install guest LDoms </font></u></h3>
+
+<p>
+okay, so now we need to install guest LDoms. Here is one option:
+</p>
+<p>
+The zfs root is installed on first 2 HDDs (mirror zpool, disks are 146G). <br>
+Additional 6 zpool are created (mirror of 2 HDDs, each 73G) and 2 disks are spare. So it will be 4 LDoms, and 2 of them will use 2 zpool(s). <br>
+</p>
+<p>
+So variables used in this setup are for example: <br> 
+LDOM = WEB, MAIL, QA, DEV <br> 
+ZPOOL = poolweb, poolwebdata, poolmail, poolmaildata, poolqa, pooldev <br>
+ZVOLUME = poolweb_vol, poolwebdata_vol, poolmail_vol, poolmaildata_vol, poolqa_vol, pooldev_vol <br>
+Note: Coresponding {$ZVOLUME} is zfs volume in ${ZPOOL} </br>
+SUB_NAME = dmz, sub1, sub2, bk (T5240 has builtin NIC with 4 ports nxge0-3) <br>
+</p>
+
+<img src="ldom-vds-vsw.jpg">
+<br>
+<ul>
+<li> Create guest LDom : <b> ldm add-domain ${LDOM} </b> </li>
+<li> Add vcpu  : <b> ldm add-vcpu 16 ${LDOM} </b> </li>
+<li> Add RAM  : <b> ldm add-memory 8g ${LDOM} </b> </li>
+<li> Add MAU : <b> ldm add-mau 2 ${LDOM} </b> </li>
+<li> Add virtual network devices on net switch (vnet0 for dmz/sub1/sub2 and vnet1 for bk): <b> ldm add-vnet vnet&lt;<i>number</i>&gt; vsw-${SUB_NAME} ${LDOM} </b> </li>
+<li> Add DEVICE (zvol) to be exported by VDS as virtual disk to LDOM : <b> ldm add-vdsdev /dev/zvol/dsk/${ZPOOL}/${ZVOLUME} <font color=red>zvol0@vds-${LDOM}</font> </b> </li>
+<li> Add (assign) virtual DISK to LDom : <b> ldm add-vdisk <font color=blue>zdisk0</font> <font color=red>zvol0@vds-${LDOM}</font> ${LDOM} </b> </li>
+<li> Note: 2 LDOMs (WEB/MAIL) will have second device (zvol1) and second virtual disk (zdisk1)" </li>
+<li> Set autoboot to false : <b> ldm set-variable auto-boot\?=false ${LDOM} </b> </li>
+<li> Point to virtual disk device as boot device : <b> ldm set-variable boot-device=/virtual-devices@100/channel-devices@200/disk@0 ${LDOM}  </b> </li>
+<li> Bind LDom : <b> ldm bind-domain ${LDOM} </b> </li>
+<li> Start LDom : <b> ldm start-domain ${LDOM} </b> </li>
+</ul> 
+
+<img src="t5240-vds.jpg">
+<br>
+<img src="t5240-vsw.jpg">
+<br>
+
+<p> Now we have LDoms, there are many ways to install the OS. 
+Say use jumpstart installation (<b> boot net -v - install </b> from 'ok') or create zfs snapshot from 'reference' system, boot from cdrom and restore zfs snapshot to LDom. 
+</p>
+
+<p>Let's try second option, so having zfs snapshot, booting from cdrom and restoring zfs snapshot. </p> 
+
+LDOM = QA <br>
+ZPOOL = root_pool 
+ 
+<ul>
+<li> Get solaris dvd image, save to /var/tmp </li>
+<li> Add cdrom for LDom you want to install : <b> ldm add-vdsdev /var/tmp/sol-10-u7-ga-sparc-dvd.iso cdrom@vds-misc </b> </li>
+<li> This will require poweroff/poweron from "sc>" </li>
+<li> Add virtual cdrom : <b> ldm add-vdisk cdrom cdrom@vds-misc ${LDOM} </b></li>
+<li> Save spconfiguration : <b> ldm add-spconfig intial-new </b></li>
+<li> Again poweroff/poweron </li>
+<li> Stop domain : <b> ldm stop-domain ${LDOM} </b> </li>
+<li> Unbind domain : <b> ldm unbind ${LDOM} </b> </li>
+<li> Copy previously saved zfs to new filesystem : <b> zfs send space/reference@installed | zfs receive -F space/${LDOM} </b></li> 
+<li> Make sure this service is running <b> svc:/ldoms/vntsd:default </b></li> 
+<li> Start domain : <b> ldm start-domain ${LDOM} </b> </li>
+<li> Bind domain :  <b> ldm bind ${LDOM} </b> </li>
+<li> Go to LDoms console : <b> telnet localhost 5001 </b> </li>
+<li> You'll get to 'ok' so boot in single user mode from cdrom : <b> boot cdrom -s </b> </li>
+<li> See all zfs you have available for import : <b> zpool import </b></li>
+<li> Import : <b> zpool import -f ${ZPOOL} </b></li>
+<li> Reboot : init 6 </li>
+<li> If needed change hostname/IP </li>
+</ul>
+
+Some good images ...
+<br>
+<img src="ldom-vds-vsw-general.jpg">
+<br>
+<img src="ldom-guest.jpg">
+
+<img src="vds-general.jpg">
+<br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>

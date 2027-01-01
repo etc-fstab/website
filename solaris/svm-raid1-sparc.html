@@ -1,0 +1,258 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux svm raid1 sparc server storages jbod development">
+<meta name="keywords" content="sparc, solaris volume manager, raid 1, mirror, concatenation, metadb, unix, linux, system, administration">
+<title> SVM RAID 1 for SPARC </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> SVM - RAID 1 (Mirror) only for SPARC  </font></h2>
+<pre>
+Now we can have fully usage of RAID-0 volumes since they can be used as submirrors. By the way, the max number of submirrors is 4. 
+
+Most people use 2 of them in two-way mirror. 
+
+If you have three-way mirror, then you can take a submirror offline and perform backup (this submirror is read only). You still have redundancy as 2 others are online. 
+
+Don't mix offline and detach actions. Offline-ing submirror is done for maintenance, detach-ing is done for (permanently) removing it.  
+
+Basically, you start with creating one-way mirror (has only one submirror) and later attach second one. 
+
+You can play around with RAID 0+1 (stripes that are mirrored) or 1+0 (mirrors that are striped)
+
+<u>Creating RAID-1 (from unused slices) - example</u>
+
+0. First you need state database replicas (create on 2 slices, total 6 replicas). 
+<table bgcolor=cccccc><tr><td>
+<pre># metadb -afc 3  c1t0d0s7 c1t1d0s7
+# metadb
+        flags           first blk       block count
+     a        u    r    16              8192            /dev/dsk/c1t0d0s7
+     a        u    r    8208            8192            /dev/dsk/c1t0d0s7
+     a        u    r    16400           8192            /dev/dsk/c1t0d0s7
+     a        u    r    16              8192            /dev/dsk/c1t1d0s7
+     a        u    r    8208            8192            /dev/dsk/c1t1d0s7
+     a        u    r    16400           8192            /dev/dsk/c1t1d0s7
+</pre></td></tr></table>
+1. Create two submirrors (stripes with one component): 
+	<table bgcolor=cccccc><tr><td>
+	# metainit d15 1 1 c1t0d0s5 <br>
+	# metainit d25 1 1 c1t1d0s5 <br>
+	</td></tr></table>
+2. Create one-way mirror (from one stripe)
+	<table bgcolor=cccccc><tr><td>
+	# metainit d5 -m d15
+	</td></tr></table>
+3. Attach second submirror to the mirror
+	<table bgcolor=cccccc><tr><td>
+	# metattach d5 d25   
+	</td></tr></table>
+The resynchronization starts automatically. 
+
+Note: Instead of steps 2 and 3, you could have created two-way mirror with: 
+
+# metainit d5 -m d15 d25
+
+But this DOES NOT start resynchronization automatically - trouble in the future!  
+
+4. Create new FS: 
+	<table bgcolor=cccccc><tr><td>
+	# newfs /dev/md/rdsk/d5
+	</td></tr></table>
+5. Add line in <b>/etc/vfstab</b> file (table of file system defaults) and mount FS, for example /myfs
+	<table bgcolor=cccccc><tr><td>
+	/dev/md/dsk/d5 /dev/md/rdsk/d5    /myfs     ufs     2       yes     -
+	</td></tr></table>
+Check what you have now. 
+<table bgcolor=cccccc><tr><td><pre>
+# metastat
+d5: Mirror
+    Submirror 0: d15
+      State: Okay
+     Submirror 1: d25
+      State: Resyncing
+    Resync in progress: 10 % done <font color=green>(resync-ing ...good!)</font>
+    Pass: 1 
+    <font color=red>Read option: roundrobin (default)</font>
+    <font color=red>Write option: parallel (default)</font>
+    Size: 4195944 blocks (2.0 GB)
+
+d15: Submirror of d5
+    State: Okay
+    Size: 4195944 blocks (2.0 GB)
+    Stripe 0:
+        Device     Start Block  Dbase        State Reloc Hot Spare
+        c1t0d0s5          0     No            Okay   No
+
+d25: Submirror of d5
+    State: Okay
+    Size: 4195944 blocks (2.0 GB)
+    Stripe 0:
+        Device     Start Block  Dbase        State Reloc Hot Spare
+        c1t1d0s5          0     No            Okay   No
+</pre></td></tr></table>
+SVM has different read/write policies for RAID-1. 
+You can see <font color=red>default values above in red</font>. Read more about other options in Sun doc 816-4520-12 on page 100.
+
+Pass number (0-9) shows resynchronized order for submirrors during boot time. 
+Lower number resynchronized first. Zero means skipping resynchronization (use for read only mounted mirror). 
+
+Example of changing these parameter values: 
+<table bgcolor=cccccc><tr><td><pre>
+# metaparam <font color=blue>-w serial</font> <font color=green>-r geometric</font> -p 4 d5
+</pre></td></tr></table>
+See what you have after change: 
+<table bgcolor=cccccc><tr><td><pre>
+# metaparam d5
+d5: Mirror current parameters are:
+    Pass: 4
+    <font color=green>Read option: geometric (-g)</font>
+    <font color=blue>Write option: serial (-S)</font>
+
+# metastat
+d5: Mirror
+    Submirror 0: d15
+      State: Okay
+    Submirror 1: d25
+      State: Okay
+    Pass: 4
+    <font color=green>Read option: geometric (-g)</font>
+    <font color=blue>Write option: serial (-S)</font>
+</pre></td></tr></table>
+
+<u>Creating RAID-1 (from unused FS) - example </u>
+
+No reboot is required if FS can be unmounted, otherwise if you deal with /, /usr, /swap - yes you need to reboot. 
+
+For root FS you also need additional exercise like allowing boot from that FS and booting from second mirrored disk, but let's put stuff in the table. 
+
+<table border=1>
+<tr bgcolor=cccccc><td>Action \ FS type</td><td>FS can be unmounted - /myfs</td><td>FS cannot be unmounted - /usr</td><td>root FS (/)</td></tr>
+<tr>
+	<td bgcolor=cccc99>Creating 2 submirrors</td> 
+	<td># <b>metainit -f d14 1 1 c1t0d0s4</b> <br>(-f = force it, since FS is mounted on this slice) <br><br> # <b>metainit d24 1 1 c1t1d0s4</b></td>
+	<td># <b>metainit -f d13 1 1 c1t0d0s3</b> <br>(-f = force it, since FS is mounted on this slice) <br><br> # <b>metainit d23 1 1 c1t1d0s3</b></td> 
+	<td># <b>metainit -f d10 1 1 c1t0d0s0</b> <br>(-f = force it, since FS is mounted on this slice) <br><br> # <b>metainit d20 1 1 c1t1d0s0</b> </td>
+</tr>
+<tr><td bgcolor=cccc99>Creating one-way mirror</td> <td># <b>metainit d4 -m d14</b></td> <td># <b>metainit d3 -m d13</b></td><td># <b>metainit d0 -m d10</b></td></tr>
+<tr><td bgcolor=cccc99>Unmount FS</td> <td># umount /myfs</td> <td>Do nothing, since you cannot unmount</td> <td>Do nothing, since you cannot unmount</td></tr>
+<tr>
+	<td bgcolor=cccc99>Edit /etc/vfstab - FS points to mirror</td> 
+	<td> Have this line: <br><br> /dev/md/dsk/d4 /dev/md/rdsk/d4 /myfs ufs 2 yes - </td> 
+	<td> Have this line: <br><br> /dev/md/dsk/d3 /dev/md/rdsk/d3 /usr ufs 1 yes -</td> 
+	<td> # <b>metaroot d0</b> <br> (This edits the /etc/vfstab and /etc/system files) <br>
+	<br>This line shows in /etc/vfstab <br>
+	<i> /dev/md/dsk/d0  /dev/md/rdsk/d0 /  ufs  1  no  - </i><br>
+	<br>This lines shows in /etc/system file  <br>
+	<i>* Begin MDD root info (do not edit) <br>
+	rootdev:/pseudo/md@0:0,0,blk <br>
+	* End MDD root info (do not edit)</i> <br>
+	</td>
+</tr>
+<tr><td bgcolor=cccc99>Mount FS</td> <td># mount /myfs</td> <td>n/a</td> <td>n/a</td></tr>
+<tr><td bgcolor=cccc99>Reboot</td> <td>no need to reboot here</td> <td>Reboot</td> <td>Reboot</td></tr>
+<tr>
+	<td bgcolor=cccc99>Attach second submirror</td> 
+	<td># <b>metattach d4 d24</b> <br> (resync starts)</td> 
+	<td># <b>metattach d3 d23</b> <br> (resync starts)</td> 
+	<td># <b>metattach d0 d20</b> <br> (resync starts)</td>
+</tr>
+<tr>
+	<td bgcolor=cccc99>Install bootblock on second slice</td> 
+	<td>n/a</td> 
+	<td>n/a</td> 
+	<td>
+	# installboot /usr/platform/SUNW,UltraAX-i2/lib/fs/ufs/bootblk /dev/rdsk/c1t1d0s0 <br>
+	(use <b>uname -i</b> to find directory SUNW,UltraAX-i2 ) 
+	</td>
+</tr>
+<tr>
+<td bgcolor=cccc99>Setup alternate boot path</td> 
+<td>n/a</td> 
+<td>n/a</td> 
+<td><pre>
+Let's find path of alternate root device - slice we attached to one-way mirror
+
+# <b>ls -l /dev/dsk/c1t1d0s0</b>
+/dev/dsk/c1t1d0s0 -> ../../devices/pci@1f,0/pci@1/scsi@8/sd@1,0:a
+
+Write down physical path (see what is after /devices directory) <b>/pci@1f,0/pci@1/scsi@8/sd@1,0:a</b>
+
+Replace <b>sd</b> with <b>disk</b>, now you have: <b>/pci@1f,0/pci@1/scsi@8/disk@1,0:a</b>
+
+Go to OpenBoot PROM with <b>init 0</b>
+
+Define alias for mirror boot disk. Alias points to physical path. 
+ok <b>devalias mirrdisk /pci@1f,0/pci@1/scsi@8/disk@1,0:a </b>
+
+Define order of boot devices 
+
+ok <b>setenv boot-device disk mirrdisk </b>
+boot-device =         disk mirrdisk
+
+Check if everything okay? 
+ok <b>printenv</b>
+
+Copy content of temp buffer to NVRAMRC and discard content of temp buffer. 
+You have to do this since defining alias with <b>devalias</b> is NOT persistent across reboot.  
+ok <b>nvstore</b>
+
+Reset OpenBoot PROM to verify that the new info has been saved. 
+ok <b>reset</b> ( or <b>reset-all</b> )
+
+If instead of <b>devalias</b>, the <b>nvalias</b> has been used, then the alias will be persistent over reboot.  
+
+Just make sure that use-nvramrc is true.
+ok <b>setenv use-nvramrc? true</b>
+use-nvramrc? =        true
+
+ok <b>nvalias mirrdisk /pci@1f,0/pci@1/scsi@8/disk@1,0:a</b>
+</pre></td></tr>
+</table>
+
+<u>Creating RAID-1 (from /swap ) </u>
+
+1. Create two submirrors (stripes with one component): 
+	<table bgcolor=cccccc><tr><td>
+	# metainit d11 1 1 c1t0d0s1 <br>
+	# metainit d21 1 1 c1t1d0s1 <br>
+	</td></tr></table>
+2. Create one-way mirror (from one stripe)
+	<table bgcolor=cccccc><tr><td>
+	# metainit d1 -m d11
+	</td></tr></table>
+3. Edit "swap" line in <b>/etc/vfstab</b> file 
+	<table bgcolor=cccccc><tr><td>
+	/dev/md/dsk/d1  -       -       swap    -       no      -
+	</td></tr></table>
+4. Reboot
+
+5. Attach second submirror to the mirror
+	<table bgcolor=cccccc><tr><td>
+	# metattach d1 d21   
+	</td></tr></table>
+6. Your dump device is still /dev/dsk/c1t0d0s1. Change it to the metadevice. 
+	<table bgcolor=cccccc><tr><td>
+	# dumpadm -d swap <br>
+      	Dump content: kernel pages <br>
+       	Dump device: /dev/md/dsk/d1 (swap) <br>
+	</td></tr></table>
+Postscript:
+Before creating state database replicas, you may need to copy VTOC from current to mirror disk. 
+<table bgcolor=cccccc><tr><td>
+# prtvtoc /dev/rdsk/c1t0d0s2 | fmthard -s - /dev/rdsk/c1t1d0s2 
+</td></tr></table>
+prtvtoc - shows disk geometry and  partitioning
+fmthard - create label on hard disks
+</pre>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>

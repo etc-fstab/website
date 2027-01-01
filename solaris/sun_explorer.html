@@ -1,0 +1,190 @@
+<html>
+
+
+<head>
+<meta name="description" content="unix solaris linux">
+<meta name="keywords" content="sun, explorer, unix, solaris, linux, system, administration">
+<title> Sun Explorer  </title>
+</head>
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=red> Sun Explorer </font></h2>
+
+<h3><u><font color=blue> What </font></u></h3>
+
+<p>
+Sun Explorer is a data collection tool. 
+It runs on Solaris SPARC and Solaris x86 architectures.
+</p>
+
+<h3><u><font color=blue> Why I need it </font></u></h3>
+
+<p>
+Sun Explorer gathers information and creates a detailed snapshot of a system's configuration.
+It's output is designed to enable Sun support engineers to perform efective assessments of a system.
+And yes, you need to have Sun Support contract number, I think starts with NK..... (at least in my case)  
+</p>
+
+<h3><u><font color=blue> How To Install </font></u></h3>
+
+
+<p> You need packages SUNWexplo and SUNWexplu </p>
+
+<p>Tip: </p>
+<p>Use jumpstart installation - add below lines to 'profile' file (just example) </p>
+
+<p>
+# -- Explorer <br>
+package SUNWexplo	add     nfs     IP_address:/export/freeware/STB     # Sun(TM) Explorer Data Collector <br>
+package SUNWexplu       add     nfs     IP_address:/export/freeware/STB     # Sun(TM) Explorer Data Collector Config Files <br>
+</p>
+
+<h3><u><font color=blue> Before start using Sun Explorer </font></u></h3>
+
+<p> 
+First you need Explorer defaults file. Create it with command: <br><br>
+
+<b>/opt/SUNWexplo/bin/explorer -g </b>
+
+</p>
+
+<h3><u><font color=blue> Example </font></u></h3>
+
+<p><u>Creating Explorer default file </u></p>
+
+As I mentioned, run: <i> explorer -g </i> and for the rest please see below ... <br><br>
+
+Absolute path name for Explorer defaults file? <br>
+[/etc/opt/SUNWexplo/default/explorer]: <br><br>
+
+Company name []: My Company <br>
+Contract ID []: NK000000 <br>
+System (unixlab-1, 83a251b5) serial number []: <br>
+Contact name []: My Name <br>
+Contact email address [My email]: myemail@mycompany.com <br>
+Phone number []: <br>
+Address (line 1) []: <br>
+Address (line 2) []: <br>
+City []: <br>
+State []: <br>
+Zip []: <br> <br>
+
+Please select your geo from this list - <br>
+1) AMERICAS <br>
+2) EMEA <br>
+3) APAC <br> <br>
+
+[AMERICAS] <br>
+1 <br>
+AMERICAS <br> <br>
+
+Please enter the two character Country code or enter ? for a list of countries. <br>
+[]:us <br>
+US  United States <br> <br>
+
+
+Automatic Submission <br>
+At the completion of explorer, all output may be sent to Sun or alternate destinations. <br> <br>
+
+Target: https://supportfiles.sun.com/curl <br>
+Send explorer output via HTTPS if -P is specified? <br>
+[y,n] n <br> <br>
+
+When -P is specified, would you like Explorer output to be sent to an alternate target destination, such as your SFT (Sun Secure File Transport) listener? <br>
+If yes, enter the http[s]://server:port <br>
+If not, enter only a single "-" for your reply. <br>
+[]: - <br> <br>
+ 
+Target: explorer-database-americas@sun.com <br>
+Send explorer output via Email if -e is specified? <br>
+[y,n] y <br> <br>
+
+If -e is specified, would you like all explorer output to be sent to alternate email addresses? If yes, enter the email addresses here (separate multiple entries with a comma ','). <br>
+If not, enter only a single "-" for your reply. <br>
+[]: - <br> <br>
+
+Return address for explorer email output [myemail@mycompany.com]: <br> <br>
+
+
+Email notification when explorer data is uploaded. <br>
+If you would like to be notified by email when your explorer output is uploaded into the repository, enter the email address here. <br>
+If notification is not needed, enter a single "-". <br>
+[]: - <br> <br>
+
+You have answered: <br>
+               Company name: My Company <br>
+                Contract ID: NK000000 <br> <br>
+
+       System serial number: <br> <br>
+
+               Contact name: My Name <br>
+      Contact email address: myemail@mycompany.com <br>
+               Phone number: <br>
+           Address (line 1): <br>
+           Address (line 2): <br>
+                       City: <br>
+                      State: <br>
+                        Zip: <br> 
+                    Country: United States <br>
+               Country Code: US <br> <br>
+
+                  Geography: AMERICAS <br>
+             Post output to: <br>
+         HTTPS proxy server: <br>
+             Mail output to: explorer-database-americas@sun.com <br>
+           Mail output from: myemail@mycompany.com <br>
+          Mail on data load: <br>
+      Are these values okay? <br>
+[y,n] y <br> <br>
+
+
+
+Do you wish to schedule explorer in cron? [y,n] n <br>
+cron may not be running - call your system administrator <br> <br>
+
+
+unixlab-1[3307] explorer: Explorer defaults file updated. <br>
+unixlab-1[3307] explorer: Please run &lt;explorer_install_directory>/bin/explorer with options to collect data. <br> <br>
+
+
+<p><u>Collecting data </u></p>
+
+<p> Run the command: /opt/SUNWexplo/bin/explorer and then go to the directory /opt/SUNWexplo/output  </p> 
+
+
+You'll see a directory, something like <i> explorer.83a251b5.unixlab-1-2009.07.01.17.37 </i> and file <i> explorer.83a251b5.unixlab-1-2009.07.01.17.37.tar.gz </i>. <br>
+
+I usually email .tar.gz file to Sun Support. <br>
+The directory <i> explorer.83a251b5.unixlab-1-2009.07.01.17.37 </i> contains detailed snapshot of your system's configuration. Enjoy exploring it. <br>
+
+<h3><u><font color=blue> Where to get it </font></u></h3>
+
+<p> Download it from <a href="http://www.sun.com/service/stb/index.jsp" target="_blank"> Sun Download page </a> <br> <br>
+
+Oh yes, Sun Explorer is part of the Sun Services Tools Bundle (STB) (version v3.2 when I wrote this) that also contains other tools like Lightweight Availability Collection Tool, etc (haven't used them much). <br><br>
+
+So, just download the <i> install_stb.zip </i> file and unzip to get <i> install_stb.sh </i> script. <br>
+Then extract all STB components running command <i> install_stb.sh -runmode auto -ext </i> <br>
+I believe packages will be extracted to <i> /var/tmp/stb/extract </i> and you'll get next directories: <br>
+<i> Explorer </i> <br>
+<i> Lwact </i> <br>
+<i> Sneep </i> <br>
+<i> ST </i> <br><br>
+
+Actually some of directories contain installation package, like SUNWlwact_sol_sparc_3.0.pkg <br>
+This has to be translated like this <br>
+<b> pkgtrans SUNWlwact_sol_sparc_3.0.pkg . </b> (note: you need to type "pkgtrans source_file destination_directory" ) <br>
+and this will create directory <b> SUNWlwact </b> so package can be installed with <b> pkgadd </b> command. <br><br>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+
+</html>
+
+

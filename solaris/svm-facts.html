@@ -1,0 +1,146 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux svm server storages jbod development">
+<meta name="keywords" content="solaris volume manager, metadb, unix, linux, system, administration">
+<title> Solaris SVM facts  </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> Solaris Volume Manager </font></h2>
+<pre>
+Basically what you want and is most important for you is that active data is available even after say hardware failure. 
+
+RAID (Redundant Array of Independent Disks) Levels
+
+1. RAID 0 (stripes and concatenation) - there is no redundancy here, provides fast I/O
+2. RAID 1 (mirroring) - data is mirrored on two or more disks, data can be read from drives simultaneously. SVM also supports RAID 1+0 or 0+1
+3. RAID 5 (striping with parity) - each dish has data and parity stripe. If possible use hot spares here.
+
+<table border=1>
+<tr bgcolor=cccccc>
+<td>Requirement</td> <td>RAID 0 - Concatenation (writes data to first disk until it is full, then moves to next one)</td> <td>RAID 0 - Stripe without parity (spreads data equally across all disks)</td> <td>RAID 1 - Mirror</td> <td> RAID 5 - Stripe set with parity </td> <td>Soft Partition (divide volume into more smaller volumes)</td> 
+</tr>
+<tr>
+<td>Redundancy</td><td>No </td><td>No</td><td>Yes</td><td>Yes</td><td>No</td>
+</tr>
+<tr>
+<td>Improved read performance</td><td>No</td><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td>
+</tr>
+<tr>
+<td>Improved write performance</td><td>No</td><td>Yes</td><td>No</td><td>No</td><td>No</td>
+</tr>
+<tr>
+<td>More than 8 slices per device</td><td>No</td><td>No</td><td>No</td><td>No</td><td>Yes</td>
+</tr>
+<tr>
+<td>Lager available storage space</td><td>Yes</td><td>Yes</td><td>No</td><td>Yes</td><td>No</td>
+</tr>
+</table>
+SVM is using virtual disks to manage physical ones. Virtual disk is volume or metadevice.  
+
+File system sees volume as physical disk. SVM converts I/O directed to/from volume into I/O to/from physical member disk. 
+
+So basically, SVM is layer of software that sits between Physical Disks and File System. 
+
+SVM volumes are built from disk slices or other volumes. 
+
+SVM is integrated into SMF:
+<table bgcolor=cccccc><tr><td><pre>
+# svcs -a |egrep "md|meta"
+disabled       Jun_10   svc:/network/rpc/mdcomm:default
+disabled       Jun_10   svc:/network/rpc/metamed:default
+disabled       Jun_10   svc:/network/rpc/metamh:default
+online         Jun_10   svc:/system/metainit:default
+online         Jun_10   svc:/network/rpc/meta:default
+online         Jun_10   svc:/system/mdmonitor:default
+online         Jun_10   svc:/system/fmd:default
+</pre></td></tr></table>
+<b>State Database and Replicas</b> 
+
+SVM State Database has configuration and status information for all volumes, hot spares and disk sets. For redundancy, multiple replicas (copies) of database are maintained.  
+Minimum of 3 replicas are needed (in case of same failure, SVM is using majority consensus algorithm to determine valid replicas, and majority is half + 1).
+
+Replicas facts: 
+1. Max number of replicas per disk set is 50
+2. By default, replica is <font color=blue>4Mb (8192 disk sectors)</font>
+3. Do not store replicas on external storages
+4. Replicas cannot be placed on root (/), /usr and swap slices
+5. Even replica(s) fail, system continues to run if there are at least half of them available. If there are less then half replicas available, system will panic
+
+<b>Creating State Database Replicas</b>
+
+The Solaris hard drive is traditionally limited to 8 slices (partition), 0-7. 
+Use seventh one for replicas. 
+
+Use "format" to determine how disks are defined.
+<table bgcolor=cccccc><tr><td><pre>
+# <b>metadb -afc 3 c1t1d0s7</b>
+</pre></td></tr></table> 
+<b>-a</b> = add replicas
+<b>-f</b> = force creation of initial replica
+<b>-c</b> = number of replica
+<table bgcolor=cccccc><tr><td><pre>
+# <b>metadb -i</b>
+        flags           first blk       block count
+     a        u    r    16              8192            /dev/dsk/c1t1d0s7
+     a        u    r    8208 <font color=blue>(8192+16)</font>  8192            /dev/dsk/c1t1d0s7
+     a        u    r    16400<font color=blue>(8208+8192)</font>8192            /dev/dsk/c1t1d0s7
+ r - replica does not have device relocation information
+ o - replica active prior to last mddb configuration change
+ u - replica is up to date
+ l - locator for this replica was read successfully
+ c - replica's location was in /etc/lvm/mddb.cf
+ p - replica's location was patched in kernel
+ m - replica is master, this is replica selected as input
+ W - replica has device write errors
+ a - replica is active, commits are occurring to this replica
+ M - replica had problem with master blocks
+ D - replica had problem with data blocks
+ F - replica had format problems
+ S - replica is too small to hold current data base
+ R - replica had device read errors
+</pre></td></tr></table> 
+<b>Deleting replicas</b>
+
+Have 8 now. 
+<table bgcolor=cccccc><tr><td><pre>
+# metadb
+        flags           first blk       block count
+     a        u    r    16              8192            /dev/dsk/c1t1d0s7
+     a        u    r    8208            8192            /dev/dsk/c1t1d0s7
+     a        u    r    16400           8192            /dev/dsk/c1t1d0s7
+     <font color=red>a        u    r    16              200             /dev/dsk/c1t0d0s7
+     a        u    r    216             200             /dev/dsk/c1t0d0s7
+     a        u    r    416             200             /dev/dsk/c1t0d0s7
+     a        u    r    616             200             /dev/dsk/c1t0d0s7
+     a        u    r    816             200             /dev/dsk/c1t0d0s7</font>
+</pre></td></tr></table>
+Want to delete <font color=red>five (5)</font> from c1t0d0s7
+
+# <b>metadb -d -f /dev/dsk/c1t0d0s7</b>
+
+Have 3 now. 
+<table bgcolor=cccccc><tr><td><pre>
+# metadb
+        flags           first blk       block count
+     a        u    r    16              8192            /dev/dsk/c1t1d0s7
+     a        u    r    8208            8192            /dev/dsk/c1t1d0s7
+     a        u    r    16400           8192            /dev/dsk/c1t1d0s7
+</pre></td></tr></table>
+Tips:
+
+1. Take good care (like backup) of files: <b>/etc/lvm/mddb.cf</b> (config file of SVM database) and <b>/etc/lvm/md.cf</b> (config file of metadevices)
+2. Backup info about disks/partitions: keep copy of output from commands <b>prtvtoc</b> and <b>metastat -p</b>
+</pre>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>

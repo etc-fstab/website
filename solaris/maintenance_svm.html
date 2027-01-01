@@ -1,0 +1,137 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux svm solaris server storages jbod development">
+<meta name="keywords" content="maintenance, svm, solaris volume manager, raid 1, mirror, concatenation, metadb, unix, linux, system, administration">
+<title> SVM Maintenance </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> SVM Maintenance </font></h2>
+
+<h3>Attaching/Detaching submirror</h3>
+<pre>
+As you saw in <a href="svm-raid1-sparc.html" target="_blank"> the docs </a> (about creating SVM RAID1), there is command <b>metattach</b> that works like:
+
+# <b>metattach d4 d24 </b> (attach submirror to mirror)
+Or
+# <b>metattach d40 c1t1d0s5 </b> (attach slice to stripe)
+
+Whit <b>metattach</b>, resync of new submirror starts automatically. 
+
+Sometimes you need to do opposite, to de-attach submirror. 
+
+# <b> metadetach d4 d24 </b>
+
+This breaks mirror permanently. 
+</pre>
+<h3>Placing submirror offline/online</h3>
+<pre>
+This is now different story, since placing submirror offline does not breaks mirror design. 
+
+With <b>metaoffline</b>, SVM stops reading/writing to submirror that have been taken offline. 
+During this time all writes are kept track of. Once submirror is back online, data will be resynchronized. 
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>metaoffline d4 d24</b>
+d4: submirror d24 is offlined
+</pre></td></tr></table>
+But offline submirror can still be mounted as read-only (like here mount to /.1). 
+This can be used if you want to backup data from submirror (/.1), but note that now you don't have redundancy on d4.  
+
+<table bgcolor=cccccc><tr><td><pre>
+/dev/md/dsk/d4    2055643    2195 1991779     1%    /.0
+/dev/md/dsk/d24   2055643    2195 1991779     1%    /.1 (read-only)
+</pre></td></tr></table>
+Offline submirror is back online with command <b>metaonline</b> and with machine reboot. 
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>metaonline d4 d24</b>
+d4: submirror d24 is onlined
+</pre></td></tr></table>
+</pre>
+<h3>Replacing components of submirror or metadevice of RAID5</h3>
+<pre>
+Two states will require component replacement: <i>Last Erred</i> and <i>Maintenance</i>. Always replace maintenance state component first. 
+
+Let's try example - check your mirror
+<table bgcolor=cccccc><tr><td><pre>
+# <b>metastat d4</b>
+d4: Mirror
+    Submirror 0: d14
+      State: Okay
+    Submirror 1: d24
+      State: Okay
+    Pass: 1
+    Read option: roundrobin (default)
+    Write option: parallel (default)
+    Size: 4195944 blocks (2.0 GB)
+
+d14: Submirror of d4
+    State: Okay
+    Size: 4195944 blocks (2.0 GB)
+    Stripe 0:
+        Device     Start Block  Dbase        State Reloc Hot Spare
+        c1t0d0s4          0     No            Okay   No
+
+<font color=red>d24</font>: Submirror of d4
+    State: Okay
+    Size: 4195944 blocks (2.0 GB)
+    Stripe 0:
+        Device     Start Block  Dbase        State Reloc Hot Spare
+        <font color=red>c1t1d0s4</font>          0     No            Okay   No
+
+Device Relocation Information:
+Device   Reloc  Device ID
+c1t0d0   No     -
+c1t1d0   No     -
+</pre></td></tr></table>
+Say we want to replace slice in <font color=red>submirror d24</font>. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>metareplace d4 c1t1d0s4 c1t1d0s5</b>
+d4: device <font color=red>c1t1d0s4</font> is replaced with <font color=blue>c1t1d0s5</font>
+</pre></td></tr></table>
+See what we have now, there is resync in progress
+<table bgcolor=cccccc><tr><td><pre>
+# <b>metastat d4</b>
+d4: Mirror
+    Submirror 0: d14
+      State: Okay
+    Submirror 1: d24
+      State: Resyncing
+    <font color=blue>Resync in progress: 3 % done</font>
+    Pass: 1
+    Read option: roundrobin (default)
+    Write option: parallel (default)
+    Size: 4195944 blocks (2.0 GB)
+
+d14: Submirror of d4
+    State: Okay
+    Size: 4195944 blocks (2.0 GB)
+    Stripe 0:
+        Device     Start Block  Dbase        State Reloc Hot Spare
+        c1t0d0s4          0     No            Okay   No
+
+d24: Submirror of d4
+    State: Resyncing
+    Size: 4195944 blocks (2.0 GB)
+    Stripe 0:
+        Device     Start Block  Dbase        State Reloc Hot Spare
+        <font color=blue>c1t1d0s5</font>          0     No       Resyncing   No
+
+Device Relocation Information:
+Device   Reloc  Device ID
+c1t0d0   No     -
+c1t1d0   No     -
+</pre></td></tr></table>
+</pre>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>

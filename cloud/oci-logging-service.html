@@ -1,0 +1,248 @@
+<html>
+          
+<head>
+<meta name="description" content="oracle cloud unix linux logging fluetd oci">
+<meta name="keywords" content="oracle cloud unix linux logging fluetd oci">
+<title> OCI Logging service  </title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h1> OCI Logging service   </h1>
+<ul>
+  <li><a href='#intro'> Intro </a></li>
+  <li><a href='#logs'> Logs </a></li>
+    <ul>
+      <li><a href='#auditlogs'> Audit logs  </a></li>
+      <li><a href='#servicelogs'> Service logs  </a></li>
+      <li><a href='#customlogs'> Custom logs  </a></li>
+        <ul>
+          <li><a href='#oci-compute'> OCI compute </a></li>
+          <li><a href='#on-prem'> On-prem host </a></li>
+          <li><a href='#search'> Logs retention and search </a></li>
+        </ul>  
+    </ul>
+</ul>
+
+
+   
+
+<h2 id="intro"> <font color=red> Intro </font></h2> 
+
+Oracle adopts Cloud Native Computing Foundation standards (CNCF is like a home for many open source projects):
+
+<ul>
+  <li> Fluentd is open-source log collector, it collects events from various data sources 
+       and writes them to various locations (files, database, cloud service). </li>
+  <li> Cloudevents is a specification for describing event data in common formats, 
+        supported by different systems, tools, cloud services, etc. </li>
+</ul>
+
+<h2 id="logs"> <font color=red> Logs </font></h2> 
+
+There are three types:
+
+<h3 id="auditlogs"> <font color=blue> Audit logs </font></h3> 
+
+Read-only logs from the Audit service. 
+It automatically records calls to OCI services. <b> Observability and management - Logging - Audit </b>
+
+<h3 id="servicelogs"> <font color=blue> Service logs </font></h3> 
+
+Service logs can be enabled for supported OCI services.
+<b> Storage - Object Storage - Bucket (select a bucket) - Logs - Enable logs (for read and write events). </b>
+
+<h3 id="customlogs"> <font color=blue> Custom logs </font></h3>
+
+<h4 id="oci-compute"> <font color=green><u> OCI compute </u></font></h4>
+
+An OCI compute with supported OS (OL7-8, Win, not Solaris) comes with installed unified-monitoring-agent 
+(RPM description: Oracle Unified Agent custom fluentd distribution).
+<ul>
+  <li> Service: unified-monitoring-agent </li>
+  <li> Configuration: /etc/unified-monitoring-agent/conf.d/fluentd_config/fluentd.conf </li>
+</ul>
+
+<h5> Policy </h5>
+
+Identity and Security - Policies - Create Policy, 
+syntax "allow dynamic-group &lt;dg-name&gt; to use log-content in compartment &lt;compartment-name&gt;"
+
+<h5> Log group </h5>
+
+A log group is a container for organizing logs. Logs must belong to some group. Example:
+<ul>
+    <li> Log group "compartment-name"-computes (logging destination for all computes in this compartment) </li>
+    <li> There are multiple logs in this log group (var_log, apache, some-script, some-app) </li>
+</ul>
+
+<h5> Agent (fluentd) </h5>
+
+A log has one or more agent (fluend) configuration (created via OCI console):
+
+<ul>
+  <li> config name, description </li>
+  <li> dynamic group </li>
+  <li> log inputs (file path: /var/log/*) </li>
+  <li> log destination (log group and log name) </li>
+</ul>
+
+On a host, the unified-monitoring-agent service reads agent configuration from OCI, and downloads it to the host.
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+Example of etc/unified-monitoring-agent/conf.d/fluentd_config/fluentd.conf
+&lt;source&gt;
+@type tail
+tag 676961.varlog
+path /var/log/*
+pos_file /etc/unifiedmonitoringagent/pos/676961-varlog.pos
+path_key tailed_path
+&lt;parse&gt;
+@type syslog
+parser_type regexp
+&lt;/parse&gt;
+&lt;/source&gt;
+
+&lt;match 676961.**&gt;
+@type oci_logging
+log_object_id ocid1.log.oc1.iad.amxxxxxxx # OCI ID for a log
+&lt;buffer tag&gt;
+@type file
+retry_timeout 3h
+path /opt/unifiedmonitoringagent/run/buffer/676961
+disable_chunk_backup true
+chunk_limit_size 5MB
+flush_interval 180s
+total_limit_size 1GB
+overflow_action throw_exception
+retry_type exponential_backoff
+&lt;/buffer&gt;
+&lt;/match&gt;
+</pre></td></tr></tbody></table>
+
+
+<h4 id="on-prem"> <font color=green><u> On-prem host </u></font></h4>
+
+<h5> Policy </h5>
+Syntax: "allow group &lt;user-group-name&gt; to use log-content in compartment &lt;compartment-name&gt;"
+
+<h5> Log group </h5>
+
+A log group is a container for organizing logs. Logs must belong to some group. Example:
+
+<ul>
+  <li> Log group "on-prem" (logging destination for on-prem hosts, OL7-8) </li>
+  <li> There are multiple logs in this log group (var_log, apache, some-script, some-app) </li>
+</ul>
+
+<h5> Agent (fluentd) </h5>
+
+A log has one or more agent (fluend) configuration (created via OCI console):
+
+<ul>
+  <li>config name, description</li>
+  <li>user group</li>
+  <li>log inputs (file path: /var/log/*)</li>
+  <li>log destination (log group and log name)</li>
+</ul>
+
+<h5> Agent installation </h5>
+
+<ul>
+  <li> Install "Oracle Unified Agent custom fluentd distribution" RPM.
+       Look for something like unified-monitoring-agent-2.5.8-0.el7.x86_64.rpm 
+       and unified-monitoring-agent-2.5.8-0.el8.x86_64.rpm </li>
+  <li> Configure OCI profiles to be used by agent.   </li>
+</ul>
+
+The file /etc/unified-monitoring-agent/.oci/config must have two identical profiles, DEFAULT and UNIFIED_MONITORING_AGENT.
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+[DEFAULT]
+#log_requests=True
+user=ocid1.user.oc1..aaaa..45q  # OCI ID for user, who's member of user group
+fingerprint=....
+key_file=...
+tenancy=ocid1.tenancy.oc1... #tenancy oci id
+region=your-region #ex. us-ashburn-1 
+[UNIFIED_MONITORING_AGENT]
+#log_requests=True
+user=ocid1.user.oc1..aaa..n45q # OCI ID for user, who's member of user group
+fingerprint=...
+key_file=..
+tenancy=ocid1.tenancy.oc1... # tenancy oci id
+region=your-region #ex. us-ashburn-1
+</pre></td></tr></tbody></table>
+
+<h5> Agent services </h5>
+
+<ul>
+  <li> unified-monitoring-agent </li>
+  <li> unified-monitoring-agent_config_downloader </li>
+</ul>
+
+To verify that on-prem host agent can download fluentd config: <br>
+<i> $ journalctl -u unified-monitoring-agent_config_downloader </i>
+
+<br><br>
+To verify log batching on on-prem host:<br>
+<i> $ tail -f /var/log/unified-monitoring-agent/unified-monitoring-agent.log </i>
+
+
+<h4 id="search"> <font color=green> Logs retention and search </font></h4>
+
+Logs retention is up to 6 months, but logs search is allowed only for last 14 days.
+
+<br><br>Search example, show/count number of logs.   
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+#!/bin/bash
+time_start="2021-09-13T22:30Z"
+time_end="2021-09-16T09:30Z"
+
+readonly compartment="ocid1.compartment.oc1....""
+readonly log_group="ocid1.loggroup.oc1.iad...."
+readonly log="ocid1.log.oc1.iad.a...."
+
+# Count log number
+echo Total logs from ${time_start} to ${time_end} is:
+
+oci logging-search search-logs \
+--time-start ${time_start} --time-end ${time_end} \
+--search-query \
+'search "ocid1.compartment.oc1.../ocid1.loggroup.oc1.iad.../ocid1.log.oc1.iad..." | count' \
+| jq '.data.results[0].data.count'
+
+exit 0
+</pre></td></tr></tbody></table>
+
+<br><br>Search example, print logs after parse json (date, host, message) 
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+#!/bin/bash
+# Search all logs in specified time period
+time_start="2021-09-15T22:30Z"
+time_end="2021-09-16T05:30Z"
+
+readonly compartment="ocid1.compartment.oc1....""
+readonly log_group="ocid1.loggroup.oc1.iad...."
+readonly log="ocid1.log.oc1.iad.a...."
+
+oci logging-search search-logs \
+--time-start ${time_start} --time-end ${time_end} \
+--search-query \
+'search "ocid1.compartment.oc1.../ocid1.loggroup.oc1.iad.../ocid1.log.oc1.iad..."' \
+| jq -j '.data.results[].data.logContent| .time, " ",.data.host, " ",.data.message,"\n"'
+
+# some other jq examples:
+#| jq -j '.data.results[].data.logContent.data| " ",.host,": ",.message,"\n"'
+#| jq '.data.results[] | .data.logContent.data | .host,.message'
+# jq -j '.data.results[].data.logContent.data| " ",.host,": ",.message,"\n"'
+exit 0
+</pre></td></tr></tbody></table>

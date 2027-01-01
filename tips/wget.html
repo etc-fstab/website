@@ -1,0 +1,83 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="wget, web site, backup, unix, solaris, linux, system, administration">
+<title> wget and backup of web site  </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> wget - one simple/"cheap" way to backup your web site</font></h2>
+
+<pre>
+Okay, so I have this site and want simple way to back it up, since my web host provider doesn't backup site with cheap hosting plan :-) 
+
+I am sure there are tons of solutions for such backup but this was really on the top on my head (although I already have kind of another backup since I create files on my machine and upload to the live site). 
+
+Anyways, I was curious how long backup takes so hence use of <b>time</b> command. 
+
+Note:  I prefer using /usr/bin/time instead of built-in shell command, since it gives somehow more convenient output, like below example.
+<table bgcolor=cccccc><tr><td><pre>
+# <b>/usr/bin/time sleep 15</b>
+real       15.0
+user        0.0
+sys         0.0
+
+# <b>time sleep 15</b>
+0.00u 0.01s 0:15.04 0.0%
+</pre></td></tr></table>
+
+So here you go, "cheap" backup :)
+<table bgcolor=cccccc><tr><td><pre>
+<b>/usr/bin/time -p wget --mirror -t 10 -o etcfstab_backup.log http://www.etcfstab.com/</b>
+
+-t = try 10 times site (to unlimit the number of retries, use -t inf or -t 0, default is 20 retries)
+-o = log file 
+</pre></td></tr></table>
+No need to type destination dir, www.etcfstab.com will be automatically created in the current directory.
+
+This does not backup subdirectories; they have to be done manually, like: 
+<table bgcolor=cccccc><tr><td><pre>
+/usr/bin/time -p wget --mirror -t 10 -o etcfstab_backup.log http://www.etcfstab.com/kumon/
+</pre></td></tr></table>
+The subdirectory 'kumon' will be also created automatically under www.etcfstab.com
+
+Another thing, if you for example change file name on live server's directory and back it up, you will backup new file name, but old one still stays in your backup. 
+So this '--mirror' option is not really what it claims to be. 
+
+Say, you want to see size of your backup. 
+
+Check disk usage of the direcotry with <b>du</b> command: 
+<table bgcolor=cccccc><tr><td><pre>
+# du -s www.etcfstab.com/
+34028   www.etcfstab.com
+</pre></td></tr></table>
+-s = total sum of directory 
+
+Note: This shows size in 512 byte unit, so what you see multiple with 512 and you'll get size in bytes. 
+
+34028 x 512 = 17422336 bytes
+
+Use <b>-k</b> to see size in kilo bytes:
+<table bgcolor=cccccc><tr><td><pre>
+# du -sk www.etcfstab.com/
+17014   www.etcfstab.com
+</pre></td></tr></table>
+Or use <b>-h</b> to see humanly readable output, like in bytes, kilo bytes or mega bytes. 
+<table bgcolor=cccccc><tr><td><pre>
+# du -sh www.etcfstab.com/
+  17M   www.etcfstab.com
+</pre></td></tr></table>
+</pre>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>

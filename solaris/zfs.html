@@ -1,0 +1,245 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux zfs server storages jbod development">
+<meta name="keywords" content="zfs, zpool, snapshot, troubleshooting, network, performance, unix, solaris, linux, system, administration">
+<title>  ZFS </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> ZFS File System </font></h2>
+<pre>
+This is the 128-bit operating system by Sun Microsystems. 
+
+Design principles: 
+
+1. It does for storages same what virtual memory does for memory.
+2. It keeps data always consistent on the disk(s)
+
+History of File systems 
+
+1. (Begging) File system managed single hard disk
+2. (Volumes) Insert s/w (SVM) between FS and physical disk(s) that manages all physical disks, create volumes and present volume to FS as one reliable disk.  
+3. (ZFS) ZFS sits above pool of hard disks (one or more ZFS). 
+	There is no partitions
+	Pool size grows automatically when added new disks (same as RAM grows when added new memory module)
+	All storage in the pool is shared among all ZFS 
+
+<u>FS/Volume I/O Stack characteristics: </u>
+
+The loss of power creates non consistent data on disks, so fsck is frequently used tool to correct inconsistency. 
+Solution for this problem is journaling - logging any changes to journal before committing them to FS. After crash, recovery involves replying changes from journal until FS is consistent again.   
+
+1. Write to journal "I will rename file-1 to file-2"
+2. Perform I/O on disk to accomplish renaming 
+3. After renaming, going back to journal and say "Renaming successful" 
+4. In case of power outage in the middle of step 2, there is inconsistency on the disk. 
+5. Recovery check journal and see that renaming was action when power went off, so knows exactly where to go and fix inconsistency. 
+
+<u>ZFS I/O Stack characteristics:</u>
+
+ZFS is transactional FS (same as banking payment online succeed or fall as a whole, any operation on ZFS succeed or fall as a whole). 
+Live data is never overwritten (initial block with consistent data is intact - can be snapshot, while new blocks with new data become consistent).    
+
+1. There is DMU (Data Management Unit) between ZFS and disk(s) pool that is doing transactions for ZFS. 
+2. ZFS says to DMU - I want to perform list of these operations in order to rename the file. Do all of them, if you cannot do all of them then do none of them.  
+3. DMU take list of all operations (steps) and create transactional group. 
+4. DMU performs transactional group on pool, so operations from 2) are done "all or nothing". 
+5. DMU also doesn't overwrite existing data, so FS is always consistent. 
+
+ZFS also does disk scrubbing - scan disks in pool, validate checksum and if there is error, corrects it.
+
+<u>Creating zpool and zfs</u> (and working with them) 
+ 
+Just run zpool or zfs and OS tells that you miss commands and shows the usage. 
+<table bgcolor=cccccc><tr><td><pre>
+# zpool ( or zfs)
+missing command
+usage: zpool (or zfs) command args ...
+where 'command' is one of the following:
+</pre></td></tr></table>
+If you are not sure what would happen, use option <b>-n</b> to tell you what would happen without actually doing anything (also add <b>-f</b> to force and ignore possible errors) 
+<table bgcolor=cccccc><tr><td><pre>
+# zpool create -f<font color=red>n</font> pool-1 c0t2d0 c0t3d0
+<font color=red>would create</font> 'pool-1' with the following layout:
+
+        pool-1
+          c0t2d0
+          c0t3d0
+</pre></td></tr></table>
+Let's create pool of <font color=red>2 disks, both size 146G</font>. 
+<table bgcolor=cccccc><tr><td>
+# <b>zpool create -f pool-1 c0t2d0 c0t3d0</b>
+</pre></td></tr></table>
+So pool is now created as well as ZFS (also mounted). 
+<table bgcolor=cccccc><tr><td><pre>
+# zpool list
+NAME     <font color=red>SIZE</font>    USED   AVAIL    CAP  HEALTH     ALTROOT
+pool-1   <font color=red>272G</font>     90K    272G     0%  ONLINE     -
+
+# zfs list
+NAME     USED  AVAIL  REFER  MOUNTPOINT
+pool-1    87K   268G  24.5K  /pool-1
+</pre></td></tr></table>
+ZFS file system is cheap, easily created and deleted. 
+<table bgcolor=cccccc><tr><td><pre>
+# zfs create pool-1/home
+# zfs create pool-1/home/user1
+# zfs create pool-1/home/user2
+# zfs list
+NAME                USED  AVAIL  REFER  MOUNTPOINT
+pool-1              180K   268G  25.5K  /pool-1
+pool-1/home        76.5K   268G  27.5K  /pool-1/home
+pool-1/home/user1  24.5K   268G  24.5K  /pool-1/home/user1
+pool-1/home/user2  24.5K   268G  24.5K  /pool-1/home/user2
+</pre></td></tr></table>
+Destroy one ZFS (there is no leading / in front of pool-1, it is for mount point)
+<table bgcolor=cccccc><tr><td><pre>
+# zfs destroy pool-1/home/user2
+</pre></td></tr></table>
+Destroy parent ZFS with <font color=blue>children</font> ZFS (use <font color=blue>-r</font>)
+<table bgcolor=cccccc><tr><td><pre>
+# <b>zfs destroy <font color=blue>-r</font> pool-1/home</b>
+</pre></td></tr></table>
+See results, all cheap ZFS <font color=blue>are gone</font>. 
+<table bgcolor=cccccc><tr><td><pre>
+# zfs list
+NAME     USED  AVAIL  REFER  MOUNTPOINT
+pool-1    90K   268G  24.5K  /pool-1
+</pre></td></tr></table>
+Basically, ZFS is much easier to manage then UFS. 
+
+Mounting ZFS doesn't require work with /erc/vfstab file. 
+<table bgcolor=cccccc><tr><td><pre>
+# zfs set <font color=red>mountpoint=/mnt</font> pool-1
+</pre></td></tr></table>
+Get info about quota and mount. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>zfs get quota,mountpoint pool-1</b>
+NAME    PROPERTY    VALUE       SOURCE
+pool-1  quota       none        default
+pool-1  <font color=red>mountpoint  /mnt</font>        local
+</pre></td></tr></table>
+Set quota. 
+<table bgcolor=cccccc><tr><td><pre>
+# zfs set <font color=red>quota=10g</font> pool-1
+
+# <b>zfs get quota,mountpoint pool-1</b>
+NAME    PROPERTY    VALUE       SOURCE
+pool-1  <font color=red>quota       10G</font>         local
+pool-1  mountpoint  /mnt        local
+</pre></td></tr></table>
+Get ALL info. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>zfs get all pool-1</b>
+NAME    PROPERTY       VALUE                  SOURCE
+pool-1  type           filesystem             -
+pool-1  creation       Fri Nov 13  9:50 2009  -
+pool-1  used           97K                    -
+pool-1  available      10.0G                  -
+pool-1  referenced     24.5K                  -
+pool-1  compressratio  1.00x                  -
+pool-1  mounted        yes                    -
+pool-1  <font color=red>quota          10G</font>                    local
+pool-1  reservation    none                   default
+pool-1  recordsize     128K                   default
+pool-1  <font color=red>mountpoint     /mnt</font>                   local
+pool-1  sharenfs       off                    default
+pool-1  checksum       on                     default
+pool-1  compression    off                    default
+pool-1  atime          on                     default
+pool-1  devices        on                     default
+pool-1  exec           on                     default
+pool-1  setuid         on                     default
+pool-1  readonly       off                    default
+pool-1  zoned          off                    default
+pool-1  snapdir        hidden                 default
+pool-1  aclmode        groupmask              default
+pool-1  aclinherit     secure                 default
+pool-1  canmount       on                     default
+pool-1  shareiscsi     off                    default
+pool-1  xattr          on                     default
+</pre></td></tr></table>
+See available space which is quoted to 10H. 
+<table bgcolor=cccccc><tr><td><pre>
+# zfs list
+NAME     USED  AVAIL  REFER  MOUNTPOINT
+pool-1    97K  10.0G  24.5K  /mnt
+</pre></td></tr></table>
+But we have much more space left in the pool. 
+<table bgcolor=cccccc><tr><td><pre>
+# zpool list
+NAME                    SIZE    USED   AVAIL    CAP  HEALTH     ALTROOT
+pool-1                  272G    103K    272G     0%  ONLINE     -
+</pre></td></tr></table>
+Create new ZFS with setting quota.  
+<table bgcolor=cccccc><tr><td><pre>
+# <b>zfs create <font color=red>-o quota=5g</font> pool-1/jumpstart</b>
+# zfs list
+NAME               USED  AVAIL  REFER  MOUNTPOINT
+pool-1             126K  10.0G  24.5K  /mnt
+pool-1/jumpstart  24.5K  <font color=red>5.0G</font>  24.5K  /mnt/jumpstart
+</pre></td></tr></table>
+Sharing file system is also easy and no need to work with /etc/dfs/dfstab file. 
+<table bgcolor=cccccc><tr><td><pre>
+# zfs set <font color=red>sharenfs=on</font> pool-1/jumpstart
+
+# <b>showmount -e my-hostname</b>
+export list for my-hostname:
+<font color=red>/mnt/jumpstart</font> (everyone)
+
+# <b>zfs get sharenfs</b>
+NAME              PROPERTY  VALUE             SOURCE
+pool-1            sharenfs  off               default
+pool-1/jumpstart  <font color=red>sharenfs  on</font>                local
+</pre></td></tr></table>
+<u>Managing disks zpool</u>
+
+Although slices can be members of zpool, I do not think many people use them. Just go with whole disk. 
+ZFS makes one slice over whole disk (format disk using EFI label). 
+
+Total disk sectors available: 286722910 + 16384 (reserved sectors)
+<table bgcolor=cccccc><tr><td><pre>
+Part      Tag    Flag     First Sector         Size         Last Sector
+  0        usr    wm                34      136.72GB          286722910
+  1 unassigned    wm                 0           0               0
+  2 unassigned    wm                 0           0               0
+  3 unassigned    wm                 0           0               0
+  4 unassigned    wm                 0           0               0
+  5 unassigned    wm                 0           0               0
+  6 unassigned    wm                 0           0               0
+  8   reserved    wm         286722911        8.00MB          286739294
+</pre></td></tr></table>
+EFI (Extensible Firmware Interface) label is size of 34 sectors (17KB = 34 x 512B) and slice 8 is for some additional system information. 
+There is no info about disk cylinders. 
+EFI supports size of physical disk and virtual volumes greater then 2 terabytes.  
+
+NOTE: 
+See that this is different than disk formatted using SMI (Sun Microsystem Inc.) label - some people call it VTOC (Volume Table Of Content). 
+(example from SunFire X4200).
+<table bgcolor=cccccc><tr><td><pre>
+Total disk cylinders available: 8921 + 2 (reserved cylinders)
+Part      Tag    Flag     Cylinders        Size            Blocks
+  0       root    wm     524 - 1046        4.01GB    (523/0/0)    8401995
+  1       swap    wu       1 -  523        4.01GB    (523/0/0)    8401995
+  2     backup    wm       0 - 8920       68.34GB    (8921/0/0) 143315865
+  3        var    wm    1047 - 1569        4.01GB    (523/0/0)    8401995
+  4 unassigned    wm    1570 - 4180       20.00GB    (2611/0/0)  41945715
+  5 unassigned    wm    4181 - 8887       36.06GB    (4707/0/0)  75617955
+  6 unassigned    wu       0               0         (0/0/0)            0
+  7 unassigned    wm    8888 - 8920      258.86MB    (33/0/0)      530145
+  8       boot    wu       0 -    0        7.84MB    (1/0/0)        16065
+  9 unassigned    wu       0               0         (0/0/0)            0  
+</pre></td></tr></table>
+</pre>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>

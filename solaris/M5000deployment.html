@@ -1,0 +1,914 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux solaris sparc m5000 server storages jbod development">
+<meta name="keywords" content="m5000 deployment, unix, solaris, linux, system, administration">
+<title> Deployment of Solaris 10 on SPARC Enterprise M5000 </title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h1><font color=blue> Deployment of Solaris 10 on SPARC Enterprise M5000 </font></h1>
+
+
+
+<h2> <font color=#DF01D7> Overview of Solaris 10 Jumpstart Server (for SPARC clients) </font> </h2>
+
+Jumpstart is Solaris tool for OS installation over the LAN. 
+The installation is faster than using DVD and you can do consistent installation for many clients.  It is also unattended. 
+<br><br>
+Jumpstart installation is using:
+<ul>
+<li> profile text file (defines software to be installed) </li>
+<li> rules text file (defines rules/steps for install) </li>
+<li> scripts for pre and post install tasks </li>
+<li> sysidcfg (configuration information) </li>
+</ul>
+
+Note: Sun provides 'check' script that you run to verify rules file, if everything is okay, the script will generate rules.ok file. 
+ 
+<br><br>
+Basically this works like: 
+<ul>
+<li> Client boot from the network  </li>
+<li> The rules.ok file is checked   </li>
+<li> The profile in rules.ok is used for installation  </li>
+<li> If rule(s) doesn't match, regular interactive installation occurs.  </li>
+</ul>
+
+This deployment uses one server (Solaris 10 x86, say hostname = mgmt_host) as Boot, Install and Profile server, all three in one.  
+<br>
+Note: DHCP service is needed only if you need to install Solaris on i386 platform. 
+
+<h3> <font color=green> Install Solaris 10 bits </font></h3>
+
+Follow the example of procedure how to install Solaris 10 bits from ISO image.  
+<ul>
+<li> Download Solaris 10 update 11 ISO to /tmp  </li>
+<li> Run: <b> lofiadm -a /tmp/sol-10-u11-ga-sparc-dvd.iso     /dev/lofi/1 </b> (assign device to file)  </li>
+<li> <b> mount -F hsfs -o ro /dev/lofi/1 /mnt </b> (mount device to /mnt)  </li>
+<li> <b> cd /mnt/Solaris_10/Tools/ </b> (go to desired dir)  </li>
+<li> <b> ./setup_install_server  /export/install/sol_10_u11_sparc  </b> ( install jumpstart server)  </li>
+<li> Once you are done, un-mount /mnt (umount /mnt)  </li>
+<li> Remove the file /dev/lofi/1 ( command: <b> /usr/sbin/lofiadm -d /dev/lofi/1 </b> )  </li>
+</ul>
+
+
+<h3> <font color=green> Setup NFS shares </font></h3>
+
+Make sure that all relevant directories are accessible from clients over NFS. 
+These are ones with Solaris bits, clients’ profiles/rules/finish scripts. 
+
+<br><br>
+For example, have line in <b> /etc/dfs/dfstab </b> file:
+
+<table bgcolor=cccccc><tr><td><pre>
+share -F nfs -o ro,anon=0   /export/install/sol_10_u11_sparc
+</pre></td></tr></table>
+
+<br>
+And run the command: <b> shareall </b>
+
+
+
+<h3> <font color=green> The /etc/ethers file  </font></h3>
+
+Populate this file with MAC address of client system (you need MAC address of interface that clients use to boot via network)  
+
+<br>Example :
+<table bgcolor=cccccc><tr><td><pre>
+00:03:ba:cf:4b:78    sap01.austin.company.com
+</pre></td></tr></table>
+
+<br>
+Note:  one of ways to find server’s MAC address is from Open Boot (ok prompt). 
+
+<table bgcolor=cccccc><tr><td><pre>
+{ok} <b> show-nets </b>
+a) /pci@0,600000/pci@0/pci@8/pci@0,1/pci@1/network@1
+b) /pci@0,600000/pci@0/pci@8/pci@0,1/pci@1/network@0
+c) /pci@0,600000/pci@0/pci@8/pci@0/network@2,1
+d) /pci@0,600000/pci@0/pci@8/pci@0/network@2
+q) NO SELECTION
+Enter Selection, q to quit: q
+</pre></td></tr></table>
+
+<br>
+Change directories to the network device and get the MAC address
+
+<table bgcolor=cccccc><tr><td><pre>
+{ok}   cd /pci@0,600000/pci@0/pci@8/pci@0,1/pci@1/network@0
+{ok}   <b> .properties </b>
+</pre></td></tr></table>
+
+<br>Look for line like: <i>local-mac-address        00 14 4f 67 b8 7c </i>
+
+
+
+<h3> <font color=green> The /etc/hosts file  </font></h3>
+
+Add IP and host name in the /etc/hosts file 
+<br>Example:
+<table bgcolor=cccccc><tr><td><pre>
+16.106.64.76      sap01.austin.domain.com     sap01
+</pre></td></tr></table>
+Note: The RARP protocol will be used for mapping between MAC and IP and for booting client. 
+
+
+<h3> <font color=green> Adding SPARC client  </font></h3>
+
+Go to mgmt_host:/export/install/sol_10_u11_sparc/Solaris_10/Tools and install client with command <b> add_install_client </b>
+
+<br>Example:
+<table bgcolor=cccccc><tr><td><pre>
+/export/install/sol_10_u11_sparc/Solaris_10/Tools/add_install_client \
+-i 16.106.64.76  -e 00:03:ba:cf:4b:78  \
+-s 16.106.64.56:/export/install/sol_10_u11_sparc \
+-c 16.106.64.56:/jumpstart/sol-refresh/sap01.sol10u11 \
+-p 16.106.64.56:/jumpstart/sol-refresh/sap01.sol10u11 \
+sap01 sun4u
+</pre></td></tr></table>
+
+Note: platform group is sun4u
+
+<br><br>This command will add below entry to the <b> /etc/bootparams </b> file (used by client for booting over LAN):
+
+<table bgcolor=cccccc><tr><td><pre>
+sap01.austin.domain.com  root=mgmt_host:/export/install/sol_10_u11_sparc/Solaris_10/Tools/Boot install=16.106.64.56:/export/install/sol_10_u11_sparc boottype=:in sysid_config=16.106.64.56:/jumpstart/sol-refresh/sap01.sol10u11 install_config=16.106.64.56:/jumpstart/sol-refresh/sap01.sol10u11 rootopts=:rsize=8192
+</pre></td></tr></table>
+
+
+
+<h3> <font color=green> The /tftpboot directory   </font></h3>
+
+The command add_install_client also adds some entries to /tftpboot directory. 
+
+<table bgcolor=cccccc><tr><td><pre>
+106A404C -> inetboot.SUN4U.Solaris_10-3
+106A404C.SUN4U -> inetboot.SUN4U.Solaris_10-3
+</pre></td></tr></table>
+
+<br>
+The 106A404C is hexadecimal representation of client's MAC address and it's symbolic link to inetboot.SUN4U.Solaris_10-3 (this is small net kernel for booting client via LAN). 
+
+
+
+<h3> <font color=green> Services needed on a jumpstart server </font></h3>
+
+Make sure below services are running: <br>
+<br> svc:/network/rarp:default
+<br> svc:/network/rpc/bootparams:default
+<br> svc:/network/tftp/udp6:default
+
+
+
+<h3> <font color=green> Boot the client  </font></h3>
+
+Now all is ready to boot and install client from OpenBoot {ok} prompt. 
+
+<table bgcolor=cccccc><tr><td><pre>
+{ok}  boot net -v – install
+</pre></td></tr></table>
+
+<br>
+Or for example
+<table bgcolor=cccccc><tr><td><pre>
+{ok} boot /pci@0,600000/pci@0/pci@8/pci@0,1/pci@1/network@0  –v – install
+</pre></td></tr></table>
+
+
+
+<h2> <font color=#DF01D7> Overview of Jumpstart Client (SPARC) setup </font></h2>
+
+
+The clients' profiles and other relevant files are located in mgmt_host:/jumpstart/sol-refresh/ directory. 
+
+<br>Let's take example of client sap03.austin.domain.com
+
+<br>The rules, profile and finish scripts are located in mgmt_host:/jumpstart/sol-refresh/sap03.sol10u11
+
+
+<h3> <font color=green> The rules file   </font></h3>
+
+A rules file defines rules/steps for installation, to verify it run the command <b> check </b>
+
+<table bgcolor=cccccc><tr><td><pre>
+[root@g1o0007]/jumpstart/sol-refresh/sap03.sol10u11# ./check
+Validating rules...
+Validating profile profile.zfs...
+The custom JumpStart configuration is ok.
+
+[root@g1o0007]/jumpstart/sol-refresh/sap03.sol10u11# cat rules.ok
+hostname sap03 && arch sparc   -    profile.zfs   finish_script.sh
+# version=2 checksum=5648
+</pre></td></tr></table>
+
+<br>
+Here the rules show that profile.zfs and finish_script.sh will be used. 
+
+
+
+<h3> <font color=green> The profile file   </font></h3>
+
+A profile file defines what to be installed and how. Some of most important entries are: 
+
+<table bgcolor=cccccc><tr><td><pre>
+# what type of install
+install_type    initial_install
+system_type     standalone
+# zpool setup
+pool rpool auto 32g auto mirror any any
+bootenv installbe bename zfsroot dataset /var
+# what to install 
+cluster           SUNWCXall
+package SMCperl add nfs://16.106.64.56/export/mvs/software/perl/sparc/5.10
+patch 122608-08 nfs 16.106.64.56:/export/mvs/JASS_security-scripts
+</pre></td></tr></table>
+
+<br>
+So here, we can add third-party packages to be installed via NFS. Also patches are installed at this moment via NFS. 
+
+<br>See <a href="profile.zfs.txt" target="_blank"> example </a>
+
+<h3> <font color=green>  The sysidcfg file   </font></h3>
+
+This is configuration file unique for each system. It contains hostname, network parameters, encrypted root password, time zone, etc. 
+<br>See <a href="sysidcfg.txt" target="_blank"> example </a>
+
+<h3> <font color=green>  The Finish script   </font></h3>
+
+
+A finish script performs tasks after the Solaris software is installed on a system, but before the system reboots. 
+<br>
+The Solaris installation program mounts the system's file systems on <b><font color=red>  /a </font></b>. 
+<br>
+The file systems remain mounted on /a until the system reboots. 
+So the finish script performs action to the newly installed file system hierarchy by working on the file systems that are respective to /a. 
+
+<br><br>
+After the jumpstart installation is completed, the log file of finish script is redirected to <b> /var/sadm/system/logs/finish.log </b>
+
+We'll be using finish script to copy RC files to the system and to install Veritas Storage Foundation 6. 
+
+<br>See <a href="finish_script.sh.txt" target="_blank"> example </a>
+
+<h3> <font color=green>  The RC files   </font></h3>
+
+The idea of RC files is to perform actions that are not easy to be integrated in finish script or even not possible to integrate. 
+The RC scripts are located in mgt_host:/jumpstart/sol-refresh/rc_scripts/
+<br><br>
+Note that RC scripts will run after very first system reboot upon jumpstart installation. 
+Once RC script finishes, it will add underscore sign (_) in front of its name, so it will not run during future system reboots. 
+
+<br><br>
+For now, there are three RC scripts and each one does certain groups of actions. 
+
+<br><br>
+The <b> S99-00-zfs </b> is adjusting ZFS infrastructure, like creating new ZFS and setting quota and reservations. 
+<br>See <a href="S99-00-zfs.txt" target="_blank"> example </a>
+
+<br><br>
+The <b> S99-01-proto </b> is copying prototype files to the system. 
+These are files that are same on all systems, good examples are configuration files (like ntp.conf and similar ones), and SSH public keys. 
+The prototype directory is in mgmt_host:/jumpstart/sol-refresh/proto 
+<br>See <a href="S99-01-proto.txt" target="_blank"> example </a>
+
+<br><br>
+The <b> S99-02-oracle-svcs.sol_10_u11 </b> is adjusting Oracle parameters, disabling/enabling services, installing Dataprotector/OVR, setup App/Users home directories, etc.
+At the end will send the email report to Multi Vendor Systems (MVS) administrators.
+This email report has reminder what needs to be done on system manually. 
+<br>See <a href="S99-02-oracle-svcs.sol_10_u11.txt" target="_blank"> example </a>
+<br><br>
+The example of email body: 
+<table bgcolor=cccccc><tr><td><pre>
+- Install & configure Powerbroker (binary in /var/tmp)
+- Install lftp/proftpd if needed (binary in /var/tmp)
+- Install all necessary SMC packages
+- Install SSCS for domains that boot from StorEdge 3510 (binary: /var/tmp/2.5_fw_solaris_sparc.pkg)
+- Configure/enable multipathing with command (requires reboot): stmsboot -e
+- Configure Veritas Storage Foundation (mount mgmt_host:/export/mvs/software/veritas/sparc/6.0.1/dvd1-sol_sparc/sol10_sparc and run: ./installer -configure )
+- Verify /etc/passwd /etc/shadow /etc/group /etc/shells /etc/services files (copy from relevant server)
+- Setup and test Failover NICs
+- Review OpenBoot Environments, check boot devices and test boot from both disks
+- Run first JASS pass, reboot, run second JASS pass, check for failures
+- If needed, FC Firmware can be upgraded with: luxadm -e forcelip /dev/cfg/c#
+</pre></td></tr></table>
+
+
+
+<h2> <font color=#DF01D7>Post jumpstart installation setup  </font></h2>
+
+The build email report tells you what else is needed to be done on the system. 
+<br>
+Here are some additional notes. 
+
+
+
+<h3> <font color=green>  FC Firmware upgraded  </font></h3>
+
+If needed, FC Firmware can be upgraded with: 
+
+<table bgcolor=cccccc><tr><td><pre>
+luxadm -e forcelip /dev/cfg/c&lt;chunnel#&gt; 
+
+Example: luxadm -e forcelip /dev/cfg/c4
+</pre></td></tr></table>
+
+
+<h3> <font color=green>  SSCS  </font></h3>
+
+The SSCS (Sun Storage Config Software) is very useful tool for monitoring hardware state of StorEdge 3510 JBOD. 
+
+If below problem occurs:
+
+<table bgcolor=cccccc><tr><td><pre>
+[root@sap08]/opt/SUNWsscs/sbin# ./sccli
+sccli: no manageable devices found
+sccli: Type "sccli help" for valid commands.
+</pre></td></tr></table>
+
+<br>Add line: 
+<table bgcolor=cccccc><tr><td><pre>
+ses "scsiclass,03" 
+</pre></td></tr></table>
+
+<br>To the file <b> /etc/driver_aliases </b> and run command <b> touch /reconfigure </b> and reboot. 
+
+<h3> <font color=green> Multipath  </font></h3>
+
+Use command <b> stmsboot </b> to enable/disable multipath. 
+
+<br><br>Example when multipath is disabled:
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b> stmsboot -L </b>
+stmsboot: MPxIO is not enabled
+stmsboot: MPxIO disabled
+
+# zpool status
+  pool: rpool
+ state: ONLINE
+ scan: none requested
+config:
+        NAME          STATE     READ WRITE CKSUM
+        rpool         ONLINE       0     0     0
+          mirror-0    ONLINE       0     0     0
+            c0t0d0s0  ONLINE       0     0     0  ---&gt; traditional disk name (no multipath) 
+            c0t1d0s0  ONLINE       0     0     0
+</pre></td></tr></table>
+
+<br>
+Example after enabling multipath 
+<br>(there are 4 disks in the system, 2 SAN paths):
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b> stmsboot -L </b>
+non-STMS device name                    STMS device name
+------------------------------------------------------------------
+<font color=yellow> /dev/rdsk/c0t123d0      /dev/rdsk/c6t500000E01142FC30d0 </font>
+<font color=green> /dev/rdsk/c0t120d0      /dev/rdsk/c6t500000E0110CB8B0d0 </font>
+<font color=blue> /dev/rdsk/c0t114d0      /dev/rdsk/c6t500000E011070DE0d0 </font>
+<font color=purple> /dev/rdsk/c0t117d0      /dev/rdsk/c6t500000E011431A00d0 </font>
+<font color=purple> /dev/rdsk/c1t117d0      /dev/rdsk/c6t500000E011431A00d0 </font>
+<font color=yellow>  /dev/rdsk/c1t123d0      /dev/rdsk/c6t500000E01142FC30d0 </font>
+<font color=green> /dev/rdsk/c1t120d0      /dev/rdsk/c6t500000E0110CB8B0d0 </font>
+<font color=blue> /dev/rdsk/c1t114d0      /dev/rdsk/c6t500000E011070DE0d0 </font>
+
+# zpool status
+  pool: rpool
+ state: ONLINE
+ scan: none requested
+config:
+        NAME                         STATE     READ WRITE CKSUM
+        rpool                        ONLINE     0     0     0
+          mirror-0                   ONLINE     0     0     0
+            <font color=blue> c6t500000E011070DE0d0s0 </font>ONLINE    0   0     0  ---&gt; disk name with multipath enabled 
+            <font color=purple> c6t500000E011431A00d0s0 </font>ONLINE    0   0     0
+</pre></td></tr></table>
+
+
+<h3> <font color=green> Veritas Storage Foundation version 6 Configuration  </font></h3>
+
+Mount Veritas source from mgmt_host:
+<table bgcolor=cccccc><tr><td><pre>
+# mount -F nfs 16.106.64.56:/export/mvs/software/veritas/sparc/6.0.1/dvd1-sol_sparc/sol10_sparc /mnt
+</pre></td></tr></table>
+
+<br>And start the Veritas configuration
+<table bgcolor=cccccc><tr><td><pre>
+# cd /mnt ; ./installer –configure
+</pre></td></tr></table>
+
+
+<br>
+The example:
+<table bgcolor=cccccc><tr><td><pre>
+     1)  Veritas Dynamic Multi-Pathing (DMP)
+     2)  Veritas Cluster Server (VCS)
+     <font color=red>3)  Veritas Storage Foundation (SF) </font>
+     4)  Veritas Storage Foundation and High Availability (SFHA)
+     5)  Veritas Storage Foundation Cluster File System HA (SFCFSHA)
+     6)  Symantec VirtualStore (SVS)
+     7)  Veritas Storage Foundation for Sybase ASE CE (SFSYBASECE)
+     8)  Veritas Storage Foundation for Oracle RAC (SF Oracle RAC)
+Select a product to configure: [1-8,q] <font color=red>3 </font>
+
+Verifying systems: 100%
+    Estimated time remaining: (mm:ss) 0:00                                                             5 of 5
+    Checking system communication ..................................................................... Done
+    Checking release compatibility .................................................................... Done
+    Checking installed product ........................................................................ Done
+    Checking platform version ......................................................................... Done
+    Performing product prechecks ...................................................................... Done
+
+ 1)  Enter a valid license key
+ 2)  Enable keyless licensing and complete system licensing later
+How would you like to license the systems? [1-2,q] (2)
+
+
+     1)  SF Standard
+     <font color=red>2)  SF Enterprise </font>
+     b)  Back to previous menu
+Select product mode to license: [1-2,b,q,?] <font color=red>(2)</font>
+
+Would you like to enable the Veritas Volume Replicator? [y,n,q] (n)
+
+Starting SF: 100%
+    Estimated time remaining: (mm:ss) 0:00                                                 15 of 15
+    Performing SF configuration ............................................................ Done
+    Starting vxdmp ......................................................................... Done
+    Starting vxio .......................................................................... Done
+    Starting vxspec ........................................................................ Done
+    Starting vxconfigd ..................................................................... Done
+    Starting vxesd ......................................................................... Done
+    Starting vxrelocd ...................................................................... Done
+    Starting vxcached ...................................................................... Done
+    Starting vxconfigbackupd ............................................................... Done
+    Starting vxattachd ..................................................................... Done
+    Starting vxportal ...................................................................... Done
+    Starting fdd ........................................................................... Done
+    Starting vxdbd ......................................................................... Done
+    Starting odm ........................................................................... Done
+    Performing SF poststart tasks .......................................................... Done
+</pre></td></tr></table>
+
+<br>
+The license file is mgmt_host:/export/mvs/software/veritas/sparc/6.0.1/license.txt
+
+<br><br>
+To verify if product is licensed, run <b> installer </b> (without any arguments)
+
+<table bgcolor=cccccc><tr><td><pre>
+Symantec Product                                   Version Installed    Licensed
+===============================================
+Veritas File System                                6.0.100.000          yes
+Veritas Dynamic Multi-Pathing                      6.0.100.000          yes
+Veritas Volume Manager                             6.0.100.000          yes
+Veritas Cluster Server                             none                 no
+<font color=red>Veritas Storage Foundation                         6.0.100.000          yes</font>
+Veritas Storage Foundation and High Availability   none                 no
+Veritas Storage Foundation Cluster File System HA  none                 no
+Symantec VirtualStore                              none                 no
+Veritas Storage Foundation for Sybase ASE CE       none                 no
+Veritas Storage Foundation for Oracle RAC          none                 no
+</pre></td></tr></table>
+
+<br>
+At the end, un-mount /mnt 
+
+
+
+<h3> <font color=green> Setup and test Failover NICs  </font></h2>
+
+Edit the primary NIC file /etc/hostname.<interface_name0> (example: hostname.nxge0) and edit the only line in the file to look as follow
+
+<table bgcolor=cccccc><tr><td><pre>
+&lt;IP_address&gt; netmask + broadcast + group shared0 up
+</pre></td></tr></table>
+
+<br>Where IP_address is the IP address of the host your doing, e.g. 16.140.64.185, so whole file is like:
+<br><b>16.140.64.185 netmask + broadcast + group shared0 up</b>
+
+<br><br>Edit the secondary NIC file /etc/hostname.nxge1 and place the following in the file as the only line. 
+
+<table bgcolor=cccccc><tr><td><pre>
+group shared0 standby up
+</pre></td></tr></table>
+
+<br>Reboot the server for the changes to take effect. . 
+
+Or, to make the changes by hand, instead of rebooting. 
+
+<table bgcolor=cccccc><tr><td><pre>
+#ifconfig nxge0 group shared0
+#ifconfig nxge1 plumb
+#ifconfig nxge1 group shared0 standby
+</pre></td></tr></table>
+
+
+<br>Testing NIC Failover:
+
+<br> In order to simulate a failure of the nxge0 interface, do the following. 
+
+<table bgcolor=cccccc><tr><td><pre>
+# if_mpadm -d nxge0
+</pre></td></tr></table>
+
+Try pinging the gateway, then try pinging another system outside of the network using the IP address, then doing an nslookup of something to see that name resolution works. 
+If this doesn't work, then you've used the wrong secondary interface or the cabling in wrong. 
+
+<br>To simulate nxge0 recovery, do the following. 
+
+<table bgcolor=cccccc><tr><td><pre>
+# if_mpadm -r nxge0
+</pre></td></tr></table>
+
+
+
+<h3> <font color=green> Review OpenBoot Environments, check boot devices and test boot from both disks   </font></h2>
+
+SSH to the M5000's XSCF and review Domains on it:
+
+<table bgcolor=cccccc><tr><td><pre>
+XSCF> showdcl -a
+DID   LSB   XSB   Status
+00                Running
+      00    00-0
+      01    00-2
+      02    00-3
+      03    01-2
+---------------------------
+01                Running
+      00    00-1
+---------------------------
+02                Running
+      00    01-0
+</pre></td></tr></table>
+
+
+
+<br>Example of connecting to the serial console of Domain 0:
+
+<table bgcolor=cccccc><tr><td><pre>
+XSCF> console -d 0
+
+Console contents may be logged.
+Connect to DomainID 0?[y|n] :y
+sap03.austin.domain.com console login:
+</pre></td></tr></table>
+
+<br>
+To disconnect from serial console and return to XCSF press:  <b><font color=red> #. </font></b>
+
+<br><br>Determine both disks in zpool (in our case it’s names rpool)
+
+<table bgcolor=cccccc><tr><td><pre>
+# zpool status
+  pool: rpool
+ state: ONLINE
+ scan: none requested
+config:
+        NAME                         STATE     READ WRITE CKSUM
+        rpool                        ONLINE       0     0     0
+          mirror-0                   ONLINE       0     0     0
+            <font color=yellow>c7t5000C50007A7A6D3d0s0</font>  ONLINE       0     0     0
+            <font color=green>c7t5000C5000F446FCFd0s0</font>  ONLINE       0     0     0
+</pre></td></tr></table>
+<br>
+This disk name tells us that multipathing is enabled, so find traditional name of disks
+
+<table bgcolor=cccccc><tr><td><pre>
+# stmsboot -L
+non-STMS device name                    STMS device name
+------------------------------------------------------------------
+/dev/rdsk/<font color=yellow>c0t0d0</font>        /dev/rdsk/c7t5000C50007A7A6D3d0
+/dev/rdsk/<font color=green>c0t1d0</font>        /dev/rdsk/c7t5000C5000F446FCFd0
+</pre></td></tr></table>
+<br>
+
+Now find full path of disks:
+
+<table bgcolor=cccccc><tr><td><pre>
+# cd /dev/dsk
+# ls -la | grep c0t0d0s0
+lrwxrwxrwx   1 root    root  60 Jan 22 16:50 c0t0d0s0 -> ../../devices<font color=yellow>/pci@0,600000/pci@0/pci@8/pci@0/scsi@1/</font><font color=red>sd</font><font color=yellow>@0,0:a</font>
+# ls -la | grep c0t1d0s0
+lrwxrwxrwx   1 root     root  60 Jan 22 16:50 c0t1d0s0 -> ../../devices<font color=green>/pci@0,600000/pci@0/pci@8/pci@0/scsi@1/</font><font color=red>sd</font><font color=green>@1,0:a</font>
+</pre></td></tr></table>
+<br>
+
+Go to the OpenBoot and create nvalias for boot and mirror disk. 
+<br>
+Note that sd will have to be replaced with disk.
+<br>
+And make sure that <b> use-nvramrc? </b> is setup to be <b> true </b>
+
+<table bgcolor=cccccc><tr><td><pre>
+{5} ok nvalias bootdisk <font color=yellow>/pci@0,600000/pci@0/pci@8/pci@0/scsi@1/</font><font color=red>disk</font><font color=yellow>@0,0:a</font>
+{5} ok nvalias mirrdisk <font color=green>/pci@0,600000/pci@0/pci@8/pci@0/scsi@1/</font><font color=red>disk</font><font color=green>@1,0:a</font>
+
+{5} ok setenv boot-device bootdisk mirrdisk
+boot-device =           bootdisk mirrdisk
+
+{5} ok printenv boot-device
+boot-device =           bootdisk mirrdisk
+
+{5} ok devalias
+mirrdisk                 /pci@0,600000/pci@0/pci@8/pci@0/scsi@1/disk@1,0:a
+bootdisk                 /pci@0,600000/pci@0/pci@8/pci@0/scsi@1/disk@0,0:a
+cdrom                    /pci@0,600000/pci@0/pci@8/pci@0/scsi@1/disk@3,0:f
+disk                     /pci@0,600000/pci@0/pci@8/pci@0/scsi@1/disk@0
+net                      /pci@2,600000/network@0
+name                     aliases
+</pre></td></tr></table>
+<br>
+
+Finally test booting system from both disks:
+
+<table bgcolor=cccccc><tr><td><pre>
+{ok} boot bootdisk 
+And
+{ok} boot mirrdisk 
+</pre></td></tr></table>
+<br>
+
+
+<h3> <font color=green>  Harden the system by performing JASS (JumpStart Architecture and Security Scripts) </font></h3>
+
+Run the first pass.
+
+<table bgcolor=cccccc><tr><td><pre>
+# cd /opt/SUNWjass/bin/ 
+# ./jass-execute -d EDS-HP-NGDC.driver -o /var/tmp/Security/SSTharden-v`date +"%Y%m%d"` 
+</pre></td></tr></table>
+<br>
+
+The command may take a while to run. Once it is done, you will need to reboot the system. 
+
+<br>After reboot, run the second pass. 
+
+<table bgcolor=cccccc><tr><td><pre>
+# cd /opt/SUNWjass/bin
+# ./jass-execute -a EDS-HP-NGDC.driver -V 2 -o /var/tmp/Security/SSTaudit-v`date +"%Y%m%d"`
+</pre></td></tr></table>
+<br>
+
+
+<h3> <font color=green>  Powerbroker installation   </font></h3>
+
+The jumpstart puts PB bits in the /var/tmp
+
+<table bgcolor=cccccc><tr><td><pre>
+# cd /var/tmp/pb5
+# cp -p pb.settings /etc
+# cd powerbroker/powerbroker/v5.0/pbsparc_solarisC-5.0.4-06/install
+# ./pbinstall
+</pre></td></tr></table>
+<br>
+
+You may be prompted for an editor. The default editor of "vi" is fine. 
+Once you respond to that prompt, you will be shown configuration options. Go ahead and choose "X" to exit out of the installation. Install the license key 
+(<b> cp /var/tmp/pb5/pb.key /etc </b>)
+
+
+<h2> <font color=#DF01D7> Appendix </font></h2>
+
+
+<h3> <font color=green> Example of M5000 configuration </font></h3>
+
+Learn more about XSCF (eXtended System Control Facility) using man pages ...
+
+<br><br>
+
+<table bgcolor=cccccc><tr><td><pre>
+XSCF> man showhardconf
+...
+
+XSCF> <b> showhardconf -u </b>
+SPARC Enterprise M5000; Memory_Size:256 GB;
+    +-----------------------------------+------------+
+    |              FRU                  |  Quantity  |
+    +-----------------------------------+------------+
+    | MBU_B                             |       1    |
+    |     Type:1;                       |   (   1)   |
+    |     CPUM                          |       4    |
+    |         Freq:2.400 GHz;           |   (   8)   |
+    |     MEMB                          |       8    |
+    |         MEM                       |      64    |
+    |             Type:4B; Size:4 GB;   |   (  64)   |
+    |     DDC_A                         |       4    |
+    |     DDC_B                         |       2    |
+    | IOU                               |       2    |
+    |     Type:1;                       |   (   2)   |
+    |     DDC_A                         |       2    |
+    |     DDCR                          |       2    |
+    |         DDC_B                     |       2    |
+    | XSCFU                             |       1    |
+    | OPNL                              |       1    |
+    | PSU                               |       4    |
+    | FANBP_C                           |       1    |
+    |     FAN_A                         |       4    |
+    +-----------------------------------+------------+
+</pre></td></tr></table>
+
+
+<h3> <font color=green> Example: moving system board 01-3 </font></h3>
+
+<table bgcolor=cccccc><tr><td><pre>
+XSCF> <b> showdomainstatus -a </b>
+DID         Domain Status
+00          Powered Off
+01          Powered Off
+02          Powered Off
+03          -
+
+XSCF> <b> showboards -a </b>
+XSB  DID(LSB) Assignment  Pwr  Conn Conf Test    Fault
+---- -------- ----------- ---- ---- ---- ------- --------
+00-0 00(00)   Assigned    y    y    y    Passed  Normal
+00-1 02(00)   Assigned    y    y    y    Passed  Normal
+00-2 00(01)   Assigned    y    y    y    Passed  Normal
+00-3 02(01)   Assigned    y    y    y    Passed  Normal
+01-0 01(00)   Assigned    y    y    y    Passed  Normal
+01-1 02(02)   Assigned    y    y    y    Passed  Normal
+01-2 01(01)   Assigned    y    y    y    Passed  Normal
+<font color=blue>01-3</font> 02(03)   Assigned    y    y    y    Passed  Normal <-- in domain 2, number 03
+
+
+XSCF> <b> showdcl -a </b>
+DID   LSB   XSB   Status
+00                Running
+      00    00-0
+      01    00-2
+---------------------------
+01                Running
+      00    01-0
+      01    01-2
+---------------------------
+02                Running
+      00    00-1
+      01    00-3
+      02    01-1
+      03    <font color=blue>01-3</font>        <-- in domain 2, number 03
+
+
+XSCF> <b> deleteboard  -c unassign 01-3 </b>
+XSB#01-3 will be unassigned from domain immediately. Continue?[y|n] :y
+
+
+XSCF> <b> showboards -a </b>
+XSB  DID(LSB) Assignment  Pwr  Conn Conf Test    Fault
+---- -------- ----------- ---- ---- ---- ------- --------
+00-0 00(00)   Assigned    n    n    n    Passed  Normal
+00-1 02(00)   Assigned    n    n    n    Passed  Normal
+00-2 00(01)   Assigned    n    n    n    Passed  Normal
+00-3 02(01)   Assigned    n    n    n    Passed  Normal
+01-0 01(00)   Assigned    n    n    n    Passed  Normal
+01-1 02(02)   Assigned    n    n    n    Passed  Normal
+01-2 01(01)   Assigned    n    n    n    Passed  Normal
+<font color=blue>01-3</font> SP       Available   n    n    n    Passed  Normal <---- available
+</pre></td></tr></table>
+
+<br>
+Associate board 01-3 to number 02 in Domain 0:
+<br><br>
+
+<table bgcolor=cccccc><tr><td><pre>
+XSCF> <b> setdcl -d 0 -a 02=01-3 </b>
+
+XSCF> <b> showdcl -a </b>
+DID   LSB   XSB   Status
+00                Powered Off
+      00    00-0
+      01    00-2
+      02    <font color=blue>01-3</font>  <----------- new location
+---------------------------
+01                Powered Off
+      00    01-0
+      01    01-2
+---------------------------
+02                Powered Off
+      00    00-1
+      01    00-3
+      02    01-1
+      03    <font color=blue>01-3</font> <------ board still shows in old location 
+</pre></td></tr></table>
+<br>
+
+Clear association between board and number 
+
+<table bgcolor=cccccc><tr><td><pre>
+XSCF> <b> setdcl -d 2 -r 03 </b>
+
+XSCF> <b> showdcl -a </b>
+DID   LSB   XSB   Status
+00                Powered Off
+      00    00-0
+      01    00-2
+      02    <font color=blue>01-3</font>  <-------- now only shows in new location
+---------------------------
+01                Powered Off
+      00    01-0
+      01    01-2
+---------------------------
+02                Powered Off
+      00    00-1
+      01    00-3
+      02    01-1
+
+XSCF> <b> addboard -c assign -d 0 01-3 </b>
+XSB #01-3 will be assigned to DomainID 0. Continue?[y|n] :y
+</pre></td></tr></table>
+<br>
+<table bgcolor=cccccc><tr><td>
+XSCF> <b> showboards -a </b> <br>
+XSB  DID(LSB) Assignment  Pwr  Conn Conf Test    Fault<br>
+---- -------- ----------- ---- ---- ---- ------- --------
+<p style="background-color:red">00-0 00(00)   Assigned    n    n    n    Passed  Normal </p>
+<p style="background-color:66ff00">00-1 02(00)   Assigned    n    n    n    Passed  Normal </p>
+<p style="background-color:red">00-2 00(01)   Assigned    n    n    n    Passed  Normal </p>
+<p style="background-color:66ff00">00-3 02(01)   Assigned    n    n    n    Passed  Normal </p>
+<p style="background-color:00ccff">01-0 01(00)   Assigned    n    n    n    Passed  Normal </p>
+<p style="background-color:66ff00">01-1 02(02)   Assigned    n    n    n    Passed  Normal </p>
+<p style="background-color:00ccff">01-2 01(01)   Assigned    n    n    n    Passed  Normal </p>
+<p style="background-color:red"><font color=blue><b>01-3</b></font> 00(02)   Assigned    n    n    n    Passed  Normal <-- now in domain 0 </p>
+</td></tr></table>
+
+<img src="m5000-boards-3_domains.jpg">
+
+<h3> <font color=green> Dumping and restoring M5000 configuration </font></h3>
+
+The M5000 configuration has been saved to mgmt_host, so it can be easily restored in case of disaster. 
+Also if for any reason it's needed to go back to M5000 to factory defaults, this config backup can be used to restore M5000 to previous workable status. 
+The configuration dump contains domain configuration, user accounts, etc. 
+
+<br><br>
+To dump configuration from XSCF run command (make sure FTP runs on mgmt_host)
+
+<table bgcolor=cccccc><tr><td><pre>
+XSCF> <b> dumpconfig -v -V -u root ftp://mgmt_host/root/sap02-c.dumpconfig </b>
+
+reading database ... .................*done
+creating temporary file ... done
+starting file transfer ...transfer from '/tmp/dumpconfig.FTdL5I' to 'ftp://mgmt_host/root/sap02-c.dumpconfig'
+Password:
+</pre></td></tr></table>
+
+<br>
+The result is ASCII file, with some details about M5000 but actual configuration is not humanly readable. 
+
+<br><br>So let's say you need to revert M5000 to the factory default with: 
+
+<table bgcolor=cccccc><tr><td><pre>
+XSCF> restoredefaults -c factory
+</pre></td></tr></table>
+
+<br>
+First thing to do is to be physically beside M5000, so you can restore XSCF network parameters and allow SSH.
+
+<br><br>
+To restore M5000 configuration run:
+
+<table bgcolor=cccccc><tr><td><pre>
+XSCF> restoreconfig -v -V -u root ftp://mgmt_host/root/sap02-c.dumpconfig
+</pre></td></tr></table>
+
+<br>The M5000 power-cycle is needed once this command is finished.  
+
+
+<h3> <font color=green> Example: M5000 with 4 domains </font></h3>
+
+<img src="m5000_4_domains_front.jpg"><br><br>
+<img src="m5000_4_domains_back.jpg"><br><br>
+
+The <b> ioxadm </b> manages External I/O Expansion Units
+
+<table bgcolor=cccccc><tr><td><pre>
+XSCF&gt; <b>ioxadm  list</b>
+IOX                      Link 0                   Link 1
+IOX@X4M9                 <font color=yellow>IOU#1-PCI#4</font>              <font color=green>IOU#0-PCI#4</font>
+
+XSCF&gt; <b>ioxadm  -v list</b>
+Location                 Type       FW Ver     Serial Num Part Num                 State
+IOX@X4M9                 IOX        2.4        XCX4M9     CF00501-6937 07/5016937-07 On
+IOX@X4M9/PS0             A195       -          DD6025     CF00300-1701 06/3001701-06 On
+IOX@X4M9/PS1             A195       -          DD6046     CF00300-1701 06/3001701-06 On
+<font color=yellow>IOX@X4M9/IOB0            PCIE       -          XE06JF     CF00501-6939 08/5016939-08 On
+IOX@X4M9/IOB0/LINK       OP         2.4        XF071M     CF00501-7040 07/5017040-07 On
+IOU#1-PCI#4              OP         2.5        XF0FNK     CF00501-7040 08/5017040-08 On</font>
+<font color=green>IOX@X4M9/IOB1            PCIE       -          XE06MW     CF00501-6939 08/5016939-08 On
+IOX@X4M9/IOB1/LINK       OP         2.4        XF0740     CF00501-7040 07/5017040-07 On
+IOU#0-PCI#4              OP         2.4        XF0776     CF00501-7040 07/5017040-07 On</font>
+</pre></td></tr></table>
+
+<img src="m5000_4_domains_board_assignment.jpg">
+
+<br>
+<br><a href="/index.htm"> Back to the main page </a>
+
+</body>
+</html>
+
+

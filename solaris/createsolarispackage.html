@@ -1,0 +1,169 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="package, unix, solaris, linux, system, administration">
+<title>  Creation of Solaris package </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2> <font color=blue>  Creation of Solaris package </font> </h2>
+
+<p>
+This article talks about creating Solaris package for latest stable version of ProFTPD (it's 1.3.3e when I write this). 
+<br>
+For example, Blastwave.org has version 1.3.0, so say you wanna do this instead of waiting them to create the package. 
+</p>
+
+
+<h3> Getting the Proftpd source code </h3>
+
+
+Download the latest stable version source code from http://www.proftpd.org/
+<br>
+Extract and untar it in the directory /tmp/
+<br>
+This creates the subdirectory /tmp/proftpd-1.3.3e/
+
+
+<h3> Modules </h3>
+
+
+Depending of your options, a package configuration can fail if some modules are missing.
+<br>
+If this is the case, the modules can be taken from http://www.castaglia.org/proftpd/
+<br><br>
+For this excercise, I had to download files:
+<br>
+1. proftpd-mod-rename-0.17.tar.gz
+<br>
+2. proftpd-mod-deflate-0.5.4.tar.gz
+<br><br>
+Extract the files and place modules (files mod_rename.c and mod_deflate.c) in directory /tmp/proftpd-1.3.3e/contrib/
+
+
+<h3> Proftpd configuration </h3>
+
+
+First configure proftpd to be installed in temporary location (using --prefix)
+
+<table bgcolor=cccccc><tr><td><pre>
+{host}/tmp/proftpd-1.3.3e&gt; ./configure \
+'--prefix=/genpackage' \
+'--with-modules=mod_tls:mod_ldap:mod_rewrite:mod_load:mod_readme:mod_radius:mod_rename:mod_exec:mod_deflate:mod_shaper:mod_sftp' \
+'--enable-ctrls' \
+'--enable-openssl' \
+'--with-includes=/opt/csw/include' \
+'--with-libraries=/opt/csw/lib' \
+'--disable-ipv6' \
+'--localstatedir=/var'
+</pre></td></tr></table>
+
+<h3> Compilation </h3>
+
+<table bgcolor=cccccc><tr><td>
+{host}/tmp/proftpd-1.3.3e&gt; gmake
+</td></tr></table>
+
+<br>
+Note 1:
+<br>
+If needed (since Makefile uses make), create symbolic link 'make' (to the file /usr/sfw/bin/gmake)
+<br>
+Note 2:
+<br>
+If needed add directory /usr/ccs/bin to the path (location of command 'ar')
+<table bgcolor=cccccc><tr><td>
+{host}/&gt; setenv PATH /usr/ccs/bin:$PATH
+</td></tr></table>
+
+<h3> Installation </h3>
+
+<table bgcolor=cccccc><tr><td>
+{host}/tmp/proftpd-1.3.3e&gt; gmake install
+</td></tr></table>
+
+<br>
+The proftpd will be installed in /genpackage directory.
+
+
+<h3> Package information file (prototype)  </h3>
+
+
+This file contains all objects included in the software (directory, executables, etc)
+<br>
+1. Make sure umask is 22
+<br><br>
+2. First, create list of all files in the software.
+<table bgcolor=cccccc><tr><td><pre>
+{host}/genpackage&gt; find /genpackage -print &gt; /tmp/proftpd.file_list.txt
+</pre></td></tr></table>
+<br>
+3. Replace temporary 'install location' with required one for final installation.
+<table bgcolor=cccccc><tr><td><pre>
+{host}/tmp&gt; cat proftpd.file_list.txt | sed 's/genpackage/opt\/csw/g' &gt; proftpd.file_list.txt~
+{host}/tmp&gt; mv proftpd.file_list.txt~ proftpd.file_list.txt
+</pre></td></tr></table>
+<br>
+4. Create prototype file
+<table bgcolor=cccccc><tr><td><pre>
+{host}/tmp&gt; cat proftpd.file_list.txt | pkgproto &gt; prototype-proftpd
+</pre></td></tr></table>
+<br>
+5. Add line 'i pkginfo' at the beginning of prototype-proftpd file.
+   This tells pkgmk utility all details of package you are making.
+<br><br>
+6. Verify prototype-proftpd file
+<br>6.1 All files are root owned, root group and world readable (0644 or 0755)
+<br>6.2 All directories are 0755 owned by root
+<br>6.3 Install directory is required one (like /opt/csw/)
+
+<h3> A file 'pkginfo' </h3>
+
+
+Create this file, the mandatory paramaters are: PKG, NAME, ARCH, VERSION and CATEGORY
+
+<table bgcolor=cccccc><tr><td><pre>
+An example:
+PKG=MYProftpd
+NAME=proftpd - GPL-licensed FTP server - for Genesys
+ARCH=sparc
+VERSION=1.3.3e
+CATEGORY=application
+</pre></td></tr></table>
+
+See pkginfo(4)
+
+
+<h3> The package creation </h3>
+
+<table bgcolor=cccccc><tr><td><pre>
+{host}/tmp&gt; pkgmk -o -r / -d . -f prototype-proftpd
+
+-o = overwrite package instance if already exists
+-r = defines root directory for file location
+-d = defines location where to create package
+-f = defines prototype file. Can be omitted if filename is [Pp]rototype
+</pre></td></tr></table>
+<br>
+The package will be created into directory /tmp/MYProftpd/
+<br><br>
+Archive the package.
+<table bgcolor=cccccc><tr><td><pre>
+{host}/tmp&gt; tar -cf MYProftpd_1.3.3e-SPARC.pkg.tar MYProftpd
+{host}/tmp&gt; gzip MYProftpd_1.3.3e-SPARC.pkg.tar
+</pre></td></tr></table>
+
+<br>
+<br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>

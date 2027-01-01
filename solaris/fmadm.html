@@ -1,0 +1,125 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="solaris, fault manager, fmadm, unix, solaris, linux, system, administration">
+<title> Solaris Fault Manager  </title>
+</head>
+
+
+<body>
+
+<br>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2> <font color=blue> Solaris Fault Manager </font> </h2>
+<pre>
+Fault Manager is part of self-healing functionality that provides fault isolation and component restart, in this case hardware component 
+(SMF will take care of software components).
+
+Make sure that you run the service and have required packages.
+<table bgcolor=cccccc><tr><td><pre>
+# pkginfo |grep fmd
+system      SUNWfmd         Fault Management Daemon and Utilities
+system      SUNWfmdr        Fault Management Daemon and Utilities (Root) 
+</pre></td></tr></table>
+<table bgcolor=cccccc><tr><td><pre>
+# svcs fmd
+STATE          STIME    FMRI
+online         Jun_29   svc:/system/fmd:default
+</pre></td></tr></table>
+Display Fault Manager Configuration:
+<table bgcolor=cccccc><tr><td><pre>
+# <b>fmadm config</b>
+MODULE                   VERSION STATUS  DESCRIPTION
+cpumem-diagnosis         1.6     active  CPU/Memory Diagnosis
+cpumem-retire            1.1     active  CPU/Memory Retire Agent
+eft                      1.16    active  eft diagnosis engine
+fmd-self-diagnosis       1.0     active  Fault Manager Self-Diagnosis
+io-retire                1.0     active  I/O Retire Agent
+sysevent-transport       1.0     active  SysEvent Transport Agent
+syslog-msgs              1.0     active  Syslog Messaging Agent
+zfs-diagnosis            1.0     active  ZFS Diagnosis Engine
+zfs-retire               1.0     active  ZFS Retire Agent
+</pre></td></tr></table>
+For example, kernel sends error to FMD and FMD forwards error to module. There are two types of module: 
+
+1. <b>Diagnosis engine</b> : provides diagnosis based on symptoms
+2. <b>Agents</b> : respond to given diagnosis and takes action, say offline faulty CPU. 
+
+The fault manager maintains two log files:
+
+1. <b>error log</b> - list of errors sent to the fault manager daemon
+2. <b>fault log</b> - list of diagnosed and repaired problems 
+
+See fault log with: 
+ 
+# <b>fmdump</b>
+
+See error log with: 
+
+# <b>fmdump -e</b>
+
+Tips: 
+-u - limits the output to a specific UUID
+-T - displays events that occurred BEFORE specific time yyyy-mm-dd
+-t - displays events that occurred AFTER specific time yyyy-mm-dd
+-V - verbose output
+
+Run command below to see if Faulty Manager shows some failed resources. 
+
+In this example we see that memory module DIMM 3 failed. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>fmadm faulty</b>
+--------------- ------------------------------------  -------------- ---------
+TIME            EVENT-ID                              MSG-ID         SEVERITY
+--------------- ------------------------------------  -------------- ---------
+Jun 23 02:30:30 2578e639-38cd-4cd8-9c16-87e96116f41e  AMD-8000-2F    Major
+
+Fault class : fault.memory.dimm_sb
+Affects     : mem:///motherboard=0/chip=1/memory-controller=0/dimm=3/rank=0
+                  degraded but still in service
+FRU         : "<font color=red>CPU 1 DIMM 3</font>" (hc://:product-id=Sun-Fire-X4200-Server:chassis-id=0000000000:server-id=oryx/motherboard=0 
+		/chip=1/memory-controller=0/dimm=3)
+
+Description : The number of errors associated with this memory module has
+              exceeded acceptable levels.  Refer to
+              <font color=blue>http://sun.com/msg/AMD-8000-2F</font> for more information.
+
+Response    : Pages of memory associated with this memory module are being
+              removed from service as errors are reported.
+
+Impact      : Total system memory capacity will be reduced as pages are
+              retired.
+
+Action      : Schedule a repair procedure to replace the affected memory
+              module.  Use fmdump -v -u &lt;EVENT_ID&gt; to identify the module.
+</pre></td></tr></table>
+
+Note that there is the link with more info (like knowledge base), go there and it tells you about resolution. 
+
+Okay, so say you are replacing DIMM now. 
+
+Once DIMM is replaced, you need to update resource cache to indicate there is no issue any more. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>fmadm repair 2578e639-38cd-4cd8-9c16-87e96116f41e</b>
+fmadm: recorded repair to 2578e639-38cd-4cd8-9c16-87e96116f41e
+</pre></td></tr></table>
+Reset the Fault Manager module. 
+
+Don't know which one, previously mentioned web link will tell you. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>fmadm reset eft</b>
+fmadm: eft module has been reset
+</pre></td></tr></table>
+Verify that there is no more faulty resources. 
+# fmadm faulty
+
+No output, super! Means there is no h/w issue!
+</pre>
+<a href="/index.htm"> Back to the main page </a><br>
+
+
+</body>
+</html>

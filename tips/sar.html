@@ -1,0 +1,185 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="SAR, system activity reporter, unix, solaris, linux, system, administration">
+
+<title> SAR (system activity reporter)  </title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2> <font color=blue> SAR (system activity reporter) on Solaris </font></h2>
+
+<p>
+As someone who's responsible for running and performance of servers, you'll probably one day find yourself in situation where you need to explain that your server is okay (if you are lucky), but performance problem is most likely within network or users desktop. The tool that can help you is SAR (system activity reporter).
+<br><br>
+It originates from Sun and basically gathers system activity and creates periodic reports. Run it from cronjob.
+On Solaris, there is predefined cronjob file /var/spool/cron/crontabs/sys, so you see that SAR is run through cronjob by user sys.
+</p>
+
+Solaris packages are:
+<table bgcolor=cccccc><tr><td><pre>
+# pkginfo | grep SUNWacc
+system      SUNWaccr                         System Accounting, (Root)
+system      SUNWaccu                         System Accounting, (Usr)
+</pre></td></tr></table>
+<br>
+The SAR works in two steps.
+<br>
+<ul>
+<li>Collecting system activity, which is done using predefined shell script <b> /usr/lib/sa/sa1 </b>. This script uses binary executable file <b> /usr/lib/sa/sadc </b>. This is '<b> system activity data collector </b>' that samples data certain number of times within specific time frame between samples and writes results in binary format to a file. </li>
+
+<li>Creating system activity report, which is done using second predefined script <b> /usr/lib/sa/sa2 </b>. This script uses binary executable file <b> /usr/bin/sar </b> which is '<b> system activity reporter </b>'. This reporter reads result binary file (with collected data from step one) and creates the report, here you can specify time interval between reported data and what data to report (like only disk performance, or only CPU or all).  </li>
+</ul>
+
+The cronjob for sys user (file /var/spool/cron/crontabs/sys ) can for example look like:
+<br><br>
+<table bgcolor=cccccc><tr><td><pre>
+# collects 1 sample every 120 sec (2 min) and write in file /var/adm/sa/sa`/usr/bin/date +%d`
+* * * * * /usr/lib/sa/sa1 120 1
+# creates report with interval (-i) of 900 sec (15 min) using all data (-A)
+45 23 * * * /usr/lib/sa/sa2 -i 900 -A
+</pre></td></tr></table>
+
+<br>
+Now when you have report you want to view if using some kind of graphs.
+<br>
+I've tried the <b> kSar </b> (version 5.0.6) http://sourceforge.net/projects/ksar/ so for example, a PDF report can be created.
+<br><br>
+Here are notes (from kSar docs) to better understand Solaris graphs:
+<br><br>
+
+<h3> CPU (sar -u) </h3>
+
+The CPU spends time doing one of 4 things:
+<ul>
+<li> run in user mode (spends time on application processes) </li>
+<li> run in system (kernel) mode (processing system calls, dealing with hardware, etc) </li>
+<li> be idle (CPU available to process instructions) </li>
+<li> waiting for I/O (better check iostat if you suspect I/O bottleneck since this can be misleading with multiprocessors) </li>
+</ul>
+
+So if CPU idle graph is at 0 for a long period of time, this probably means that your host needs to have more CPU power, but also look at the time spent in system mode. <br>
+If you are running NFS server and your system time is very high, maybe you could have a look at your NFS parameter and try to tune some parameters to get things running better. <br>
+If you got many waiting I/O you should have a look at the disks performance to see if your box is really wasting time on disk utilization. It was said that waiting I/O has been disabled on Solaris 10.
+
+<h3> Disk (Disk Transfer and Disk Wait) (sar -d) </h3>
+
+Disk has these two pages. <br><br>
+
+Disk Transfer has three graphs about data transferred from/to the disk.
+<ul>
+<li> bytes/s (how many bytes are read/write per second to disk) </li>
+<li> read+write/s (number of read and write commands issued, one command can span many blocks) </li>
+<li> avserv/ms (average time spend to handle one request, including seek, rotational latency and data transfer) </li>
+</ul>
+
+Disk Wait has statistics about queue and waiting I/O statistics.
+<ul>
+<li> avque (average number of queries in queue waiting disk to be processed) </li>
+<li> avwait (how long request stays idle in queue, the more it stays means that disk has trouble to empty queue) </li>
+<li> %busy (% of disk utilization, if you hit for a long period of time 100% getting a faster disk and/or changing data stripping might help) </li>
+</ul>
+
+<h3> Run Queue (sar -q) </h3>
+<ul>
+<li> Run Queue Size (runq-sz) graph is the number of process/thread that are ready to run </li>
+<li> The % of time (runqocc) graph is when run queue has at least one process. If run queue has more than 2 process/thread by processor then maybe you need to add CPU because processes are waiting for idle CPU </li>
+</ul>
+
+<h3> Swapping </h3>
+The Swapping panel report information about lightweight process (LWP).
+<br>
+A LWP run in user space on top of kernel thread and shares its address space with other LWPs.
+<br>
+The graph report the number of 512 bytes pages swapped out to disk or swapped in to memory and the number of swap request in and out.
+There is also a graph reporting the number of LWP switch done by the CPU (review together with the 'Run Queue Size' graph).
+
+<h3> Swap Queue (sar -w) </h3>
+The Swap Queue is pretty always at zero, if you got some value, then you got a problem or you have had a problem.
+<br>
+In typical situation the swap queue is only used when there is big memory exhaustion.
+<br>
+The swpq-sz (swap queue size) is the number of process the system had to swap to the disk for freeing some memory. To find out which process has been swapped to the disk, you can search for process where rss (resident set size) is 0 either with "prstat" or "ps -efly".
+
+
+<h3> Buffers (sar -b) </h3>
+The Buffers has 4 graphs.
+<ul>
+<li> The read from the system buffers, raw disk read and disk read (Read)  </li>
+<li> The same as the previous for writing operations (Write)  </li>
+<li> The buffer writes cache (%wcache), the value from this graph is not very useful  </li>
+<li> The most important graph is the buffer read cache (%rcache), if you value fall down 99% then your buffers is probably not very useful, adding some memory can get your application faster to work  </li>
+</ul>
+
+<h3> Syscalls (sar -c) </h3>
+The Syscalls has 4 graphs.
+<ul>
+<li> The amount of read/write call per second </li>
+<li> The number of syscalls per second </li>
+<li> The fork/exec per second </li>
+<li> The amount of character read/write issued by the read/write system call </li>
+</ul>
+
+<h3> File Access activity (sar -a) </h3>
+The File panel report information about file-system utilization
+<ul>
+<li> The iget is the number of inode request done by second </li>
+<li> The namei is the number of name resolution per second </li>
+<li> The dirbk is the number of directory block read by second </li>
+</ul>
+
+<h3> TTY (Terminal) activity (sar -y) </h3>
+This reports TTY activity per second.
+<ul>
+<li> rawch/s = input character  rate </li>
+<li> canch/s = input  character processed by canon </li>
+<li> outch/s = output character  rate </li>
+<li> rcvin/s = receive interrupt rates </li>
+<li> xmtin/s = transmit interrupt rates </li>
+<li> mdmin/s =  modem  interrupt rates </li>
+</ul>
+
+<h3> Messages & Sempaphores </h3>
+
+It shows shared memory activity. Note that Oracle is using semaphore a lot.
+
+<h3> Paging (first page, page-OUT activity) (sar -g) </h3>
+This Paging panel has four graphs.
+<ul>
+<li> pgfree/s = pages/sec placed on free list by page stealing daemon </li>
+<li> pgout/s and ppgout/s = number of page request and the number of page transferred FROM the swap file system </li>
+<li> pgscan/s = pages per second scanned by page stealing daemon </li>
+<li> %ufs_ipf = % of UFS inodes taken off the freelist by iget which had reusable pages associated with them </li>
+</ul>
+
+<h3> Paging (second page, page-IN activity) (sar -p) </h3>
+This panel has four graphs.
+<ul>
+<li> atch/s = number of page that has been freed in one second by the page scanner </li>
+<li> pgin/s  and ppgin/s  = number of page request and the number of page put INTO the swap file system </li>
+<li> pflt/s  and vflt/s  = how fast the page scanner search page to be freed, if you got high value that mean that the page scanner is frenetically search for page to freed, you maybe got a memory shortage </li>
+<li> slock/s = faults per second caused by software lock requests requiring physical I/O </li>
+</ul>
+
+<h3> Memory Usage (sar -r) </h3>
+The Memory usage panel has two graphs.
+<ul>
+<li> freeswap = number of 512-byte disk blocks available for page swapping  </li>
+<li> freemem =  average number of memory pages available to user processes, size of memory page is machine-dependent (find it by command '<b> pagesize </b>', return value in bytes) </li>
+</ul>
+
+<h3> Kernel Memory Allocation (sar -k) </h3>
+
+The KMA allows a kernel subsystem to allocate and free memory as needed. <br>
+Rather than statically allocating the maximum amount of memory it is expected to require under peak load, the KMA divides requests for memory into three categories: small (less than 256 bytes), large (512 to 4 Kbytes), and oversized (greater than 4 Kbytes). <br>
+It keeps two pools of memory to satisfy small and large requests. The oversized requests are satisfied by allocating memory from the system page allocator.
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+

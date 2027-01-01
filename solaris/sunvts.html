@@ -1,0 +1,131 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux server storages jbod development">
+<meta name="keywords" content="sunvts, diagnostic, unix, solaris, linux, system, administration">
+<title> SunVTS  </title>
+</head>
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=red> SunVTS </font></h2>
+
+<h3><u><font color=blue> What </font></u></h3>
+
+<p>
+SunVTS is Sun Validation Test Suite.  
+</p>
+
+<h3><u><font color=blue> Why I need it </font></u></h3>
+
+<p>
+SunVTS (version 7.0 when I write this) is a h/w validation test suite for Solaris OS.  
+It verifies funcionality of h/w and devices for Sparc and x86 architecture based systems.
+It is very good diagnostics tool to determine h/w health. 
+You can test: CPU, RAM, Disk, Graphics, Media, IOports, Interconnects, NIC ... I guess even more.
+</p>
+
+<h3><u><font color=blue> Explain more about SunVTS </font></u></h3>
+
+SunVTS consists of three layers: client, server and agent. 
+
+<ul>
+<li> Client layer is user's interface. There are 3 of them: Browser user Interface (BUI), Terminal User Interface (TTY) and Command Line Interface (CLI). I will be using CLI only.</li>
+<li> Server layer - Java based program only if you use BUI. </li>
+<li> Agent layer consists of all tests. </li>
+</ul>
+
+See the pic and you'll understand it better. <br>
+
+<img src="sunvts.jpg">  <br>
+
+SunVTS can run in three different modes.
+
+<ul>
+<li> Online Mode </li>
+ <ul>
+ <li>
+ Use this if you want to run other applications in addition to SunVTS simultaneously. 
+ The goal is to validate hardware without having significant impact on the running of applications.
+ </li>
+ </ul>
+<li> System Exerciser </li>
+ <ul>
+ <li>This will test the system as a whole with all its components. 
+     All tests would run in parallel. 
+     No other application (other than SunVTS) should run on the system. <u>I am using this one!</u>
+ </li>
+ </ul>
+<li> Component Stress </li>
+ <ul>
+ <li>
+ This targets testing of system components and modules.
+ Test will put the maximum stress on the component / module. 
+ The tests will run sequentially. 
+ No other application (other than SunVTS) should run on the system.
+ </li>
+ </ul>
+</ul>
+
+
+
+<h3><u><font color=blue> Installing SunVTS </font></u></h3>
+
+<p> Download file, for example <i> VTS7.0ps5_sparc_synglesystem.tar.Z </i> and extract to get next dirs:
+SUNWvts, SUNWvtsmn, SUNWvtsr, SUNWvtstk and SUNWvtsts. <br>
+Easily install them with <i> pkgadd -d . SUNWvts SUNWvtsmn SUNWvtsr SUNWvtstk SUNWvtsts </i>
+</p>
+
+<p> Verify installation <br>
+<i>
+pkginfo |grep vts <br>
+system      SUNWvts                      SunVTS Framework <br>
+system      SUNWvtsmn                    SunVTS Man Pages <br> 
+system      SUNWvtsr                     SunVTS Framework (Root) <br>
+system      SUNWvtstk                    SunVTS Toolkit Package <br> 
+system      SUNWvtsts                    SunVTS Core Installation Tests <br>
+</i></p>
+
+
+<h3><u><font color=blue> How to use SunVTS </font></u></h3>
+
+<ul>
+<li> Fist start CLI - <i> /usr/sunvts/bin/startsunvts </i></li>
+<li> You'll be asked to select UI, so I am using a) for CLI </li>
+<li> It should see the message: "Initiating Command Line UI...DONE" </li>
+</ul>
+
+<p>Here are some examples, but check great Sun docs for more </p>
+
+<ul>
+<li> Display summary of agent - <i> /usr/sunvts/bin/vts_cmd get_agent_summary </i> </li>
+<li> Display configuration info of test machine - <i> /usr/sunvts/bin/vts_cmd get_host_config </i></li>
+<li> Display testing status information of system - <i> /usr/sunvts/bin/vts_cmd get_status </i></li>
+<li> Display all tests that have been probed by the system - <i> /usr/sunvts/bin/vts_cmd list_tests  </i></li>
+<li> Display current test mode - <i> /usr/sunvts/bin/vts_cmd get_mode   </i></li>
+<li> Display global options that apply for all tests - <i> /usr/sunvts/bin/vts_cmd get_global_options   </i></li>
+<li> Display list of sessions available for load  - <i> /usr/sunvts/bin/vts_cmd list_sessions   </i></li>
+<li> Display currently loaded session name  - <i> /usr/sunvts/bin/vts_cmd get_session_name   </i></li>
+<li> Start all enabled tests - <i> /usr/sunvts/bin/vts_cmd start   </i></li>
+<li> Stop all running tests - <i> /usr/sunvts/bin/vts_cmd stop   </i></li>
+<li> Reset all tests pass/error/time limit counts to zero (vtsk must be idle) - <i> /usr/sunvts/bin/vts_cmd reset   </i></li>
+<li> Reprobe all devices on machine and update SunVTS kernel device list - <i> /usr/sunvts/bin/vts_cmd reprobe   </i></li>
+<li> Terminates SunVTS kernel (vtsk) if vtsk system status is idle - <i> /usr/sunvts/bin/vts_cmd quit   </i></li>
+<li> etc</li>
+</ul>
+
+
+<p> I use this <a href="../scripting/sunvts_script.html" > script </a> to run the test, please feel free to get and use it (and improve it also) </p>
+
+<p>Thanks for great and amazing Sun documentation, sure I was using it for writing this info. </p>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+
+</html>

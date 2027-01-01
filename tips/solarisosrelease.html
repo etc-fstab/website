@@ -1,0 +1,89 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="os, release, unix, solaris, linux, system, administration">
+<title> OS release and kernel info </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2> <font color=blue> Finding Solaris release and Kernel info </font></h2>
+
+<p> 
+Sometime you need to determine what release of the OS are you running and other useful information that comes with that, like architecture, installation date, etc. 
+</p>
+
+I'll mention four ways I use the most, it may be some other ones ...
+
+<ul>
+
+<li> See <b> /etc/release </b> file - looks something like (easy to find update version, like "update 7" and when it was assembled): </li>
+
+	<ul>
+	<li>	 Solaris 10 5/09 s10s_<font color=red>u7</font>wos_08 SPARC</li>
+        <li> Copyright 2009 Sun Microsystems, Inc.  All Rights Reserved. </li>
+        <li> Use is subject to license terms. </li>
+        <li>  <font color=red> Assembled 30 March 2009 </font></li>
+ 	</ul>
+
+<br>
+
+<li> Check info of SUNWsolnm (Solaris Naming Enabler) package - <b> pkginfo -l SUNWsolnm </b> (easy to see architecture, version, installation date) </b> </li>
+
+	<ul>
+	<li> PKGINST:  SUNWsolnm    </li>
+	<li>       NAME:  Solaris Naming Enabler    </li>
+	<li>   CATEGORY:  system    </li>
+	<li>       <font color=red> ARCH:  sparc    </font> </li>
+	<li>    <font color=red> VERSION:  10,REV=2009.03.30.12.13     </font>  </li>
+	<li>    BASEDIR:  /    </li>
+	<li>     VENDOR:  Sun Microsystems, Inc.    </li>
+	<li>       DESC:  Enable Solaris Name in /etc/release file    </li>
+	<li>     PSTAMP:  re29796    </li>
+	<li>   <font color=red> INSTDATE:  Jun 17 2009 14:06      </font> </li>
+	<li>    HOTLINE:  Please contact your local service provider    </li>
+	<li>     STATUS:  completely installed    </li>
+	<li>      FILES:        2 installed pathnames    </li>
+	<li>                    1 shared pathnames    </li>
+	<li>                    1 directories    </li>
+	<li>                    1 blocks used (approx)    </li>
+	</ul>
+
+<br>
+
+<li> Use command <b> showrev  </b> (easy to see hostid, architecture, kernel version) </li>
+
+	<ul>
+	<li>Hostname: xxxxxxxx    </li>
+	<li><font color=red> Hostid: 8503f82e   </font> </li>
+	<li>Release: 5.10    </li>
+	<li>Kernel architecture: sun4v    </li>
+	<li>Application architecture: sparc    </li>
+	<li>Hardware provider: Sun_Microsystems    </li>
+	<li>Domain: genesyslab.com    </li>    
+	<li><font color=red> Kernel version: SunOS 5.10 Generic_139555-08  </font>  </li>
+	</ul>
+
+<br>
+<li> Also use <b> showrev -p </b> to see installed patches. </li><br>
+
+<br>
+<li> use command: <b> uname -a </b>  (easy to see hostname, kernel version)  </li>
+
+	<ul>
+	<li> SunOS <font color=red> hal-9000 </font> 5.10 <font color=red> Generic_139555-08 </font> sun4v sparc SUNW,T5240 </li>
+	</ul>
+
+</ul>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>

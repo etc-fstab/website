@@ -1,0 +1,33 @@
+keyboard=US-English
+service_profile=limited_net
+system_locale=en_US
+
+# verify timezone, check with SAP team
+timezone=UTC
+#timezone=US/Central
+
+timeserver=localhost
+
+name_service=DNS {
+        domain_name=austin.domain.com
+        name_server=16.110.135.51,16.110.135.52
+        search=austin.domain.com
+}
+
+nfs4_domain=dynamic
+terminal=vt100
+security_policy=NONE
+
+network_interface=primary {
+        hostname=sap02.austin.domain.com
+        ip_address=16.106.64.77
+        netmask=255.255.248.0
+        default_route=16.106.64.1
+        protocol_ipv6=no
+}
+
+# from /etc/shadow
+root_password=eAkWilymg8DWg
+
+# no oracle registration
+auto_reg=disable

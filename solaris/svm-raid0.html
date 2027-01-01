@@ -1,0 +1,182 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux svm raid0 server storages jbod development">
+<meta name="keywords" content="solaris volume manager, raid 0, stripe, concatenation, metadb, unix, linux, system, administration">
+<title> SVM RAID 0  </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> SVM - RAID 0 - Concatenation and Stripe Volumes  </font></h2>
+<pre>
+This doesn't provide any redundancy but allows you to expand storage capacity. 
+
+There are three of them: 
+
+1. RAID-0 Stripe spreads data equally across all components (disk, slice or soft partition). 
+2. RAID-0 Concatenation writes data to first available component and then moves to next one. 
+3. RAID-0 Concatenated Stripe is stripe expanded by additional component. 
+
+You will probably use these guys to create submirrors (in order to create mirrors later).  
+ 
+RAID-0 cannot be used for FS that are used during OS upgrade/installation: /, /usr, /var, /opt, swap.
+
+Logical data segments (define size in [K|M]bytes or blocks) of volume (RAID-0) is called <i>interlace</i>. 
+Different values can be used to adjust application I/O performance. Default is 16Kb (32 blocks). 
+</pre>
+<h3>Creating RAID-0</h3>
+<pre>
+First you need state database replicas (let's create on 2 slices, total 6 replicas). 
+<table bgcolor=cccccc><tr><td>
+<pre># metadb -afc 3  c1t0d0s7 c1t1d0s7
+# metadb
+        flags           first blk       block count
+     a        u    r    16              8192            /dev/dsk/c1t0d0s7
+     a        u    r    8208            8192            /dev/dsk/c1t0d0s7
+     a        u    r    16400           8192            /dev/dsk/c1t0d0s7
+     a        u    r    16              8192            /dev/dsk/c1t1d0s7
+     a        u    r    8208            8192            /dev/dsk/c1t1d0s7
+     a        u    r    16400           8192            /dev/dsk/c1t1d0s7
+</pre></td></tr></table>
+And get familiar (read man page) with command "metainit". 
+
+<u>Creating Stripe volume</u> - example
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>metainit d40 1 2 c1t1d0s4 c1t0d0s4</b>
+d40: Concat/Stripe is setup
+</pre></td></tr></table>
+d40 = volume/metadevice name
+<font color=red>1</font> = number of stripe
+<font color=blue>2</font> = two components in stripe
+<table bgcolor=cccccc><tr><td><pre>
+# <b>metastat</b>
+d40: Concat/Stripe
+    Size: 8388252 blocks (4.0 GB)
+    <font color=red>Stripe 0</font>: (interlace: 32 blocks)
+        Device     Start Block  Dbase   Reloc
+        <font color=blue>c1t1d0s4</font>          0     No      No
+        <font color=blue>c1t0d0s4</font>          0     No      No
+
+Device Relocation Information:
+Device   Reloc  Device ID
+c1t1d0   No     -
+c1t0d0   No     -
+</pre></td></tr></table>
+<u>Creating Concatenation Volume</u> - example 
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>metainit d40 2 1 c1t1d0s4 1 c1t0d0s4</b>
+d40: Concat/Stripe is setup
+</pre></td></tr></table>
+<font color=red>2</font> = number of stripe
+<font color=blue>1</font> = one component per stripe  
+<table bgcolor=cccccc><tr><td><pre>
+# <b>metastat</b>
+d40: Concat/Stripe
+    Size: 8391888 blocks (4.0 GB)
+    <font color=red>Stripe 0:</font>
+        Device     Start Block  Dbase   Reloc
+        <font color=blue>c1t1d0s4</font>          0     No      No
+    <font color=red>Stripe 1:</font>
+        Device     Start Block  Dbase   Reloc
+        <font color=blue>c1t0d0s4</font>          0     No      No
+
+Device Relocation Information:
+Device   Reloc  Device ID
+c1t1d0   No     -
+c1t0d0   No     -
+</pre></td></tr></table>
+<u>Creating new FS</u>
+
+Once you have metadevice, create FS. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>newfs /dev/md/dsk/d40</b>
+</pre></td></tr></table>
+Add line in <b>/etc/vfstab</b> file (table of file system defaults) and mount /.0
+<table bgcolor=cccccc><tr><td><pre>
+/dev/md/dsk/d40 /dev/md/rdsk/d40	/.0     ufs     2       yes     -
+</pre></td></tr></table>
+<u>Expanding storage capacity for existing data</u>
+
+If you have RAID-0 volume (Concatenation or Stripe), you can expand it (convert it to concatenation stripe) - no need to reboot or unmount FS! 
+
+Check what do you have. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>metastat</b>
+d40: Concat/Stripe
+    Size: 8388252 blocks <font color=red>(4.0 GB)</font>
+    Stripe 0: (interlace: 32 blocks)
+        Device     Start Block  Dbase   Reloc
+        c1t1d0s4          0     No      No
+        c1t0d0s4          0     No      No
+
+Device Relocation Information:
+Device   Reloc  Device ID
+c1t1d0   No     -
+c1t0d0   No     - 
+</pre></td></tr></table>
+Say, stripe is mounted to /.0 file system. 
+<table bgcolor=cccccc><tr><td><pre>
+/dev/md/dsk/d40		3.9G   4.0M   3.9G     1%    /.0
+</pre></td></tr></table>
+Attach new slices to existing metadevice/volume 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>metattach d40 <font color=green>c1t1d0s5</font></b>
+d40: component is attached
+</pre></td></tr></table>
+Check what do you have now - see the size is bigger. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>metastat</b>
+d40: Concat/Stripe
+    Size: 18201816 blocks <font color=red>(8.7 GB)</font>
+    Stripe 0: (interlace: 32 blocks)
+        Device     Start Block  Dbase   Reloc
+        c1t0d0s4          0     No      No
+        c1t1d0s4          0     No      No
+    Stripe 1:
+        Device     Start Block  Dbase   Reloc
+        <font color=green>c1t1d0s5</font>          0     No      No
+
+Device Relocation Information:
+Device   Reloc  Device ID
+c1t0d0   No     -
+c1t1d0   No     -
+</pre></td></tr></table>
+But your FS still shows same size. 
+<table bgcolor=cccccc><tr><td><pre>
+# df -h /.0
+Filesystem             size   used  avail capacity  Mounted on
+/dev/md/dsk/d40        <font color=red>3.9G</font>   4.0M   3.9G     1%    /.0
+</pre></td></tr></table>
+Grow the FS
+<table bgcolor=cccccc><tr><td><pre>
+# <b>growfs -M /.0 /dev/md/rdsk/d40</b>
+</pre></td></tr></table>
+-M = it does "write-lock" of mounted  FS when expanding
+
+Now you have bigger FS. 
+<table bgcolor=cccccc><tr><td><pre>
+# df -h /.0
+Filesystem             size   used  avail capacity  Mounted on
+/dev/md/dsk/d40        <font color=red>8.5G</font>   8.7M   8.5G     1%    /.0
+</pre></td></tr></table>
+<u>Deleting/Clearing volume</u> (and its data)
+
+<table bgcolor=cccccc><tr><td><pre>
+# umount /.0
+
+# <b>metaclear d40</b>
+d40: Concat/Stripe is cleared
+</pre></td></tr></table>
+</pre>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>

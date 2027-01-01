@@ -1,0 +1,531 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux live upgrade server storages jbod development">
+<meta name="keywords" content="live upgrade, unix, solaris, linux, solaris 9, solaris 10, system, administration">
+<title> Live Upgrade Solaris 9 -> 10  </title>
+</head>
+
+<body>
+
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2> <font color=blue> Live Upgrade from Solaris 9 to Solaris 10 </i></font> </h2>
+<pre>
+Live upgrade of OS reduces system downtime. 
+
+The idea is duplicating current running boot environment (BE) and upgrading duplicate BE while current one is running. 
+Rebooting will activate new BE.  If something goes wrong, previous good BE can be easily re-activating with next reboot. 
+
+Live upgrade divides FS(s) in 2 groups: <b>Critical</b> (ones OS cannot live, like / and /var) and <b>Sharable</b> (like /export or /home). 
+
+This means that critical FS are separate mount points in /etc/vfstab of active/inactive BE. 
+Sharable FS are same mount points in /etc/vfstab so updating then in active BE will also update them in inactive BE. 
+
+Duplicating current running BE means coping critical FS to another available slice. 
+First FS(s) can be reconfigured (splitting or merging them) on new BE. 
+After you are happy with new configuration, critical files are copied to their directories. 
+To be on safe side, have say 5-6G of free space for new BE.   
+
+Note: place new BE on disk slice. The SVM metadevice cannot be used for new BE, but running BE can be on SVM. 
+
+For this exercise, I installed Solaris 9 on SunFire V120 (using jumpstart and having 'cluster SUNWCall' in profile file, this install entire distribution).  
+
+So after installation, required application (Live Upgrade) is on my system. There are 2 packages. 
+
+application SUNWlur	Live Upgrade (root)
+application SUNWluu     Live Upgrade (usr)
+
+But there is a trick here. These packages are from Solaris 9. And we want to upgrade new BE to Solaris 10. 
+
+So we need to uninstall these packages and install new ones for Solaris release to be installed (in this case Solaris 10). 
+
+1. Remove packages for Solaris 9 (# <b>pkgrm SUNWlur SUNWluu</b>)
+2. Get packages from Solaris 10 media (there are 3 of them) and copy to /tmp
+3. Install them (# tmp> <b>pkgadd -d . SUNWlucfg SUNWlur SUNWluu</b>)
+4. See <b>Sun doc 206844</b> for required patches and install them. 
+
+Example: 
+<table bgcolor=cccccc><tr><td><pre>
+# tmp> <b>patchadd 137477-01</b>
+Checking installed patches...
+Verifying sufficient filesystem capacity (dry run method)...
+Installing patch packages...
+Patch number 137477-01 has been successfully installed.
+See /var/sadm/patch/137477-01/log for details
+Patch packages installed:
+  SUNWbzip
+  SUNWsfman
+
+# <b>showrev -p |grep 137477-01</b>
+Patch: 137477-01 Obsoletes:  Requires:  Incompatibles:  Packages: SUNWbzip, SUNWsfman
+</pre></td></tr></table>
+
+Live Upgrade Menus can be viewed with command <b>/usr/sbin/lu</b>
+
+Looks like below: 
+<table bgcolor=cccccc><tr><td><pre>
+|>Activate - Activate a Boot Environment                |
+| Cancel   - Cancel a Copy Job                          |
+| Compare  - Compare the contents of Boot Environments  |
+| Copy     - Start/Schedule a Copy                      |
+| Create   - Create a Boot Environment                  |
+| Current  - Name of Current Boot Environment           |
+| Delete   - Delete a Boot Environment
+| List     - List the filesystems of a Boot Environment
+| Rename   - Change the name of a Boot Environment
+| Status   - List the status of all Boot Environments   |
+| Upgrade  - Upgrade an Alternate Boot Environment      |
+| Flash    - Flash an Alternate Boot Environment        |
+| Help     - Help Information on Live Upgrade           |
+| Exit     - Exit the Live Upgrade Menu System          |
++-------------------------------------------------------+
+</pre></td></tr></table>
+
+But let's use CLI here. 
+
+By the way, system has 2 disks. 
+<table bgcolor=cccccc><tr><td><pre>
+# format
+Searching for disks...done
+AVAILABLE DISK SELECTIONS:
+       0. c1t0d0 &lt;SUN72G cyl 14087 alt 2 hd 24 sec 424&gt;
+          /pci@1f,0/pci@1/scsi@8/sd@0,0
+       1. c1t1d0 &lt;SUN72G cyl 14087 alt 2 hd 24 sec 424&gt;
+          /pci@1f,0/pci@1/scsi@8/sd@1,0
+</pre></td></tr></table>
+
+Two partitions, 0 and 3, (size 20G) were created on Disk 1. They will be dedicated for / and /var upgrades. 
+
+Well, first I partitioned Disk 1 same as Disk 0, but partition size of 4G wasn't enough for upgrade, so I just created 20G to be on safe side for this testing).
+
+<table bgcolor=cccccc><tr><td><pre>
+partition> p (Disk 1)
+Current partition table (unnamed):
+Total disk cylinders available: 14087 + 2 (reserved cylinders)
+Part      Tag    Flag     Cylinders         Size            Blocks
+  <font color=red>0       root    wm       1 -  4122       20.00GB    (4122/0/0)   41945472</font>
+  1 unassigned    wu       0                0         (0/0/0)             0
+  2     backup    wm       0 - 14086       68.35GB    (14087/0/0) 143349312
+  <font color=red>3        var    wm    4123 -  8244       20.00GB    (4122/0/0)   41945472</font>
+  4 unassigned    wm       0                0         (0/0/0)             0
+  5 unassigned    wm       0                0         (0/0/0)             0
+  6 unassigned    wu       0                0         (0/0/0)             0
+  7 unassigned    wm       0                0         (0/0/0)             0
+</pre></td></tr></table>
+
+And current entries in /etc/vfstab are
+
+<table bgcolor=cccccc><tr><td><pre>
+/dev/dsk/c1t0d0s1       -       -       swap    -       no      -
+/dev/dsk/c1t0d0s0       /dev/rdsk/c1t0d0s0      /       ufs     1       no      -
+/dev/dsk/c1t0d0s3       /dev/rdsk/c1t0d0s3      /var    ufs     1       no      -
+/dev/dsk/c1t0d0s4       /dev/rdsk/c1t0d0s4      /.0     ufs     2       yes     -
+/dev/dsk/c1t0d0s5       /dev/rdsk/c1t0d0s5      /backup ufs     2       yes     -
+swap    -       /tmp    tmpfs   -       yes     -
+</pre></td></tr></table>
+
+The command <b>lucreate</b> creates new BE and syntax is (can be more than one -m where you specify critical FS for new BE): 
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>lucreate -c current_BE -m mountpoint:device:FStype -n new_BE</b>
+</pre></td></tr></table>
+
+Here, I will not specify swap under -m, so both BEs will share same swap slice. 
+ 
+For me, below command completed in 1 hour. 
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>lucreate -c oldBE-disk0 -m /:/dev/dsk/c1t1d0s0:ufs -m /var:/dev/dsk/c1t1d0s3:ufs -n newBE-disk1</b>
+
+Discovering physical storage devices
+Discovering logical storage devices
+Cross referencing storage devices with boot environment configurations
+Determining types of file systems supported
+Validating file system requests
+Preparing logical storage devices
+Preparing physical storage devices
+Configuring physical storage devices
+Configuring logical storage devices
+Analyzing system configuration.
+Comparing source boot environment <oldBE-disk0> file systems with the file
+system(s) you specified for the new boot environment. Determining which
+file systems should be in the new boot environment.
+Updating boot environment description database on all BEs.
+Searching /dev for possible boot environment filesystem devices
+Updating system configuration files.
+The device &lt;/dev/dsk/c1t1d0s0> is not a root device for any boot environment; cannot get BE ID.
+Creating configuration for boot environment &lt;newBE-disk1>.
+Source boot environment is &lt;oldBE-disk0>.
+Creating boot environment &lt;newBE-disk1>.
+Creating file systems on boot environment &lt;newBE-disk1>.
+<font color=red>Creating &lt;ufs> file system for &lt;/> in zone &lt;global> on &lt;/dev/dsk/c1t1d0s0>.</font>
+<font color=red>Creating &lt;ufs> file system for &lt;/var> in zone &lt;global> on &lt;/dev/dsk/c1t1d0s3>.</font>
+Mounting file systems for boot environment &lt;newBE-disk1>.
+Calculating required sizes of file systems for boot environment &lt;newBE-disk1>.
+Populating file systems on boot environment &lt;newBE-disk1>.
+Checking selection integrity.
+Integrity check OK.
+Populating contents of mount point &lt;/>.
+Populating contents of mount point &lt;/var>.
+Copying.
+Creating shared file system mount points.
+WARNING: The file &lt;/tmp/lucopy.errors.3569> contains a list of &lt;2>
+potential problems (issues) that were encountered while populating boot
+environment &lt;newBE-disk1>.
+INFORMATION: You must review the issues listed in
+&lt;/tmp/lucopy.errors.3569> and determine if any must be resolved. In
+general, you can ignore warnings about files that were skipped because
+they did not exist or could not be opened. You cannot ignore errors such
+as directories or files that could not be created, or file systems running
+out of disk space. You must manually resolve any such problems before you
+activate boot environment &lt;newBE-disk1>.
+Creating compare databases for boot environment &lt;newBE-disk1>.
+Creating compare database for file system &lt;/var>.
+Creating compare database for file system &lt;/>.
+Updating compare databases on boot environment &lt;newBE-disk1>.
+Making boot environment &lt;newBE-disk1> bootable.
+Population of boot environment &lt;newBE-disk1> successful.
+Creation of boot environment &lt;newBE-disk1> successful.
+</pre></td></tr></table>
+
+During duplication on old BE, I checked BE status and it was. 
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>lustatus</b>
+Boot Environment           Is       Active Active    Can    Copy
+Name                       Complete Now    On Reboot Delete Status
+-------------------------- -------- ------ --------- ------ ----------
+oldBE-disk0                yes      yes    yes       no     -
+newBE-disk1                no       no     no        no     <font color=red>ACTIVE</font>
+</pre></td></tr></table>
+
+Also I can follow progress of creating new BE.
+<table bgcolor=cccccc><tr><td><pre>
+# <b>df -h -F ufs</b>
+Filesystem             size   used  avail capacity  Mounted on
+/dev/dsk/c1t0d0s0      3.9G   1.6G   2.3G    40%    /
+/dev/dsk/c1t0d0s3      3.9G    37M   3.9G     1%    /var
+/dev/dsk/c1t0d0s4       20G    20M    19G     1%    /.0
+/dev/dsk/c1t0d0s5       36G   1.7G    33G     5%    /backup
+<font color=red>/dev/dsk/c1t1d0s0       20G   1.3G    18G     7%    /.alt.tmp.b-y4.mnt
+/dev/dsk/c1t1d0s3       20G    49M    19G     1%    /.alt.tmp.b-y4.mnt/var</font>
+</pre></td></tr></table>
+
+After duplication is done, the BE status is: 
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>lustatus</b>
+Boot Environment           Is       Active Active    Can    Copy
+Name                       Complete Now    On Reboot Delete Status
+-------------------------- -------- ------ --------- ------ ----------
+oldBE-disk0                yes      yes    yes       no     -
+newBE-disk1                yes      no     no        yes    -
+</pre></td></tr></table>
+
+Okay, now we are ready to upgrade new BE to Solaris 10. 
+
+The ISO image is in shared directory on other machine, hostname unixlab (accessed over /net directory).  
+
+Let's  first check the media from where we want to perform OS upgrade. 
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>luupgrade -c -l /tmp/error-checkmedia.txt -o /tmp/output-checkmedia.txt -s /net/unixlab/export/jumpstart/distrib/sparc/5.10u7</b>
+The media is a standard Solaris media.
+The media contains an operating system upgrade image.
+The media contains a standard media installer which can be run.
+The media contains < Solaris> version < 10>.
+</pre></td></tr></table>
+
+If I run only <b>luupgrade</b>, it will show me all options as very good help. 
+
+Let's now try only dry-run (option -N) to see 'projection' of upgrading new BE to Solaris 10. 
+Note: I use -N for dry-run and place error and output log files in shared FS (/.0) 
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>luupgrade -u -n newBE-disk1 -l /.0/error-upgrade.txt -o /.0/output-upgrade.txt -N -s /net/unixlab/export/jumpstart/distrib/sparc/5.10u7</b>
+
+42126 blocks
+miniroot filesystem is &lt;lofs>
+Mounting miniroot at &lt;/net/unixlab/export/jumpstart/distrib/sparc/5.10u7/Solaris_10/Tools/Boot>
+Validating the contents of the media &lt;/net/unixlab/export/jumpstart/distrib/sparc/5.10u7>.
+The media is a standard Solaris media.
+The media contains an operating system upgrade image.
+The media contains &lt;Solaris> version &lt;10>.
+Constructing upgrade profile to use.
+Locating the operating system upgrade program.
+Checking for existence of previously scheduled Live Upgrade requests.
+Creating upgrade profile for BE &lt;newBE-disk1>.
+Performing the operating system upgrade of the BE &lt;newBE-disk1>.
+Execute Command: &lt;/net/unixlab/export/jumpstart/distrib/sparc/5.10u7/Solaris_10/Tools/Boot/usr/sbin/install.d/pfinstall -L /a -c /net/unixlab/export/jumpstart/distrib/sparc/5.10u7 /tmp/.luupgrade.profile.upgrade.5743>.
+Adding operating system patches to the BE < newBE-disk1>.
+Execute Command &lt;/net/unixlab/export/jumpstart/distrib/sparc/5.10u7/Solaris_10/Tools/Boot/usr/sbin/install.d/install_config/patch_finish -R "/a" -c "/net/unixlab/export/jumpstart/distrib/sparc/5.10u7">.
+</pre></td></tr></table>
+
+This looks okay. Let's run it in real. 
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>luupgrade -u -n newBE-disk1 -l /.0/error-upgrade.txt -o /.0/output-upgrade.txt -s /net/unixlab/export/jumpstart/distrib/sparc/5.10u7</b>
+
+42126 blocks
+miniroot filesystem is &lt;lofs>
+Mounting miniroot at &lt;/net/unixlab/export/jumpstart/distrib/sparc/5.10u7/Solaris_10/Tools/Boot>
+Validating the contents of the media &lt;/net/unixlab/export/jumpstart/distrib/sparc/5.10u7>.
+The media is a standard Solaris media.
+The media contains an operating system upgrade image.
+The media contains &lt;Solaris> version &lt;10>.
+Constructing upgrade profile to use.
+Locating the operating system upgrade program.
+Checking for existence of previously scheduled Live Upgrade requests.
+Creating upgrade profile for BE &lt;newBE-disk1>.
+Determining packages to install or upgrade for BE &lt;newBE-disk1>.
+Performing the operating system upgrade of the BE &lt;newBE-disk1>.
+CAUTION: Interrupting this process may leave the boot environment unstable
+or unbootable.
+Upgrading Solaris: 100% completed
+Installation of the packages from this media is complete.
+Updating package information on boot environment &lt;newBE-disk1>.
+Package information successfully updated on boot environment &lt;newBE-disk1>.
+Adding operating system patches to the BE &lt;newBE-disk1>.
+The operating system patch installation is complete.
+INFORMATION: The file &lt;/var/sadm/system/logs/upgrade_log> on boot
+environment &lt;newBE-disk1> contains a log of the upgrade operation.
+INFORMATION: The file &lt;/var/sadm/system/data/upgrade_cleanup> on boot
+environment &lt;newBE-disk1> contains a log of cleanup operations required.
+INFORMATION: Review the files listed above. Remember that all of the files
+are located on boot environment &lt;newBE-disk1>. Before you activate boot
+environment &lt;newBE-disk1>, determine if any additional system maintenance
+is required or if additional media of the software distribution must be
+installed.
+<font color=red>The Solaris upgrade of the boot environment < newBE-disk1> is complete.</font>
+Installing failsafe
+Failsafe install is complete.
+</pre></td></tr></table>
+
+I was checking status during upgrade. 
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>lustatus</b>
+Boot Environment           Is       Active Active    Can    Copy
+Name                       Complete Now    On Reboot Delete Status
+-------------------------- -------- ------ --------- ------ ----------
+oldBE-disk0                yes      yes    yes       no     -
+newBE-disk1                yes      no     no        no     <font color=red>UPDATING</font> (can take up to 2h)
+</pre></td></tr></table>
+
+Okay, now we need to activate new BE that will make it bootable on next reboot. 
+
+First check BE status again, make sure everything is okay. 
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>lustatus</b>
+Boot Environment           Is       Active Active    Can    Copy
+Name                       Complete Now    On Reboot Delete Status
+-------------------------- -------- ------ --------- ------ ----------
+oldBE-disk0                yes      yes    yes       no     -
+newBE-disk1                yes      no     no        yes    -
+</pre></td></tr></table>
+
+Or, below command also shows what BE is activated on next reboot. 
+
+<table bgcolor=cccccc><tr><td><pre> 
+#  <b>luactivate</b>
+oldBE-disk0
+</pre></td></tr></table>
+
+And finally activation of new BE. 
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>luactivate newBE-disk1</b>
+
+A Live Upgrade Sync operation will be performed on startup of boot environment <newBE-disk1>.
+**********************************************************************
+The target boot environment has been activated. It will be used when you
+reboot. NOTE: You MUST NOT USE the reboot, halt, or uadmin commands. You
+MUST USE either the init or the shutdown command when you reboot. If you
+do not use either init or shutdown, the system will not boot using the
+target BE.
+**********************************************************************
+In case of a failure while booting to the target BE, the following process
+needs to be followed to fallback to the currently working boot environment:
+1. Enter the PROM monitor (ok prompt).
+2. Change the boot device back to the original boot environment by typing:
+     setenv boot-device bootdisk
+3. Boot to the original boot environment by typing:
+     boot
+**********************************************************************
+Modifying boot archive service
+<font color=red>Activation of boot environment <newBE-disk1> successful.</red>
+</pre></td></tr></table>
+
+And new Live Upgrade status. 
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>lustatus</b>
+Boot Environment           Is       Active <font color=red>Active</font>    Can    Copy
+Name                       Complete Now    <font color=red>On Reboot</font> Delete Status
+-------------------------- -------- ------ --------- ------ ----------
+oldBE-disk0                yes      yes    no        no     -
+newBE-disk1                yes      no     <font color=red>yes</font>       no     -
+</pre></td></tr></table>
+
+Tip: make sure that OpenBoot parameter <b>diag-switch?</b> is setup to <b>false</b>.
+
+<tabel bgcolor=cccccc><tr><td><pre>
+ok setenv diag-switch? false
+</pre></td></tr></table>
+
+Reboot 
+# init 6
+
+And watch console. 
+
+<table bgcolor=cccccc><tr><td><pre>
+
+INIT: New run level: 6
+The system is coming down.  Please wait.
+System services are now being stopped.
+Dec  9 20:03:52 unixlab-1 nrpe[343]: Cannot remove pidfile '/var/run/nrpe.pid' - check your privileges.
+Print services already stopped.
+umount: /net/unixlab/export/jumpstart busy
+umount: /net/unixlab/export busy
+umount: /net busy
+Live Upgrade: Deactivating current boot environment &lt;oldBE-disk0>.
+Live Upgrade: Executing Stop procedures for boot environment &lt;oldBE-disk0>.
+Live Upgrade: Current boot environment is &lt;oldBE-disk0>.
+Live Upgrade: New boot environment will be &lt;newBE-disk1>.
+Live Upgrade: Activating boot environment &lt;newBE-disk1>.
+Creating boot_archive for /.alt.tmp.b-xrh.mnt
+updating /.alt.tmp.b-xrh.mnt/platform/sun4u/boot_archive
+<font color=blue>Live Upgrade: The boot device for boot environment &lt;newBE-disk1> is
+&lt;/dev/dsk/c1t1d0s0>.</font>
+Live Upgrade: Activation of boot environment < newBE-disk1> completed.
+rm: /etc/lu/DelayUpdate/ is a directory
+umount: /net/unixlab/export/jumpstart busy
+umount: /net/unixlab/export busy
+umount: /net busy
+The system is down.
+syncing file systems... done
+rebooting...
+Executing last command: boot
+Boot device: mirrdisk  File and args:
+<font color=blue>SunOS Release 5.10 Version Generic_139555-08 64-bit</font>
+Copyright 1983-2009 Sun Microsystems, Inc.  All rights reserved.
+Use is subject to license terms.
+Hostname: unixlab-1
+SUNW,eri0 : 100 Mbps full duplex link up
+Configuring devices.
+Loading smf(5) service descriptions:  39/170
+Etc etc
+</pre></td></tr></table>
+
+Quick check of Solaris 10 BE. 
+
+The command <b>lufslist</b> shows you nice output about BE and it's file systems. 
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>lufslist newBE-disk1</b>
+               boot environment name: newBE-disk1
+               This boot environment is currently active.
+               This boot environment will be active on next system boot.
+Filesystem              fstype    device size Mounted on          Mount Options
+----------------------- -------- ------------ ------------------- --------------
+/dev/dsk/c1t0d0s1       swap       4298342400 -                   -
+<font color=blue>/dev/dsk/c1t1d0s0       ufs       21476081664 /                   -
+/dev/dsk/c1t1d0s3       ufs       21476081664 /var                -</font>
+/dev/dsk/c1t0d0s4       ufs       21476081664 /.0                 -
+/dev/dsk/c1t0d0s5       ufs       38752813056 /backup             -
+
+
+# <b>lufslist oldBE-disk0</b>
+               boot environment name: oldBE-disk0
+Filesystem              fstype    device size Mounted on          Mount Options
+----------------------- -------- ------------ ------------------- --------------
+/dev/dsk/c1t0d0s1       swap       4298342400 -                   -
+<font color=red>/dev/dsk/c1t0d0s0       ufs        4298342400 /                   -
+/dev/dsk/c1t0d0s3       ufs        4298342400 /var                -</font>
+/dev/dsk/c1t0d0s4       ufs       21476081664 /.0                 -
+/dev/dsk/c1t0d0s5       ufs       38752813056 /backup             -
+</pre></td></tr></table>
+
+You can also compare current BE with one specified in below command. 
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b>lucompare newBE-disk1</b>
+ERROR: newBE-disk1 is the active boot environment; cannot compare with itself
+
+# <b>lucompare oldBE-disk0</b>
+Determining the configuration of oldBE-disk0 ...
+zoneadm: global: could not get state: No such zone configured
+zoneadm: failed to get zone data
+        &lt; newBE-disk1
+        &gt; oldBE-disk0
+Processing Global Zone
+Comparing / ...
+ Links differ
+ 01 &lt; /:root:root:31:16877:DIR:
+ 02 &gt; /:root:root:25:16877:DIR:
+ Permissions, Links, Group differ
+ 01 &lt; /lib:root:bin:7:16877:DIR:
+ 02 &gt; /lib:root:root:1:41471:SYMLINK:9:
+ 02 &gt; /lib/svc does not exist
+ 02 &gt; /lib/svc/bin does not exist
+ 02 &gt; /lib/svc/bin/lsvcrun does not exist
+Etc etc
+</pre></td></tr></table>
+
+I was checking status during comparing.
+ 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>lustatus</b>
+Boot Environment           Is       Active Active    Can    Copy
+Name                       Complete Now    On Reboot Delete Status
+-------------------------- -------- ------ --------- ------ ----------
+oldBE-disk0                yes      no     no        no     <font color=red>COMPARING</font>
+newBE-disk1                yes      yes    yes       no     -
+</pre></td></tr></table>
+
+Another check: 
+
+<table bgcolor=cccccc><tr><td><pre>
+# cat /etc/release
+                       <font color=red>Solaris 10 5/09 s10s_u7wos_08 SPARC</font>
+           Copyright 2009 Sun Microsystems, Inc.  All Rights Reserved.
+                        Use is subject to license terms.
+                             Assembled 30 March 2009
+
+# cat /etc/release~9
+                        Solaris 9 9/05 s9s_u8wos_05 SPARC
+           Copyright 2005 Sun Microsystems, Inc.  All Rights Reserved.
+                        Use is subject to license terms.
+                            Assembled 04 August 2005
+Tue Dec  8 09:15:23 PST 2009 : 01 : supplementary software
+Tue Dec  8 09:15:24 PST 2009 : 02 : prototype tree
+</pre></td></tr></table>
+
+See that both BE share shared FS (/.0 and /backup)
+
+<table bgcolor=cccccc><tr><td><pre>
+# df -h -F ufs
+Filesystem             size   used  avail capacity  Mounted on
+/dev/dsk/c1t1d0s0       20G   4.3G    15G    22%    /
+/dev/dsk/c1t1d0s3       20G    86M    19G     1%    /var
+/dev/dsk/c1t0d0s4       20G    20M    19G     1%    /.0
+/dev/dsk/c1t0d0s5       36G   1.7G    33G     5%    /backup
+/dev/dsk/c1t0d0s0      3.9G   1.6G   2.3G    41%    /.alt.tmp.b-t2b.mnt
+/dev/dsk/c1t0d0s3      3.9G    33M   3.9G     1%    /.alt.tmp.b-t2b.mnt/var
+
+# df -h -F lofs
+Filesystem             size   used  avail capacity  Mounted on
+/.0                     20G    20M    19G     1%    /.alt.tmp.b-t2b.mnt/.0
+/backup                 36G   1.7G    33G     5%    /.alt.tmp.b-t2b.mnt/backup
+</pre></td></tr></table>
+</pre>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>

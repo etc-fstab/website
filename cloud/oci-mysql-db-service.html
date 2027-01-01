@@ -1,0 +1,255 @@
+<html>
+          
+<head>
+<meta name="description" content="oracle cloud unix linux database mysql oci cloud mysqlaas">
+<meta name="keywords" content="oracle cloud unix linux database mysql oci cloud mysqlaas">
+<title> OCI MySQL database service (with Observium example)</title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h1> OCI MySQL database service (with Observium example) </h1>
+<ul>
+<li><a href='#intro'> Intro </a></li>
+<li><a href='#create-mysql'> Create MySQL DB service  </a></li>
+<li><a href='#observium'> Observium host </a></li>
+  <ul class='toc-indentation'>
+    <li><a href='#verify'> Verify connection to MySQL service </a></li>
+        <ul class='toc-indentation'>
+           <li><a href='#mysqlshell'> Connect with MySQL Shell  </a></li>
+           <li><a href='#mysqlclient'> Connect with MySQL client  </a></li>
+        </ul>
+     <li><a href='#observiumcfg'> Observium configuration to use MySQL DB service </a></li>
+   </ul>
+<li><a href='#backup'> Backup  </a></li>
+<li><a href='#restore'> Restore  </a></li>
+</ul>
+
+<h2 id='intro'> Intro </h2> 
+
+Here, we'll configure Observium application to use MySQL OCI Database Service. 
+Historically, in most cases, Observium uses MySQL server installed on the same host.
+
+<h2 id='create-mysql'> Create MySQL DB service </h2> 
+
+<ul>
+  <li> Database - MySQL -DB Systems - Create MySQL DB System (chose compartment, provide DB name, AD, FD, configuration (a shapes supported by MySQL DB Service), size, maintenance window). </li>
+  <li> Chose login credentials, network, hostname (it's service endpoint) and port (leave 3306 as default) </li>
+  <li> Select backup, retention in days and backup window </li>
+</ul>
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;">
+<img src="mysql-oci-service.JPG">
+</td></tr></tbody></table>
+
+
+<h2 id='observium'> Observium host </h2> 
+
+Observium can run on on-prem host or on OCI compute, in this demo we use OCI compute.
+
+<h3 id='verify'> Verify connection to MySQL service </h3> 
+
+<h4 id='mysqlshell'> Connect with MySQL Shell  </h4> 
+
+<ul>
+  <li> Install mysql-shell on OCI compute </li>
+  <li>  
+    <table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+    <tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;">
+    $ yum install https://dev.mysql.com/get/mysql80-community-release-el7-3.noarch.rpm <br>
+    $ yum install mysql-shell
+    </td></tr></tbody></table>
+  </li>
+  <li> Connect to the service endpoint (hostname) </li>
+  <li>  
+    <table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+    <tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+[root@oci-observium ~]# mysqlsh root@my-mysql-demo.your_subnet.your_tenancy.oraclevcn.com
+ 
+Please provide the password for 'root@my-mysql-demo.your_subnet.your_tenancy.oraclevcn.com': Welcome.1 (for this demo)
+ 
+MySQL Shell 8.0.21
+ 
+Copyright (c) 2016, 2020, Oracle and/or its affiliates. All rights reserved.
+Oracle is a registered trademark of Oracle Corporation and/or its affiliates.
+Other names may be trademarks of their respective owners.
+ 
+Type '\help' or '\?' for help; '\quit' to exit.
+Creating a session to 'root@my-mysql-demo.your_subnet.your_tenancy.oraclevcn.com'
+Fetching schema names for autocompletion... Press ^C to stop.
+Your MySQL connection id is 9 (X protocol)
+Server version: 8.0.21-u1-cloud MySQL Enterprise - Cloud
+No default schema selected; type \use <schema> to set one.
+ MySQL  my-mysql-demo.your_subnet.your_tenancy.oraclevcn.com:33060+ ssl  JS >
+    </pre></td></tr></tbody></table>
+  </li>
+
+</ul>
+<h4 id='mysqlclient'> Connect with MySQL client </h4> 
+
+<ul>
+  <li> Install mysql client and connect to the endpoint </li>
+  <li>  
+    <table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+    <tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+$ yum install mysql
+ 
+[root@oci-observium ~]# mysql --host my-mysql-demo.your_subnet.your_tenancy.oraclevcn.com -u root -p
+Enter password:
+ 
+Welcome to the MySQL monitor.  Commands end with ; or \g.
+Your MySQL connection id is 10
+Server version: 8.0.21-u1-cloud MySQL Enterprise - Cloud
+ 
+Copyright (c) 2000, 2020, Oracle and/or its affiliates. All rights reserved.
+ 
+Oracle is a registered trademark of Oracle Corporation and/or its
+affiliates. Other names may be trademarks of their respective
+owners.
+ 
+Type 'help;' or '\h' for help. Type '\c' to clear the current input statement.
+ 
+mysql> show databases;
++--------------------+
+| Database           |
++--------------------+
+| information_schema |
+| mysql              |
+| performance_schema |
+| sys                |
++--------------------+
+4 rows in set (0.00 sec)
+    </pre></td></tr></tbody></table>
+  </li>
+</ul>
+
+<h3 id='observiumcfg'> Observium configuration to use MySQL DB service </h3> 
+
+We have OCI compute, with installed Apache and Observium PHP code. Next is MySQL configuration.
+
+<ul>
+  <li> Connect to OCI MySQL service and create 'observium' database, create user observium@10x.10x.11x.17x (IP of observium host) and grant him privileges. </li>
+  <li>  
+    <table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+    <tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+mysql> CREATE DATABASE observium DEFAULT CHARACTER SET utf8 COLLATE utf8_general_ci;
+Query OK, 1 row affected, 2 warnings (0.01 sec)
+mysql> CREATE USER 'observium'@'10x.10x.11x.17x' IDENTIFIED WITH mysql_native_password BY 'my-passwd';
+Query OK, 0 rows affected (0.00 sec)
+mysql> GRANT ALL PRIVILEGES ON observium.* TO 'observium'@'100.102.116.173';
+Query OK, 0 rows affected (0.01 sec)
+    </pre></td></tr></tbody></table>
+  </li>
+  <li> Add MySQL database info in /opt/observium/config.php </li>
+  <li>  
+    <table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+    <tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+$config['db_extension'] = 'mysqli';
+$config['db_host']      = 'my-mysql-demo.your_subnet.your_tenancy.oraclevcn.com';  # OCI mysql service endpoint
+$config['db_user']      = 'observium'; 
+$config['db_pass']      = 'my-passwd';
+$config['db_name']      = 'observium';
+    </pre></td></tr></tbody></table>
+  </li>
+  <li> Create the initial MySQL schema </li>
+  <li>  
+    <table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+    <tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+[root@oci-observium ~]# /opt/observium/discovery.php -u
+ 
+  ___   _                              _
+ / _ \ | |__   ___   ___  _ __ __   __(_) _   _  _ __ ___
+| | | || '_ \ / __| / _ \| '__|\ \ / /| || | | || '_ ` _ \
+| |_| || |_) |\__ \|  __/| |    \ V / | || |_| || | | | | |
+ \___/ |_.__/ |___/ \___||_|     \_/  |_| \__,_||_| |_| |_|
+                     Observium Community Edition 19.8.10000
+                                   http://www.observium.org
+ 
+Install initial database schema ... done.
+-- Database is up to date.
+    </pre></td></tr></tbody></table>
+  </li>
+  <li> Check </li>
+  <li>  
+    <table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+    <tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+mysql> show databases;
++--------------------+
+| Database           |
++--------------------+
+| information_schema |
+| mysql              |
+| observium          |
+| performance_schema |
+| sys                |
++--------------------+
+5 rows in set (0.00 sec)
+    </pre></td></tr></tbody></table>
+  </li>
+  <li> Add admin user with command: <i> /opt/observium/adduser.php admin admin 10 </i> </li>
+  <li> Login as admin/admin to your Observium machine <i> http://oci-observium.your-subet.your-tenancy.oraclevcn.com </i> </li>
+  <li> Add a device with command: <i> /opt/observium/add_device.php some-hostname public v2c 161 udp </i>  </li> 
+</ul>
+
+<h2 id='backup'> Backup  </h2> 
+
+<ul>
+    <li> Automatic daily backup can be enabled for MySQL service. 
+         Currently it has limited features, retention period in days and backup window start time. </li>
+    <li> Backup can be also managed via some script, using command "mysqldump".
+        See: <a href="https://github.com/etc-fstab/backup/tree/master/mysql", target="_blank"> 
+             github.com/etc-fstab/backup/tree/master/mysql </a> </li>
+</ul>
+
+<h2 id='restore'> Restore  </h2> 
+
+<ul>
+  <li> The automatic backup can be restored to new MySQL database system: Restore to new DB system - select VM shape, login credentials, etc. </li>
+  <li> The script backup can be restored via mysql command. First you need to fix dump file, by commenting out "SET @@SESSION" and "SET @@GLOBAL".
+
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+# diff 2020-08-25_23:52-mysql-observium 2020-08-25_23:52-mysql-observium~
+18c18
+< -- SET @@SESSION.SQL_LOG_BIN= 0;
+---
+> SET @@SESSION.SQL_LOG_BIN= 0;
+24c24
+< -- SET @@GLOBAL.GTID_PURGED=/*!80000 '+'*/ '4e0a0efb-e71e-11ea-a765-0200170174d1:1-365';
+---
+> SET @@GLOBAL.GTID_PURGED=/*!80000 '+'*/ '4e0a0efb-e71e-11ea-a765-0200170174d1:1-365';
+3872c3872
+< -- SET @@SESSION.SQL_LOG_BIN = @MYSQLDUMP_TEMP_LOG_BIN;
+---
+> SET @@SESSION.SQL_LOG_BIN = @MYSQLDUMP_TEMP_LOG_BIN;
+</pre></td></tr></tbody></table>
+
+<br>
+You can simulate incident by droping the database <font color=blue>observium</font>, and restore it from <font color=red>mysqldump file</font> (but first, create new one with same name). 
+In this example, mysql password for root is "mypassword".
+<table border="1" cellpadding="4" cellspacing="0" style="margin: 5px; box-shadow: 10px 10px 5px #888888; border: 1px solid black;">
+<tbody><tr><td style="border:1px solid black;border: 1px solid blue;padding: 5px;background-color: #dbeee2;"><pre>
+mysql> drop database observium;
+Query OK, 110 rows affected (1.06 sec)
+ 
+mysql> CREATE DATABASE observium DEFAULT CHARACTER SET utf8 COLLATE utf8_general_ci;
+Query OK, 1 row affected, 2 warnings (0.00 sec)
+ 
+$ mysql -u <font color=blue>observium</font> -p"my-passwd" -h <i>OCI-mysql-service-endpoint</i> <font color=blue>observium</font> < <font color=red>2020-08-25_23:52-mysql-observium</font>
+</pre></td></tr></tbody></table>
+
+  </li>
+</ul>
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+
+</body>
+</html>
+

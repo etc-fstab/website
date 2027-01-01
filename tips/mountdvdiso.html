@@ -1,0 +1,43 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="mount, dvd, unix, solaris, linux, system, administration">
+<title> Mount DVD ISO  </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h3> <font color=blue> Mounting DVD ISO image </font> </h3>
+
+<p>
+The lofiadm administers  lofi,  the  loopback  file  driver.<br>
+lofi allows a file to be associated with a block device.<br>
+That file can then be accessed  through  the  block  device.<br>
+This  is  useful  when  the  file  contains an image of some filesystem (DVD image),  
+because  the block  device can then be used with the normal system utilities for 
+mounting, checking or  repairing  filesystems.<br>
+</p>
+
+Example <br>
+
+<ul>
+<li> Downlaod sol-10-u6-ga1-sparc-dvd.iso to /tmp </li>
+<li> <i> lofiadm -a /tmp/sol-10-u6-ga1-sparc-dvd.iso /dev/lofi/1  </i> (assign device to file)  </li> 
+<li> <i> mount -F hsfs -o ro /dev/lofi/1 /mnt </i> (mount device to /mnt) </li> 
+<li> <i> cd /mnt/Solaris_10/Tools/ </i> (go to desired dir) </li> 
+<li> <i> ./setup_install_server /export/jumpstart5.10u6 </i> (do what you need to do, say install jumpstart server) </li> 
+<li> Once you are done, un-mount /mnt (<i>umount /mnt)</i> </li> 
+<li> Also don't forget to remove the file /dev/lofi/1 (<i> /usr/sbin/lofiadm -d /dev/lofi/1  )</i> </li> 
+
+</ul>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>

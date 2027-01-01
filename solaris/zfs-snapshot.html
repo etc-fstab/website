@@ -1,0 +1,239 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux zfs snapshot server storages jbod development">
+<meta name="keywords" content="zfs, zpool, snapshot, clone, volume, troubleshooting, network, performance, unix, solaris">
+<title>  ZFS snapshot, clone, volume</title>
+</head>
+
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> ZFS snapshot, clone, volume </font></h2>
+<h3>ZFS Snapshot</h3>
+<pre>
+ZFS snapshot is read-only copy of the file system. 
+
+When taken, it consumes no additional disk space, but when data changes, snapshot is growing since references to old data (unique to snapshot), so space cannot be freed. 
+
+Let's take snapshot of FS mypool/home/user1. Snapshot name is Monday. So you can see what's command's syntax. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>zfs snapshot mypool/home/user1@Monday</b>
+
+# <b>zfs list</b>
+NAME                       USED  AVAIL  REFER  MOUNTPOINT
+mypool                    1.49G   527M   528M  /mypool
+mypool/home                993M   527M    20K  /mypool/home
+mypool/home/user1          993M   527M   993M  /mypool/home/user1
+mypool/home/user1@Monday      0      -   993M  -   <font color=blue>(consumes no additional data within zpool)</font>
+</pre></tr></td></table>
+You even cannot destroy FS if it has any snapshot. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>zfs destroy mypool/home/user1</b>
+cannot destroy 'mypool/home/user1': filesystem has children
+use '-r' to destroy the following datasets:
+mypool/home/user1@Monday
+</pre></tr></td></table>
+Let's change some data and see now that used data of snapshot <font color=red>is growing</font>. 
+<table bgcolor=cccccc><tr><td><pre>
+# zfs list
+NAME                       USED  AVAIL  REFER  MOUNTPOINT
+mypool                    1.49G   527M   528M  /mypool
+mypool/home                993M   527M    20K  /mypool/home
+mypool/home/user1          993M   527M   993M  /mypool/home/user1
+mypool/home/user1@Monday    <font color=red>28K</font>      -   993M  -
+</pre></tr></td></table>
+Snapshot(s) is stored in hidden directory named <b>.zfs/snapshot/</b>, located in the root of FS. 
+So you can go there and restore files if needed, remember it is read-only copy of FS. 
+<table bgcolor=cccccc><tr><td><pre>
+# /mypool/home/user1/<font color=red>.zfs/snapshot</font>> ls
+total 3
+dr-xr-xr-x   2 root     root           2 Nov 16 13:23 .
+dr-xr-xr-x   3 root     root           3 Nov 16 13:23 ..
+drwxr-xr-x   3 root     root           6 Nov 16 17:09 Monday
+</pre></tr></td></table>
+Beside restoring individual files from snapshot, you can roll back whole FS to previously taken snapshot. 
+<table bgcolor=cccccc><tr><td><pre>
+# zfs list -t snapshot
+NAME                       USED  AVAIL  REFER  MOUNTPOINT
+mypool/home/user1@Monday   993M      -   993M  -
+
+# <b>zfs rollback mypool/home/user1@Monday</b>
+</pre></tr></td></table>
+And all changes since snapshot Monday has been taken up to now are deleted and FS is same as it was on that Monday. 
+</pre>
+<h3>ZFS Clone</h3>
+<pre>
+Clones can be only created from snapshot and they are actually new FS with initial content as original FS, so they are writable. 
+<table bgcolor=cccccc><tr><td><pre>
+# zfs list
+NAME                       USED  AVAIL  REFER  MOUNTPOINT
+mypool                    1.49G   527M   528M  /mypool
+mypool/home                993M   527M    20K  /mypool/home
+mypool/home/user1          993M   527M   993M  /mypool/home/user1
+mypool/home/user1@Monday      0      -   993M  -
+
+# <b>zfs clone mypool/home/user1@Monday mypool/home/user2</b>
+
+# zfs list
+NAME                       USED  AVAIL  REFER  MOUNTPOINT
+mypool                    1.49G   527M   528M  /mypool
+mypool/home                993M   527M    20K  /mypool/home
+mypool/home/user1          993M   527M   993M  /mypool/home/user1
+mypool/home/user1@Monday      0      -   993M  -
+<font color=red>mypool/home/user2             0   527M   993M  /mypool/home/user2</font>
+</pre></tr></td></table>
+Once clone is created from snapshot, the snapshot can not be deleted until clone exists.  
+<table bgcolor=cccccc><tr><td><pre>
+# <b>zfs get origin mypool/home/user2</b>
+NAME               PROPERTY  VALUE                      SOURCE
+mypool/home/user2  <font color=red>origin</font>    mypool/home/user1@Monday  -
+
+# <b>zfs destroy mypool/home/user1@Monday</b>
+cannot destroy 'mypool/home/user1@Monday': snapshot has dependent clones
+use '-R' to destroy the following datasets:
+mypool/home/user2
+</pre></tr></td></table>
+Below command can be used to save snapshot as stream. 
+The file <b>/tmp/Tuesday</b> is ZFS snapshot stream of FS mypool/home/user1. 
+
+# <b>zfs send mypool/home/user1@Tuesday > /tmp/Tuesday</b>
+
+Now I can use this snapshot stream to create new FS. 
+
+# <b>zfs receive mypool/home/user-3 &lt; /tmp/Tuesday</b>
+</pre>
+<h3>ZFS Volume</h3>
+<pre>
+ZFS Volume represents block device. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>zfs create <font color=blue>-V 2g mypool/volume-1</font></b>
+
+# zfs list
+NAME                        USED  AVAIL  REFER  MOUNTPOINT
+mypool                     4.46G  12.2G   528M  /mypool
+mypool/home                1.94G  12.2G    23K  /mypool/home
+mypool/home/user1           993M  2.03G   993M  /mypool/home/user1
+mypool/home/user3           993M  12.2G   993M  /mypool/home/user3
+mypool/home/user3@Tuesday      0      -   993M  -
+<font color=blue>mypool/volume-1               2G  14.2G    16K  -</font>
+
+# <b>zfs get all mypool/volume-1</b>
+NAME             PROPERTY         VALUE                  SOURCE
+mypool/volume-1  <font color=blue>type             volume</font>                 -
+mypool/volume-1  creation         Mon Nov 16 18:38 2009  -
+mypool/volume-1  <font color=blue>used             2G</font>                     -
+mypool/volume-1  available        14.2G                  -
+mypool/volume-1  referenced       16K                    -
+mypool/volume-1  compressratio    1.00x                  -
+mypool/volume-1  reservation      none                   default
+mypool/volume-1  <font color=blue>volsize          2G</font>                     -
+mypool/volume-1  <font color=blue>volblocksize     8K</font>                     -
+mypool/volume-1  checksum         on                     default
+mypool/volume-1  compression      on                     inherited from mypool
+mypool/volume-1  readonly         off                    inherited from mypool
+mypool/volume-1  shareiscsi       off                    default
+mypool/volume-1  copies           1                      default
+mypool/volume-1  refreservation   2G                     local
+</pre></tr></td></table></pre>
+<h3>ZFS data integrity</h3>
+<pre>
+The tool fsck is not needed any more. ZFS is transactional FS so forget about inconsistency. 
+
+Tool fsck also validates data integrity. 
+For this task, ZFS is using <b>scrubbing</b> (no need for un-mounting FS like fsck requires).  
+
+You may want to run follow command using cronjob once per day. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>zpool scrub mypool</b>
+
+# zpool status
+  pool: mypool
+ state: ONLINE
+ <font color=red>scrub: <b>scrub in progress</b> for 0h0m, 6.80% done, 0h2m to go</font>
+config:
+
+        NAME        STATE     READ WRITE CKSUM
+        mypool      ONLINE       0     0     0
+          c1t1d0    ONLINE       0     0     0
+
+errors: No known data errors
+</pre></tr></td></table>
+To stop srubbing: 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>zpool scrub -s mypool</b>
+
+# zpool status
+  pool: mypool
+ state: ONLINE
+<font color=red> scrub: <b>scrub stopped</b> after 0h0m with 0 errors on Mon Nov 16 18:52:24 2009</font>
+config:
+
+        NAME        STATE     READ WRITE CKSUM
+        mypool      ONLINE       0     0     0
+          c1t1d0    ONLINE       0     0     0
+
+errors: No known data errors
+</pre></tr></td></table></pre>
+<h3>Moving zpool between 2 machines.</h3>
+<pre>
+Say you have 2 disks in Sun Fire V120, and zpool is consisting of one disk. 
+So you want to move it from the system and install in another V120.   
+
+The storage must be explicitly exported so the first system knows it's ready for migration. 
+Also this will flush all data to the disk and system will lose any knowledge about exported pool. 
+
+After exporting zpool, take disk out and import in another system. 
+<table bgcolor=cccccc><tr><td><pre>
+first_v120# <b>zpool list</b>
+NAME       SIZE   USED  AVAIL    CAP  HEALTH  ALTROOT
+cs2-pool  16.9G    94K  16.9G     0%  ONLINE  -
+
+first_v120# <b>zfs list</b>
+NAME       USED  AVAIL  REFER  MOUNTPOINT
+cs2-pool  89.5K  16.6G     1K  /cs2-pool
+
+first_v120# <b>zpool export cs2-pool</b>
+
+first_v120# <b>zfs list</b>
+no datasets available
+
+first_v120# <b>zpool list</b>
+no pools available
+</pre></tr></td></table>
+Take disk out and install in another V240. 
+
+Following command shows zpool available for import but DOES NOT import anything. 
+<table bgcolor=cccccc><tr><td><pre>
+second_v120# <b>zpool import</b>
+  pool: cs2-pool
+    id: 8561877967037688236
+ state: ONLINE
+action: The pool can be imported using its name or numeric identifier.
+config:
+
+        cs2-pool    ONLINE
+          c1t1d0    ONLINE
+
+second_v120# <b>zpool list</b>
+no pools available
+</pre></tr></td></table>
+Now import specific zpool (zpool, zfs and files will be imported).  
+<table bgcolor=cccccc><tr><td><pre>
+second_v120# <b>zpool import cs2-pool</b>
+
+second_v120# <b>zpool list</b>
+NAME       SIZE   USED  AVAIL    CAP  HEALTH  ALTROOT
+cs2-pool  16.9G   161K  16.9G     0%  ONLINE  -
+
+second_v120# <b>zfs list</b>
+NAME       USED  AVAIL  REFER  MOUNTPOINT
+cs2-pool   152K  16.6G    64K  /cs2-pool
+</pre></tr></td></table></pre>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>

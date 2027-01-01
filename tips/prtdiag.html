@@ -1,0 +1,167 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="prtdiag, prtconf, unix, solaris, linux, system, administration">
+
+<title> prtdiag, prtconf and psrinfo  </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2> <font color=blue>  Display Solaris system diagnostic information and configuration </font></h2>
+
+<p><b><font color="red"> prtdiag </font></b> and <b><font color=red> prtconf </font></b> are extremely useful commands to quickly learn about RAM, CPU and other components in the system 
+(okay, must be others, like <font color="red"> psrinfo </font>, but I use these two quite often). </p>
+
+I have been throughout 2-3 acquisitions in my career so far, and making inventory is always inevitable and 
+I know it's so painful making sure all information is updated, like hostname, IP, services and role of machines, 
+hardware characteristics, etc (painful since it's taking so many time :) <br><br>
+
+And a company who is acquiring always wants to know first of all CPU/RAM of your systems (this is kind of MUST). <br><br>
+
+So I guess you can script with these 2 commands and quickly collect some useful information for the inventory. <br><br>
+
+Note that SPARC and x86 architecture do not give same type of information with prtconf. <br><br>
+
+<table border="1" >
+
+<tr>
+	<td>
+	Command
+	</td>
+	<td>
+	SPARC - examples from SF V120
+	</td>
+	<td>
+	X86 - example from SF x4200
+	</td>
+</tr>
+<tr>
+	<td>
+	<b><font color="red"> prtconf |grep Mem </font></b>
+	</td>
+	<td>
+	Memory size: 1024 Megabytes
+	</td>
+	<td>
+	Memory size: 12160 Megabytes
+	</td>
+</tr>
+<tr>
+	<td>
+	<b><font color="red"> prtconf -v </font></b> (display PROM or booting system version info)
+	</td>
+	<td>
+	OBP 4.0.17 2003/10/06 17:10
+	</td>
+	<td>
+	DevConf 2.0 
+	</td>
+</tr>
+</table>
+
+<br>
+Same with prtdiag, you will not get same type of information, 
+like prtdiag on SPARC gives you RAM size, which is not case with x86 (would like to know why?).<br><br>
+
+Also different SPARC platforms can provide slightly different type of information. <br><br>
+
+The SF V120 gives you PROM revisions, not case with SF V440 or SF T2000. <br><br>
+
+<table border="1" >
+
+<tr>
+	<td>
+	Command
+	</td>
+	<td>
+	SPARC - examples from SF V120
+	</td>
+	<td>
+	X86 - example from SF x4200
+	</td>
+</tr>
+<tr>
+	<td>
+	<b><font color="red"> prtdiag | head  </font></b>
+	</td>
+	<td>
+	System Configuration:  Sun Microsystems  sun4u Sun Fire V120 (UltraSPARC-IIe 648MHz) <br>
+	System clock frequency: 100 MHz <br>
+	Memory size: 1024 Megabytes <br>
+	</td>
+	<td>
+	System Configuration: Sun Microsystems Sun Fire X4200 Server <br>
+	BIOS Configuration: American Megatrends Inc. 080010  09/27/2007 <br>
+	BMC Configuration: IPMI 2.0 (KCS: Keyboard Controller Style) <br>
+	</td>
+</tr>
+<tr>
+	<td>
+	<b><font color="red"> prtdiag -v  </font></b>
+	</td>
+	<td>
+	Shows total size of RAM and size per bank 
+	</td>
+	<td>
+	Interestingly doesn't show total size of RAM or size per bank, but shows memory type, if bank in use.  
+	</td>
+</tr>
+<tr>
+	<td>
+	</td>
+	<td>
+	Shows nice output about CPU (number, frequency, status, implementation and location) 
+	</td>
+	<td>
+	Shows much less CPU info then SPARC (shame that command doesn't even show CPU frequency) 
+	</td>
+</tr>
+<tr>
+	<td>
+	</td>
+	<td>
+	PCI-X info is similar 
+	</td>
+	<td>
+	PCI-X info is similar 
+	</td>
+</tr>
+<tr>
+	<td>
+	</td>
+	<td>
+	Shows info about fan and temperature sensors
+	</td>
+	<td>
+	Nothing of this
+	</td>
+</tr>
+<tr>
+	<td>
+	</td>
+	<td>
+	Shows Power Supply info and voltage info
+	</td>
+	<td>
+	Doesn't show power supply info
+	</td>
+</tr>
+
+</table>
+
+<p> If you need only information about processors use <font color=red> psrinfo -v </font>, 
+but this doesn't give you CPU Implementation like UltraSPARC-IIIi (use "prtdiag" for this). </p>
+
+<p> If you cannot find 'prtdiag', expecially on Solaris 8, look here: <i> /usr/platform/`uname -i`/sbin </i></p>  
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>
