@@ -1,0 +1,112 @@
+<html>
+          
+<head>
+<meta name="description" content="oracle cloud unix linux storage iscsi lun">
+<meta name="keywords" content="oracle, zfs, zfs appliance, cloud, unix, linux, storage, iscsi, lun, cobbler, pxe, ipxe, gpxe, zs3-2">
+<title> Create iSCSI LUN on ZFS storage appliance </title>
+</head>
+
+<body>
+
+<a href="../../index.htm"> Back to the main page </a><br>
+
+<h1> Create iSCSI LUN on ZFS storage appliance </h1>
+<ul>
+<li><a href='#intro'> Intro</a></li>
+<li><a href='#iqn'> Identify host IQN </a></li>
+<li><a href='#chap'> Setup CHAP authentication </a></li>
+<li><a href='#target'> Define iSCSI target and target group </a></li>
+<li><a href='#initiator'> Define iSCSI initiator and initiator group </a></li>
+<li><a href='#createlun'> Create LUN </a></li>
+<li><a href='#usinglun'> Using LUN on OL7 </a></li>
+</ul>
+
+
+<h2 id='intro'> Intro </h2> 
+
+With iSCSI you export block device over network, here is how to create iSCSI LUN on ZFS applinace ZS3-2, using Web interface. 
+
+
+<h2 id='iqn'> Identify host IQN  </h2> 
+
+An IQN (iSCSI Qualified Name) is used to identify a host to a ZFS storage.
+
+<pre>
+<p style="border:1px;  border-style:solid; padding: 1em">
+[root@host]# cat /etc/iscsi/initiatorname.iscsi
+InitiatorName=iqn.1988-12.com.oracle:7c210fc457
+</p>
+</pre>
+
+
+<h2 id='chap'> Setup CHAP authentication   </h2> 
+
+Maybe next time!?
+
+
+<h2 id='target'> Define iSCSI target and target group  </h2> 
+
+A target group is created on ZFS storage to define ports and protocols, this is for a LUN to be accessed by a server. 
+Here, target group contains a LUN (iSCSI target), the LUN is identified by default IQN for ZFS storage 
+and presented over default storage interface.
+
+<ul>
+
+<li> Configuration - SAN - Targets (at the right) </li>
+<li> Select + for iSCSI Targets </li>
+<li> Target IQN is auto assigned, later will be assigned something like iqn.1986-03.com.sun:02:025e2911-0cbe-c814-a5db-904aab8ce020 </li>
+<li> Chose meaningful alias and select relevant net interfaces <br><img src="iscsi_target.JPG"></br> </li>
+<li> Now when you have target, create new target group for it. 
+     Point mouse over target, see "move" icon, move target to Group on the right, new entry appears, 
+     drop target to that entry, and new group is created. You can rename the group to something more meaningful. 
+     <br><img src="iscsi_target_group.JPG"><br></li>
+<li> Finally apply the change </li>
+</ul>
+
+<h2 id='initiator'> Define iSCSI initiator and initiator group   </h2> 
+
+In order to control access to a LUN, an iSCSI initiator has to be defined. 
+Typically, a single initiator is given access to a LUN (to prevent possible data corruption), unless a LUN is for clustered systems. 
+The iSCSI initiator is defining a host to ZFS storage, it contains host IQN, so now we need to register host IQN with ZFS storage.
+
+<ul>
+    <li> Configuration - SAN - Initiators (at the right)
+    <li> Select + for iSCSI Initiators
+    <li> Enter Initiator IQN, this is known from the host (see above)
+    <li> Enter Alias (likely it's hostname)
+    <li> Add the initiator to a group, same process like with target, drag and drop. 
+         Rename group to something meaningful. Here one group has only one initiator (for clusters, one group can have more initiators) </li>
+</ul>
+
+<h2 id='createlun'> Create LUN  </h2> 
+
+There is QA project, a LUN is created there. 
+Select previously created target and initiator groups. <br><br>
+
+<img src="create_iscsi_lun.JPG"> <br>
+
+
+<h2 id='usinglun'> Using LUN on OL7  </h2> 
+
+Disable selinux
+
+<pre>
+<p style="border:1px;  border-style:solid; padding: 1em">
+# systemctl start iscsid
+</p></pre>
+
+The discover the LUN
+
+<pre>
+<p style="border:1px;  border-style:solid; padding: 1em">
+# iscsiadm -m discovery -t sendtargets -p [zfs-appliance]
+
+# iscsiadm -m node  -p [zfs-appliance]
+</p></pre>
+
+<br><br>
+<a href="../../index.htm"> Back to the main page </a><br><br>
+</body>
+</html>
+
+

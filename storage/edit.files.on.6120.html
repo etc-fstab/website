@@ -1,0 +1,133 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="StorEdge 6120, edit, files, oracle, linux, solaris, system admin">
+<title> How to edit files on StorEdge 6120  </title>
+</head>
+
+<body>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> How to edit files on StorEdge 6120  </font></h2>
+
+<p>
+Sometimes you need to edit files on StorEdge 6120, like /etc/hosts and /etc/syslog.conf
+<br>
+This can not be done directly on the 6120, so check the steps below: 
+</p>
+
+<h3> 1. FTP to the 6120 </h3>
+
+<table bgcolor="cccccc"><tr><td><pre>
+&gt; <b>ftp my-6120</b>
+Connected to my-6120
+220 192.168.19.64 pSOSystem FTP server (@(#)(#)pVER IA/MIPS, Version 3.1.0, Built on 12/03/1999) ready.
+Name : root
+331 Password required for root.
+Password:
+230 User root logged in.
+Remote system type is pSOSytem.
+ftp&gt; ls <font color=red> ---------&gt; list files </font>
+200 PORT command successful.
+150 Opening ASCII mode data connection for .
+BITMAP.SYS
+FLIST.SYS
+etc
+cmdlog
+syslog
+web
+t4l3_327.bin
+t4l2_327.bin
+lpc14_7.23.bin
+226 Transfer complete.
+117 bytes received in 0.0003 seconds (379.80 Kbytes/s)
+ftp&gt; cd etc <font color=red> -----------&gt; go to /etc/ directory </font>
+250 CWD command successful.
+ftp&gt; ls <font color=red> -----------&gt; list files </font>
+200 PORT command successful.
+150 Opening ASCII mode data connection for .
+bat.conf
+zoneinfo
+hosts
+syslog.conf <font color=red> ------------&gt; let's edit this one </font>
+226 Transfer complete.
+40 bytes received in 0.00015 seconds (256.43 Kbytes/s)
+</pre></td></tr></table>
+
+<h3> 2. Get required file, like syslog.conf </h3>
+
+<table bgcolor="cccccc"><tr><td><pre>
+ftp&gt; get syslog.conf <font color=red> ------------&gt; get the file </font>
+200 PORT command successful.
+150 Opening ASCII mode data connection for syslog.conf (225 bytes)
+226 Transfer complete.
+local: syslog.conf remote: syslog.conf
+238 bytes received in 0.0031 seconds (75.57 Kbytes/s)
+</pre></td></tr></table>
+
+<h3> 3. Edit file on the host from where you had ftp-ed to the 6120  </h3>
+
+<h3> 4. Put file back to the 6120 </h3>
+
+<table bgcolor="cccccc"><tr><td><pre>
+ftp&gt; put syslog.conf <font color=red> ------------&gt; return the new file to 6120 </font>
+200 PORT command successful.
+150 Opening ASCII mode data connection for syslog.conf
+226 Transfer complete.
+local: syslog.conf remote: syslog.conf
+239 bytes sent in 0.024 seconds (9.65 Kbytes/s)
+ftp&gt; quit
+221 Goodbye.
+</pre></td></tr></table>
+
+<h3> 5. Go to the 6120 (telnet/console access) and make syslogd to re-read /etc/syslog.conf with command: set logto *
+Also check the file looks how you want it to look. </h3>
+
+<table bgcolor="cccccc"><tr><td><pre>
+&gt; telnet my-6120
+Trying 192.168.x.x
+Connected to my-6120
+Escape character is '^]'.
+
+Login: root
+Password:
+
+6120 Release 3.2.7 Fri Jun 22 04:48:44 MDT 2007 (192.168.19.64)
+Copyright (C) 1997-2006 Sun Microsystems, Inc.
+All Rights Reserved.
+
+&gt;set <font color=red> ------------&gt; see values that exist now </font>
+bootmode  auto
+bootdelay 3
+ip        192.168.19.64
+netmask   255.255.255.128
+gateway   192.168.19.1
+tftphost  0.0.0.0
+tftpfile
+hostname  my-6120
+timezone  :America/Los_Angeles
+logto     *
+loglevel  3
+rarp      off
+mac       00:03:ba:cc:c7:38
+
+&gt;set logto * <font color=red> ------------&gt; make syslogd to re-read config file  </font>
+&gt;cd etc
+&gt;ls
+bat.conf        hosts           syslog.conf     zoneinfo
+&gt;cat syslog.conf <font color=red> ------------&gt; verify the file  </font>
+# syslog.conf
+# facility.level action
+# messages to local syslog file
+*.notice        /syslog
+# messages to syslogd on another host
+#*.notice       @loghost <font color=red> ------------&gt; I commented this line </font>
+# messages sent as SNMP traps
+# *.warn        |snmp_trap saturn
+</pre></td></tr></table>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+</body>
+</html>

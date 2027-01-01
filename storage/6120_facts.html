@@ -1,0 +1,60 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="unix, solaris, linux, system, administration, storedge 6120, disk, controller">
+<title> StorEdge 6120 - quick facts </title>
+</head>
+
+
+<body>
+
+
+
+
+<a href="/index.htm"> Back to the main page </a>
+
+<h3><font color=blue>  StorEdge 6120 </font></h3>
+<img src="6120_rear.jpg"><br>
+
+<u> Basic Array info </u> <br> <br>
+
+One tray is kind of divided in 2 parts, each part can have max 7 disk drives, 
+so max is 14 hard disks for the fully equipped tray. An array can have max of 6 trays. <br>
+
+The tray can be master unit (has controller card) or expansion unit.  <br>
+
+The Fibre Channel connection is 2Gbit/s.  <br>
+
+Approximately 200Mbytes is reserved for system info (contains file system info, boot firmware, configuration, etc). 
+The data is mirrored across all 14 drives so can be easily recovered.  <br> 
+
+This means that if you want to replace disks, you must do one by one - see this <a href="6120_replace_hdd.html" target="_blank"> page </a> <br><br>
+
+<u> Volumes </u>  <br> <br>
+
+There can be max two (2) volumes per tray. A volume has more disk drives in RAID configuration 
+(stripe set -0, mirror -1 and stripe set with parity -5). 
+Drives in one volume must be in adjacent position. 
+Please do not forget to specify hot spare disk drive for each volume, it will make your life much easier one day.  <br> <br>
+
+<u> Volume slices </u>  <br> <br>
+
+An array (1-6 trays) can have max 64 slices.  <br>
+Volume exists wholly within one tray, so any slice also exists within one tray.  <br> <br>
+ 
+<u> LUN </u>  <br> <br>
+
+Each slice can be mapped to one specific LUN, so you can have max of 64 LUNs.  <br>
+A host sees array as raw storage, like disk drive on the network.  <br>
+A host (actually WWN of host's FC card) is given access to a LUN with permission, like read-only, read-write or none.  <br>
+
+
+<p>Thanks to Sun Handbook for such a great picture :) </p>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>

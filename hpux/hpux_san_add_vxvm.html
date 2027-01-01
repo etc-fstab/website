@@ -1,0 +1,479 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="hpux, hp-ux, san add, veritas, vxvm, system, administration">
+<title> HP-UX SAN Add on Veritas  </title>
+</head>
+
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h1><font color=blue> HP-UX SAN Add on Veritas  </font> </h1>
+
+
+Note: In  these examples, site-to-site cluster (metrocluster) is using Hitachi TrueCopy, formerly known as Hitachi Open Remote Copy (HORC)
+or Hitachi Remote Copy (HRC). 
+
+<h2> <font color=#DF01D7> Examine a current system </font> </h2>
+
+
+<font color=red> [Local/S2S Cluster] </font> - Run on all nodes
+
+<p> Run below commands as root to collect info before SAN LUNs are allocated. </p>
+
+<table bgcolor=cccccc><tr><td><pre>
+# vxdg list > vxdg_list.`date +'%Y-%m-%d_%H:%M:%S'`
+# vxdg free > vxdg_free.`date +'%Y-%m-%d_%H:%M:%S'`
+# vxprint -hrt > vxprint-hrt.`date +'%Y-%m-%d_%H:%M:%S'`
+# vxdisk -o alldgs list > vxdisk_alldgs.`date +'%Y-%m-%d_%H:%M:%S'`
+# vxddladm list > vxddladm_list.`date +'%Y-%m-%d_%H:%M:%S'`
+# vxddladm list hbas > vxddladm_list_hbas.`date +'%Y-%m-%d_%H:%M:%S'`
+# vxddladm list ports > vxddladm_list_ports.`date +'%Y-%m-%d_%H:%M:%S'`
+# vxddladm list devices > vxddladm_list_devices.`date +'%Y-%m-%d_%H:%M:%S'`
+# vxddladm listsupport all > vxddladm_listsupport_all.`date +'%Y-%m-%d_%H:%M:%S'`
+# cp -p /etc/fstab fstab.`date +'%Y-%m-%d_%H:%M:%S'`
+# bdfv > bdfv.`date +'%Y-%m-%d_%H:%M:%S'`
+# cp -p /etc/horcm50.conf horcm50.conf.`date +'%Y-%m-%d_%H:%M:%S'`
+</pre></td></tr></table>
+<br>
+
+
+Also note that there are VxVM backup configuration files in directory <b> /etc/vx/cbr/bk/ </b>
+
+<br><br>
+Veritas disk group (DG) configuration can be also backed up, specify DG name and directory where to place backup
+
+<table bgcolor=cccccc><tr><td><pre>
+# /usr/lib/vxvm/bin/vxconfigbackup -l /home/zarko/tmp/ dg02
+</pre></td></tr></table>
+
+
+<h2> <font color=#DF01D7> Discovery of new LUNs </font> </h2>
+
+
+<font color=red> [Local/S2S Cluster] </font> - Run on all nodes
+
+<br><br>
+Scan I/O system for new LUNs (-f = show full listing, -C class = restrict list only to class,  disk in this case) 
+
+<table bgcolor=cccccc><tr><td><pre>
+# ioscan -fC disk  
+</pre></td></tr></table>
+<br>
+Install special device files
+<table bgcolor=cccccc><tr><td><pre>
+# insf -vC disk
+</pre></td></tr></table>
+<br>
+Enable VxVM configuration daemon
+<table bgcolor=cccccc><tr><td><pre>
+# vxdctl enable
+</pre></td></tr></table>
+
+
+<br><font color=red> [CFS cluster] </font><br>
+
+To find which server is master in the CFS cluster: 
+
+<table bgcolor=cccccc><tr><td><pre>
+# <b> vxdctl -c mode  </b>
+mode: enabled: cluster active - MASTER
+master: hostname-node1
+</pre></td></tr></table>
+
+<br>New LUNs should be visible on the system now, say it's disk33 
+
+<table bgcolor=cccccc><tr><td><pre>
+$ <b> ioscan -fN | grep lunpath  |grep disk33 </b>
+lunpath  32  0/0/0/5/0/0/0.0x50060e8006ff6540.0x4002000000000000  eslpt  CLAIMED  LUN_PATH  LUN path for disk33
+lunpath  15  0/0/0/5/0/0/1.0x50060e8006ff6550.0x4002000000000000  eslpt  CLAIMED  LUN_PATH  LUN path for disk33
+</pre></td></tr></table>
+<br>
+
+If this is not the case, the fix (for HP-UX 11.31) is looking for LUNs with no hardware
+ 
+<table bgcolor=cccccc><tr><td><pre>
+# ioscan -fN | grep lunpath | grep NO_HW 
+</pre></td></tr></table>
+<br>
+
+Validate change of LUN associated to LUN path: 
+<table bgcolor=cccccc><tr><td><pre>
+# scsimgr -f replace_wwid -C lunpath -I &lt;controler_number&gt;
+</pre></td></tr></table><br>
+
+Example of fixing not visible LUNs:
+<table bgcolor=cccccc><tr><td><pre>
+# ioscan -fN | grep lunpath | grep NO_HW 
+lunpath  <font color=blue>90</font>  0/0/0/5/0/0/0.0x50060e8006fe2328.0x0 eslpt  <font color=red>NO_HW</font>  LUN_PATH  LUN path for ctl24
+lunpath <font color=blue>302</font>  1/0/0/5/0/0/1.0x50060e8006fe2338.0x0 eslpt  <font color=red>NO_HW</font>  LUN_PATH  LUN path for ctl24
+
+# scsimgr -f replace_wwid -C lunpath -I <font color=blue>90</font>
+Binding of LUN path 0/0/0/5/0/0/0.0x50060e8006fe2328.0x0 with new LUN validated successfully
+
+# scsimgr -f replace_wwid -C lunpath -I <font color=blue>302</font>
+Binding of LUN path 1/0/0/5/0/0/1.0x50060e8006fe2338.0x0 with new LUN validated successfully
+</pre></td></tr></table>
+
+
+
+<h2> <font color=#DF01D7> Creating new DG with new LUNs </font> </h2>
+
+<font color=red> [Two nodes Local Cluster, Active/Passive, with shared LUNs] </font>
+<br>
+Create DG on active node. 
+<br>
+<font color=red> [Two nodes S2S Cluster, Active/Passive, with replicated LUNs]  </font>
+<br>
+Create DG on both nodes in both sites.   
+<br>
+<font color=red> [>2 Nodes CFS Local Cluster, Active/Active, with CFS LUNs]  </font>
+<br>
+Create DG on CFS master node.  
+<br>
+<font color=red> [>2 Nodes CFS S2S Cluster, Active/Passive, with CFS and replicated LUNs] </font>
+<br>
+Create DG on CFS master nodes in both sites. Once DG is created on passive site, deport it. 
+<br><br>
+
+<table bgcolor=cccccc><tr><td><pre>
+# /etc/vx/bin/vxdisksetup -f -i &lt;disk1&gt;   <font color=blue># example: /etc/vx/bin/vxdisksetup -f -i c32t0d4 </font>
+
+# vxdg init &lt;dgname&gt; &lt;dgname_disk1name&gt;=&lt;disk1&gt;   <font color=blue># example: vxdg init dg01 dg01_disk01=c32t0d4 </font>
+
+# /etc/vx/bin/vxdisksetup -f -i &lt;disk2&gt;     <font color=blue># adding second disk to DG </font>
+
+# vxdg -g &lt;dgname&gt; adddisk &lt;dgname_disk2name&gt;=&lt;disk2&gt;   <font color=blue># example: vxdg -g dg01 adddisk dg01_disk02=c32t0d5</font>
+
+# vxprint -g dgtest -hrt
+</pre></td></tr></table><br>
+
+To remove disk from DG 
+<table bgcolor=cccccc><tr><td><pre>
+#  vxdg -g &lt;dgname&gt; rmdisk lt;dgname_disk2name&gt;  <font color=blue># example: vxdg -g dg01 rmdisk dg01_disk03 </font>
+</pre></td></tr></table>
+
+
+<h2> <font color=#DF01D7> Adding new LUNs to an existing DG </font> </h2>
+
+<font color=red> [Two nodes Local Cluster, Active/Passive, with shared LUNs] </font>
+<br>
+Add LUNs only on active node where DG is imported, since the DG is deported on passive node. 
+<br>
+<font color=red> [Two nodes S2S Cluster, Active/Passive, with replicated LUNs]  </font>
+<br>
+Add LUNs on a node in Active site where DG is imported, since a DG is deported on Passive site. 
+The LUNs in Active site replicates to LUNs in Passive site (HORM replication works on block level). 
+<br>
+<font color=red> [>2 Nodes CFS Local Cluster, Active/Active, with CFS LUNs]  </font>
+<br>
+Add LUNs on CFS master node.  
+<br>
+<font color=red> [>2 Nodes CFS S2S Cluster, Active/Passive, with CFS and replicated LUNs] </font>
+<br>
+Add LUNs on CFS master in Active site. The LUNs in Active site replicates to LUNs in Passive site.
+The DG is deported on Passive site.
+
+<p>
+If needed, rename LUNs that are already members of DG
+<table bgcolor=cccccc><tr><td><pre>
+# vxedit -g &lt;dg_name&gt; rename &lt;old_LUn_name&gt; &lt;new_LUN_name&gt;
+</pre></td></tr></table>
+<br>
+
+<table bgcolor=cccccc><tr><td><pre>
+# /etc/vx/bin/vxdisksetup -f -i &lt;disk2&gt;     <font color=blue># prepare disk for vxvm </font>
+# vxdg -g &lt;dgname&gt; adddisk &lt;dgname_disk2name&gt;=&lt;disk2&gt;   <font color=blue># example: vxdg -g dg10 adddisk dg10_disk05=c32t0d5</font>
+# vxprint -g dgtest -hrt
+</pre></td></tr></table>
+
+<h2> <font color=#DF01D7> Creating new LVOL in existing DG </font> </h2>
+
+Create lvol (in this example it's 4 disk stripe) & mount point, make new file system on the top of that, mount it and setup ownership and permissions. 
+<br><br>
+<table bgcolor=cccccc><tr><td><pre>
+# vxassist -g dgA make lvolN 500000m layout=stripe stripeunit=128k ncol=4
+# mkdir -p /opt/mountpoint
+# newfs -F vxfs /dev/vx/rdsk/dgA/lvolN
+# mount -F vxfs /dev/vx/dsk/dgA/lvolN /opt/mountpoint
+# chown user:group /opt/mountpoint
+# chmod 755 /opt/mountpoint
+</pre></td></tr></table><br>
+
+<font color=red> [CFS Cluster, legacy packages] </font>
+<br><br>
+On CFS master: create new LVOL, make mount point and create new file system:
+<table bgcolor=cccccc><tr><td><pre>
+# vxassist -g dg05 make lvol8 500000m layout=stripe stripeunit=128k ncol=4
+# mkdir -p /opt/mountpoint
+# newfs -F vxfs -o largefiles /dev/vx/rdsk/dg05/lvol8
+</pre></td></tr></table><br>
+
+Create CFS mount point and mount it and verify it:
+<table bgcolor=cccccc><tr><td><pre>
+# cfsmntadm add dg05 lvol8 /opt/mountpoint SG-CFS-OPT-MOUNTPOINT all=rw
+# cfsmount /opt/mountpoint
+# bdfv
+</pre></td></tr></table><br>
+
+Verify the file /etc/cmcluster/cfs/SG-CFS-OPT-MOUNTPOINT.env 
+<table bgcolor=cccccc><tr><td><pre>
+$ cat SG-CFS-OPT-MOUNTPOINT.env
+CFS_MOUNT_POINT[0]="/opt/mountpoint"
+CFS_VOLUME[0]="dg05/lvol8"
+CFS_MOUNT_OPTIONS[0]="g2u0271c=rw g2u0272c=rw"
+CFS_PRIMARY_POLICY[0]=""
+</pre></td></tr></table><br>
+
+To alter mount options:
+<table bgcolor=cccccc><tr><td><pre>
+cfsmntadm modify /opt/mountpoint all+=nodatainlog,mincache=direct,convosync=direct
+</pre></td></tr></table><br>
+
+The /etc/cmcluster/cfs/SG-CFS-SG-CFS-OPT-MOUNTPOINT.env is now:
+<table bgcolor=cccccc><tr><td><pre>
+$ cat SG-CFS-SG-CFS-OPT-MOUNTPOINT.env
+CFS_MOUNT_POINT[0]="/opt/mountpoint"
+CFS_VOLUME[0]="dg05/lvol8"
+CFS_MOUNT_OPTIONS[0]="g2u0271c=rw,nodatainlog,mincache=direct,convosync=direct g2u0272c=rw,nodatainlog,mincache=direct,convosync=direct"
+CFS_PRIMARY_POLICY[0]=""
+</pre></td></tr></table><br>
+
+Go to the directory /etc/cmcluster/crsp/, backup file crsp.conf and add dependency lines:
+<table bgcolor=cccccc><tr><td><pre>
+DEPENDENCY_NAME          SG-CFS-SG-CFS-OPT-MOUNTPOINT
+DEPENDENCY_CONDITION     SG-CFS-SG-CFS-OPT-MOUNTPOINT=UP
+DEPENDENCY_LOCATION      SAME_NODE
+</pre></td></tr></table><br>
+
+Verify and apply crsp configuration:
+<table bgcolor=cccccc><tr><td><pre>
+cmcheckconf -P crsp.conf
+cmapplyconf -P crsp.conf
+cmviewcl -vp crsp
+</pre></td></tr></table><br>
+
+Synchronize configuration file to all cluster nodes:
+<table bgcolor=cccccc><tr><td><pre>
+cmsync crsp.conf
+</pre></td></tr></table><br>
+
+
+<h2> <font color=#DF01D7> Mirroring LVOL to new LUNs and releasing old LUNs to SAN team </font> </h2>
+
+Sometimes it's needed to mirror LVOLs to new LUNs, and release old ones. 
+Example can be when you need more space or you want to replace one hige LUN with smaller ones and stripe them.  
+
+To start mirroring (in background with .b) to new disks using RAID0 = strping
+<table bgcolor=cccccc><tr><td><pre>
+# vxassist -b -g &lt;dg_name> mirror &lt;lvol_name> layout=stripe stripeunit=128k nstripe=4 alloc=&lt;disk1>,&lt;disk2>,&lt;etc>
+</pre></td></tr></table><br>
+
+Example (mirror to 8 new LUNs):
+<table bgcolor=cccccc><tr><td><pre>
+# vxassist -b -g dg10 mirror lvol1 layout=stripe stripeunit=128k nstripe=4 alloc=dg10_disk001,dg10_disk002,dg10_disk003,dg10_disk004,dg10_disk005,dg10_disk006,dg10_disk007,dg10_disk008
+</pre></td></tr></table><br>
+
+Use vxtask to monitor progress of mirroring:
+<table bgcolor=cccccc><tr><td><pre>
+# vxtask list
+</pre></td></tr></table><br>
+
+Once mirroring is done on all needed LVOLs, dissociate (dis) and remove (rm) old plexes:
+<table bgcolor=cccccc><tr><td><pre>
+# vxplex -g &lt;dg_name> -o rm dis &lt;plex_name>
+</pre></td></tr></table>
+
+Example:
+<table bgcolor=cccccc><tr><td><pre>
+# vxplex -g dg10 -o rm dis lvol1-01
+# vxplex -g dg10 -o rm dis lvol2-01
+</pre></td></tr></table><br>
+
+Then remove disks from DG
+<table bgcolor=cccccc><tr><td><pre>
+# vxdg -g &lt;dg_name> rmdisk &lt;disk_name>
+</pre></td></tr></table>
+
+Example:
+<table bgcolor=cccccc><tr><td><pre>
+# vxdg -g dg10 rmdisk dg10_disk1
+</pre></td></tr></table><br>
+
+Initialize disk again and it.s now ready to be returned to SAN Team:
+<table bgcolor=cccccc><tr><td><pre>
+# /opt/VRTS/bin/vxdisksetup -i &lt;disk_name> 
+</pre></td></tr></table>
+
+Example:
+<table bgcolor=cccccc><tr><td><pre>
+# /opt/VRTS/bin/vxdisksetup -i c3t0d5 
+</pre></td></tr></table><br>
+
+
+
+<h2> <font color=#DF01D7> Resizing (mostly growing) existing LVOL </font> </h2>
+
+<font color=red>  [Two nodes Local Cluster, Active/Passive, with shared LUNs] </font>
+ Run on active node where DG is imported, since the DG is deported on passive node. 
+<br>
+<font color=red> [Two nodes S2S Cluster, Active/Passive, with replicated LUNs]  </font>
+Run on a node in Active site where DG is imported, since a DG is deported on Passive site. The LUNs in Active site replicates to LUNs in Passive site.  
+<br>
+<font color=red>  [>2 Nodes CFS Local Cluster, Active/Active, with CFS LUNs]  </font>
+Run on CFS master node.  
+<br>
+<font color=red>  [>2 Nodes CFS S2S Cluster, Active/Passive, with CFS and replicated LUNs] </font>
+Run on CFS master in Active site. The LUNs in Active site replicates to LUNs in Passive site.
+
+<br><br>
+To add 50G to lvol, execute (the file system grows automatically). 
+<table bgcolor=cccccc><tr><td><pre>
+# /opt/VRTS/bin/vxresize -g &lt;dg_name> &lt;lvol_name> +50G
+</pre></td></tr></table><br>
+
+Or to resize to desired size execute:
+<table bgcolor=cccccc><tr><td><pre>
+# /opt/VRTS/bin/vxresize -g &lt;dg_name> &lt;lvol_name> &lt;desired_size>&lt;M|G>
+</pre></td></tr></table><br>
+
+Verify result with <b> bdfv </b> command
+
+
+<h2> <font color=#DF01D7> HORCM (only for S2S cluster)</font> </h2>
+
+Example of s2s cluster, with horcm instance 50. The /etc/horcm50.conf exists on both nodes.  
+<table bgcolor=cccccc><tr><td><pre>
+# <b> cmviewcl </b>
+
+CLUSTER        STATUS
+gcu42069       up
+
+ SITE_NAME     Houston1_pri
+
+  NODE           STATUS       STATE
+  g4u2069c       up           running
+
+    PACKAGE        STATUS           STATE            AUTO_RUN    NODE
+    my_pkg           up               running          enabled     g4u2069c
+
+ SITE_NAME     Houston2_sec
+
+  NODE           STATUS       STATE
+  g9u0943c       up           running
+</pre></td></tr></table><br>
+
+
+<table bgcolor=cccccc><tr><td><pre>
+$ <b> cmdo "cat /etc/horcm50.conf" </b>
+
+<font color=blue> ## Executing on node g4u2069c:
+HORCM_MON
+#ip_address     service         poll(10ms)      timeout(10ms)
+g4u2069c        horcm50         1000            3000
+
+HORCM_CMD
+#Primary-dev_name       Alternate-dev_name
+/dev/rdsk/c10t0d1       /dev/rdsk/c2t0d1
+
+HORCM_LDEV
+#group_name     dev_name        XPSerial        CU:Ldev MU#
+#Disk Dev: /dev/rdsk/c2t0d0      - Disk Group: dg02
+gcu42069_CA             gcu42069_CA_dg02_1      00085580        01:4d
+#Disk Dev: /dev/rdsk/c5t0d0      - Disk Group: dg02
+gcu42069_CA             gcu42069_CA_dg02_2      00085580        01:4c
+#Disk Dev: /dev/rdsk/c6t0d0      - Disk Group: dg02
+gcu42069_CA             gcu42069_CA_dg02_3      00085580        01:4a
+#Disk Dev: /dev/rdsk/c8t0d0      - Disk Group: dg02
+gcu42069_CA             gcu42069_CA_dg02_4      00085580        01:4b
+
+HORCM_INST
+#group_name     ip_address      service
+gcu42069_CA             g9u0943c        horcm50 </font>
+
+<font color=green>## Executing on node g9u0943c:
+HORCM_MON
+#ip_address     service         poll(10ms)      timeout(10ms)
+g9u0943c        horcm50         1000            3000
+
+HORCM_CMD
+#Primary-dev_name       Alternate-dev_name
+/dev/rdsk/c14t0d1       /dev/rdsk/c6t0d1
+
+HORCM_LDEV
+#group_name     dev_name        XPSerial        CU:Ldev MU#
+#Disk Dev: /dev/rdsk/c2t0d0      - Disk Group: dg02
+gcu42069_CA             gcu42069_CA_dg02_1      00066749        20:5e
+#Disk Dev: /dev/rdsk/c4t0d0      - Disk Group: dg02
+gcu42069_CA             gcu42069_CA_dg02_2      00066749        20:5d
+#Disk Dev: /dev/rdsk/c6t0d0      - Disk Group: dg02
+gcu42069_CA             gcu42069_CA_dg02_3      00066749        20:5f
+#Disk Dev: /dev/rdsk/c8t0d0      - Disk Group: dg02
+gcu42069_CA             gcu42069_CA_dg02_4      00066749        20:5c
+
+HORCM_INST
+#group_name     ip_address      service
+gcu42069_CA             g4u2069c        horcm50</font>
+</pre></td></tr></table><br>
+
+If LUNs need to be removed from horcm, then:
+<ul>
+<li> Ask Storage team to break horcm replication between sites </li>
+<li> Stop horcm on all nodes: <b> cmdo "/sbin/init.d/raidmgr stop" </b> </li>
+<li> Alter /etc/horcmN.conf an all nodes, removing LUNs, also adding some if needed </li>
+<li> Start horcm on all nodes : <b> cmdo "/sbin/init.d/raidmgr start" </b> </li>
+<li> Ask Storage team to start replication </li>
+<li> Note: if you only add new LUNs to horcm, there is no need to stop/start horcm, just ask Storage to pair them</li>
+</ul> 
+
+Example when you check horcm pairing after adding two (2) new LUNs
+<table bgcolor=cccccc><tr><td><pre>
+$ <b> pairdisplay -g dbciGRP_CA -I50 -CLI -fcx </b> 
+dbciGRP_CA      dbciGRP_CA_dg13grp_1 L   CL1-J-12  0    0 17892   138 P-VOL PAIR ASYNC      0    5e -
+dbciGRP_CA      dbciGRP_CA_dg13grp_1 R   CL3-K-6  0    2 45232    5e S-VOL PAIR ASYNC      0   138 -
+dbciGRP_CA      dbciGRP_CA_dg13grp_2 L   CL1-J-12  0    1 17892   139 P-VOL PAIR ASYNC      0    5f -
+dbciGRP_CA      dbciGRP_CA_dg13grp_2 R   CL3-K-6  0    3 45232    5f S-VOL PAIR ASYNC      0   139 -
+dbciGRP_CA      dbciGRP_CA_dg13grp_3 L   CL1-J-12  0    2 17892   13a P-VOL PAIR ASYNC      0    60 -
+dbciGRP_CA      dbciGRP_CA_dg13grp_3 R   CL3-K-6  0    4 45232    60 S-VOL PAIR ASYNC      0   13a -
+dbciGRP_CA      dbciGRP_CA_dg13grp_4 L   CL1-J-12  0    3 17892   13b P-VOL PAIR ASYNC      0    61 -
+dbciGRP_CA      dbciGRP_CA_dg13grp_4 R   CL3-K-6  0    5 45232    61 S-VOL PAIR ASYNC      0   13b -
+dbciGRP_CA      dbciGRP_CA_dg13grp_5 L   CL3-P-12  0    2 17892   137 P-VOL PAIR ASYNC      0    62 -
+dbciGRP_CA      dbciGRP_CA_dg13grp_5 R   CL3-K-6  0    6 45232    62 S-VOL PAIR ASYNC      0   137 -
+dbciGRP_CA      dbciGRP_CA_dg13grp_6 L   CL3-B-4  2    0 17892    47 SMPL     -      -     -     - -
+dbciGRP_CA      dbciGRP_CA_dg13grp_6 R   CL3-B-6  2    0 45232    ae SMPL     -      -     -     - -
+dbciGRP_CA      dbciGRP_CA_dg13grp_7 L   CL3-B-4  2    1 17892    48 SMPL     -      -     -     - -
+dbciGRP_CA      dbciGRP_CA_dg13grp_7 R   CL3-B-6  2    1 45232   13c SMPL     -      -     -     - -
+</pre></td></tr></table><br>
+
+
+The ask SAN team to pair new LUNs and follow copy progress in %. 
+<table bgcolor=cccccc><tr><td><pre>
+$ <b> pairdisplay -g dbciGRP_CA -I50 -CLI -fcx </b>
+dbciGRP_CA      dbciGRP_CA_dg13grp_1 L   CL1-J-12  0    0 17892   138 P-VOL PAIR ASYNC      0    5e -
+dbciGRP_CA      dbciGRP_CA_dg13grp_1 R   CL3-K-6  0    2 45232    5e S-VOL PAIR ASYNC      0   138 -
+dbciGRP_CA      dbciGRP_CA_dg13grp_2 L   CL1-J-12  0    1 17892   139 P-VOL PAIR ASYNC      0    5f -
+dbciGRP_CA      dbciGRP_CA_dg13grp_2 R   CL3-K-6  0    3 45232    5f S-VOL PAIR ASYNC      0   139 -
+dbciGRP_CA      dbciGRP_CA_dg13grp_3 L   CL1-J-12  0    2 17892   13a P-VOL PAIR ASYNC      0    60 -
+dbciGRP_CA      dbciGRP_CA_dg13grp_3 R   CL3-K-6  0    4 45232    60 S-VOL PAIR ASYNC      0   13a -
+dbciGRP_CA      dbciGRP_CA_dg13grp_4 L   CL1-J-12  0    3 17892   13b P-VOL PAIR ASYNC      0    61 -
+dbciGRP_CA      dbciGRP_CA_dg13grp_4 R   CL3-K-6  0    5 45232    61 S-VOL PAIR ASYNC      0   13b -
+dbciGRP_CA      dbciGRP_CA_dg13grp_5 L   CL3-P-12  0    2 17892   137 P-VOL PAIR ASYNC      0    62 -
+dbciGRP_CA      dbciGRP_CA_dg13grp_5 R   CL3-K-6  0    6 45232    62 S-VOL PAIR ASYNC      0   137 -
+dbciGRP_CA      dbciGRP_CA_dg13grp_6 L   CL3-B-4  2    0 17892    47 P-VOL <font color=red>COPY ASYNC     16</font>    ae -
+dbciGRP_CA      dbciGRP_CA_dg13grp_6 R   CL3-B-6  2    0 45232    ae S-VOL COPY ASYNC      -    47 -
+dbciGRP_CA      dbciGRP_CA_dg13grp_7 L   CL3-B-4  2    1 17892    48 P-VOL COPY ASYNC     16   13c -
+dbciGRP_CA      dbciGRP_CA_dg13grp_7 R   CL3-B-6  2    1 45232   13c S-VOL COPY ASYNC      -    48 .
+</pre></td></tr></table><br>
+
+
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>
+

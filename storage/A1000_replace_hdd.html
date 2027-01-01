@@ -1,0 +1,191 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="storedge a1000 d1000 disk unix, solaris, linux, system, administration">
+<title> Replacing HDD on A1000 </title>
+</head>
+
+<body>
+
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> Replacing hard disk on StorEdge A1000 </font></h2>
+
+Okay, you'll probably have some of these packages installed on your system: SUNWosafw (Open Storage Array Firmware), 
+SUNWosamn, SUNWosau, SUNWosar. <br><br>
+
+And you'd like to do some exercises before proceed with HDD replacement, so here are some troubleshooting commands. <br><br>
+
+My A1000 was connected to Solaris 8 and needed commands are in directory /usr/sbin/osa (may be different one with you). 
+You can see some real examples below.  <br><br>
+
+<u> Health check of RAID modules </u> - Okay, okay, I need to replace the battey :) <br><br>
+
+<b># healthck -a </b> <br>
+<pre>
+atlant1_12x36:            Battery Alert 
+atlant2_12x36:            Battery Alert
+healthck succeeded!
+</pre>
+
+<u>List Array devices </u><br><br>
+
+<b># lad </b> <br>
+<pre>
+c1t5d0 1T04676812 LUNS: 0 
+c2t5d0 1T20890698 LUNS: 0 
+</pre>
+Note that you should also see these 2 device with 'format' command. <br><br>
+
+
+<u> To see info about LUN </u><br><br>
+
+<b># drivutil -l c2t5d0 </b><br>
+
+<pre>
+Logical Unit Information for atlant2_12x36 
+LUN      Group      Device           RAID      Capacity      Status 
+                     Name             Level     (MB)               
+  0       1          c2t5d0            5         346928       Optimal 
+</pre>
+
+
+<u> To see drives in LUN </u><br><br>
+
+<b> # drivutil -d c2t5d0 </b><br>
+
+<pre>
+Drives in Group for atlant2_12x36
+  Group          Drive List  [Channel,Id]
+ Hot Spare      [2,5];
+ Group  1:      [1,0]; [2,0]; [1,1]; [2,1]; [1,2]; [2,2]; [1,3]; [2,3]; [1,4]; [2,4]; [1,5];
+</pre>
+
+
+<u> To see info about hard drives: </u><br><br>
+
+
+Note 3 different cases: Failed disk, Replaced [2,3] and Spare than "jumped" in [2,3] for RAID reconstruction <br><br>
+
+<b> # drivutil -i c2t5d0 </b><br>
+
+<pre>
+Drive Information for atlant2_12x36
+Location  Capacity             Status                         Vendor  Product          Firmware     Serial
+            (MB)                                                         ID             Version      Number
+[1,0]     34732                Optimal                        SEAGATE ST336607LSUN36G  0307        3JA2302C00
+[1,3]     34732                <font color=red>Failed </font>                        FUJITSU MAN3367M SUN36G  1502         01X59594
+[2,3]     70007                <font color=red>Replaced  </font>                       SEAGATE ST373307LC       0006         3HZZ022200
+[2,5]     34732                <font color=red>Spare[2,3] </font>                      FUJITSU MAN3367M SUN36G  1502         01X59530
+... etc ...
+</pre>
+
+
+
+<u> Display LUN information: </u><br><br>
+
+<b> # drivutil -I c1t5d0 </b><br>
+
+<pre>
+  Group         No. of    RAID       No. of       Total       Remaining
+                LUNs      Level      Drives       Space(MB)   Space(MB)
+  Hot Spare      -          -           1              -             -
+  1              1          5          11         346928             0
+</pre>
+
+
+
+<u> More info about RAID </u><br><br>
+
+<b> # raidutil -c c2t5d0 -i </b><br>
+
+<pre>
+LUNs found on c2t5d0.
+  LUN 0    RAID 5    346928 MB
+Vendor ID         Symbios
+ProductID         StorEDGE A1000
+Product Revision  0301
+Boot Level        03.01.03.04
+Boot Level Date   07/06/00
+Firmware Level    03.01.03.63
+Firmware Date     03/15/01
+raidutil succeeded!
+</pre>
+
+
+<u> See battery age </u><br><br>
+
+<b> # raidutil -c c1t5d0 -B </b><br>
+
+<pre>
+LUNs found on c1t5d0.
+  LUN 0    RAID 5    346928 MB
+Battery age is between 630 days and 720 days.
+</pre>
+
+<u> Replace hard disk</u><br><br>
+
+This should be straightforward, once you verify disk has failed and there is amber LED, 
+replace it with a new one. The RAID should start reconstruction that can be verified with command below. <br><br>
+
+
+<u> Check percentage of RAID reconstruction </u> <br><br>
+
+<b> # drivutil -p 0 c1t5d0 </b><br>
+
+<pre>
+atlant1_12x36                 unit  0:   72 percent reconstructed (check until you see "optimal")
+</pre>
+
+<br>
+<b><font color=blue> Note about D1000 </font></b>
+
+<br>
+Since D1000 is JBOD, it may require some work in order to recognize new disk. 
+
+First the naming convention is <b> c <font color=red> W </font> t <font color=red> X </font> d <font color=red> Y </font> s <font color=red> Z </font></b>
+
+<pre>
+W - Bus controller 
+X - Target (in this case should be disk slot)
+Y - Disk drive, always 0
+Z - Slice (partition) on disk 
+</pre>
+
+If the OS does not recognize new disk use command <b> devfsadm </b> (see man for options): 
+
+<pre>
+The <b> devfsadm </b> is dealing with and refreshing /dev and /devices directories. 
+
+This command replaced many previous commands that are still present but as links to devfsadm.
+
+You can easily find these command if you look for same i-node, like this:
+
+In directory /usr/sbin
+
+# ls -i | grep `ls -i | grep devfsadm | awk '{print $1}'` 
+
+       709 -rwxr-xr-x   7 root     sys       118320 Oct  3  2008 audlinks
+       709 -rwxr-xr-x   7 root     sys       118320 Oct  3  2008 devfsadm
+       709 -rwxr-xr-x   7 root     sys       118320 Oct  3  2008 devlinks
+       709 -rwxr-xr-x   7 root     sys       118320 Oct  3  2008 disks
+       709 -rwxr-xr-x   7 root     sys       118320 Oct  3  2008 drvconfig
+      4709 -r-xr-xr-x   1 root     bin        36468 Apr  7  2008 in.rlogind
+       709 -rwxr-xr-x   7 root     sys       118320 Oct  3  2008 ports
+       709 -rwxr-xr-x   7 root     sys       118320 Oct  3  2008 tapes
+
+
+You can also prove that all these files are same with command
+
+# diff drvconfig devfsadm 
+</pre>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>

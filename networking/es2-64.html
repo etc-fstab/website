@@ -1,0 +1,293 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  switch ">
+<meta name="keywords" content="oracle switch es2-64, vlan, ethernet, 10gps, 40gps">
+<title> Ethernet switch Oracle ES2-64 </title>
+</head>
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> Ethernet switch Oracle ES2-64  </font></h2>
+
+The ES2-64 is Oracle's 10/40 Gb/sec Ethernet switch. It's interfaces are:
+
+<ul>
+<li> Six QSFP+ connector ports: Each QSFP+ port can be configured as a single 40 GbE
+port using straight QSFP+ cables or as 4x 10 GbE ports using splitter cables,
+resulting in 24x 10 GbE ports </li>
+<li> Forty 10 GBase-T ports: RJ45 connectors with Cat 6A cables; auto-negotiates to 10
+Gbps/1 Gbps </li>
+<li> Oracle Ethernet Switch ES2-64 has one management port and one serial console
+port </li>
+</ul>
+
+<img src="ES2-64.jpg">
+<br><br>
+
+The ES2-64 has a Service Processor (SP), it's like ILOM on Sun/Oracle server and 
+its prompt is " <font color=blue> -> </font> " 
+<br>
+There is also HOST (SEFOS), its prompt is " <font color=blue> ES2-> </font>". 
+SEFOS stands for Sun Ethernet Fabric Operating System. 
+<br><br>
+Once you get new switch you probably want to upgrade a software. 
+The SP upgrade can be via FTP, HTTP, but HOST upgrade is only via FTP.
+Default login for both SP and HOST is root / changeme. 
+The SEFOS should be upgraded first, just read readme file that comes with the patch. 
+
+<br><br>
+But now we can setup hostname and IP for SP.
+
+<table bgcolor=cccccc><tr><td><pre>
+-> <b> show /SP/ hostname </b>
+  /SP
+    Properties:
+        hostname = myswitch-ilom
+
+-> <b> show /SP/network/ </b>
+    Properties:
+        commitpending = (Cannot show property)
+        dhcp_clientid = none
+        dhcp_server_ip = none
+        ipaddress = 10.x.x.x
+        ipdiscovery = static
+        ipgateway = 10.x.x.1
+        ipnetmask = 255.255.254.0
+        macaddress = 00:10:E0:6A:28:A0
+        pendingipaddress = 10.x.x.x
+        pendingipdiscovery = static
+        pendingipgateway = 10.x.x.1
+        pendingipnetmask = 255.255.254.0
+        pendingvlan_id = (none)
+        state = enabled
+        vlan_id = (none)
+</pre></td></tr></table>
+
+Then setup hostname and IP and some other stuff for HOST.
+
+<table bgcolor=cccccc><tr><td><pre>
+-> <b> start /SYS </b>
+Are you sure you want to start /SYS (y/n)? y
+Starting /SYS
+
+-> <b> start /HOST/console </b>
+Are you sure you want to start /HOST/console (y/n)? y
+</pre></td></tr></table>
+
+<br>.. look how the switch boots ....<br><br>
+
+<table bgcolor=cccccc><tr><td><pre>
+localhost login: root
+Password: changeme
+
+Last login: Tue Mar  1 03:50:37 on ttyS0
+Detecting screen size; please wait...done
+Oracle(R) Integrated Lights Out Manager
+Version 3.2.5.60 r104179
+Copyright (c) 2015, Oracle and/or its affiliates. All rights reserved.
+Warning: password is set to factory default.
+Warning: HTTPS certificate is set to factory default.
+Hostname: localhost
+ES2->
+ES2-><b> cd /SP </b>
+/SP
+
+ES2-> <b> set hostname=myswitch </b>
+Set 'hostname' to 'myswitch'
+
+ES2-> <b> set system_location=room-10 </b>
+Set 'system_location' to 'room-10'
+
+ES2-> <b> cd services </b>
+/SP/services
+
+ES2-> ls
+
+ /SP/services
+    Targets:
+        http
+        https
+        ipmi
+        snmp
+        ssh
+        sso
+
+ES2-> <b> cd snmp </b>
+/SP/services/snmp
+
+ES2-> ls
+
+ /SP/services/snmp
+    Targets:
+        communities
+        mibs
+        users
+
+    Properties:
+        engineid = (none)
+        port = 161
+        servicestate = enabled
+        sets = disabled
+        v1 = disabled
+        v2c = disabled
+        v3 = enabled
+
+    Commands:
+        cd
+        set
+        show
+
+ES2-> <b> set v1=enabled </b>
+Set 'v1' to 'enabled'
+
+ES2-> <b> set v2c=enabled </b>
+Set 'v2c' to 'enabled'
+
+ES2-> <b> cd communities </b>
+/SP/services/snmp/communities
+
+ES2-> ls
+
+ /SP/services/snmp/communities
+    Targets:
+        private
+        public
+
+    Properties:
+    Commands:
+        cd
+        create
+        delete
+        show
+
+ES2-> <b> create ca-public </b>
+Created /SP/services/snmp/communities/ca-public
+
+ES2-> show ca-public
+ /SP/services/snmp/communities/ca-public
+    Targets:
+
+    Properties:
+        permission = ro
+    Commands:
+        cd
+        set
+        show
+</pre></td></tr></table>
+
+
+<h3> Software upgrade for Host (SEFOS) </h3>
+ 
+Note the prompt is "ES2->". <br>
+Download a patch from Oracle site, here we need ES2-72_64_SEFOS_2.0.0.7.pkg <br>
+
+<table bgcolor=cccccc><tr><td><pre>
+ES2-> <b> load -o verbose -source  ftp://user:passwd@10.z.z.z/export/ES2-72_64_SEFOS_2.0.0.7.pkg </b>
+
+NOTE: An upgrade takes several minutes to complete. ILOM
+      will enter a special mode to load new firmware. No
+      other tasks can be performed in ILOM until the
+      firmware upgrade is complete and ILOM is reset.
+
+Are you sure you want to load the specified file (y/n)? y
+Preserve existing configuration (y/n)? y
+Version: 2.0.0.7
+Date: fri Apr 15 12:25:26 PDT 2016
+Finished updates
+
+Firmware update is complete.
+The system must be reset for the new image to be loaded.
+
+ES2-> reset /SP
+Are you sure you want to reset /SP (y/n)?
+</pre></td></tr></table>
+
+<br> Check new version <br>
+
+<table bgcolor=cccccc><tr><td><pre>
+ES2-> <b> version </b>
+SP firmware 3.2.5.60
+SP firmware build number: 109278
+SP firmware build date: Mon Apr  4 12:42:38 PDT 2016
+SP firmware install date:  Wed May 25 22:32:35 UTC 2016
+SP filesystem version: 2.0.0.7
+
+ES2-> <b> cd /SYS/fs_cli/ </b>
+cd: Connecting to Fabric Switch CLI
+
+myswitch SEFOS# <b> show system information </b>
+
+Hardware Version                  : patch-319710_3.3.11_00306215
+Firmware Version                  : ES2-R72-2.0.0.7
+Hardware Part Number              : 1-0-0
+Software Serial Number            : 1-0-0
+Software Version                  : 7.3.2
+Switch Name                       : Oracle-ES2-64
+System Contact                    :
+System Location                   :
+Logging Option                    : Console Logging
+Device Uptime                     : 0 Days, 0 Hrs, 0 Mins, 25 Secs
+Login Authentication Mode         : Local
+Config Save Status                : Not Initiated
+Remote Save Status                : Not Initiated
+Config Restore Status             : Not Initiated
+Traffic Separation Control        : none
+</pre></td></tr></table>
+
+<h3> Software upgrade for SP </h3>
+
+Note the prompt is "->" <br>
+Here the new file is ES2-72_64_SP_3.2.5.60_r109079.pkg
+
+<table bgcolor=cccccc><tr><td><pre>
+-> <b>load -o verbose -source  ftp://user:passwd@10.z.z.z/export/ES2-72_64_SP_3.2.5.60_r109079.pkg</b>
+
+NOTE: An upgrade takes several minutes to complete. ILOM
+      will enter a special mode to load new firmware. No
+      other tasks can be performed in ILOM until the
+      firmware upgrade is complete and ILOM is reset.
+
+Are you sure you want to load the specified file (y/n)? y
+Preserve existing configuration (y/n)? y
+Version: 3.2.5.60
+Build: r109079
+Date: Fri Mar 25 14:55:49 PDT 2016
+.................................
+Start update of: Service Processor Firmware
+................................................
+Finish update of: Service Processor Firmware
+.
+Finished updates
+
+Firmware update is complete.
+ILOM will now be restarted with the new firmware.
+
+-> /sbin/reboot
+</pre></td></tr></table>
+
+<br> Check new version
+
+<table bgcolor=cccccc><tr><td><pre>
+Hostname: myswitch-ilom
+
+-> version
+SP firmware 3.2.5.60
+SP firmware build number: 109079
+SP firmware date: Fri Mar 25 14:26:21 PDT 2016
+SP filesystem version: 0.2.10
+</pre></td></tr></table>
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>
+
+
+

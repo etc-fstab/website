@@ -1,0 +1,203 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="unix, solaris, linux, system, administration, storedge 6120, controller, disk">
+<title> Replacing HDD on SE 6120 </title>
+</head>
+
+
+<body>
+
+
+
+<a href="/index.htm"> Back to the main page </a>
+
+<h2><font color=blue> Replacing hard disk on StorEdge 6120 </font></h2>
+
+Basically you'd like to see <font color=blue>'<b> Blue </b>- safe to remove'</font> LED on failed HDD before remove it, but you may not be lucky always. <br>
+The failed HDD usually has <font color=cc6600>'<b>Amber</b></font> - service action required' LED and maybe <font color=green>'<b> Green </b>'</font> one. <br>
+So you can try getting Blue LED with the command  <b>disable hdd </b> where hhd is something like <b>u1d03</b>.<br><br>
+
+But if HDD is already failed, then array cannot communicate with it and no luck to see Blue LED, so you have no choice then to continue with replacement. <br><br>
+
+Another command can be tried: <b> vol disable u1d03 to_standby </b>, when data is first reconstructed (or copied) onto the hot spare (standby) and then u1d03 is disabled. <br>
+Actually this one is good if you replace good drive, say replace smaller drive with bigger one. In this case, after data is copied to spare drive, you should see <font color=blue><b>Blue LED</b></font> on disk to be replaced. <br>
+
+<ul>
+
+<li> Establish console connection to 6120 - hopefully you are using Cyclades console servers, if not find more about it :)</li>
+<li> Push down on latch release to open hdd latch handle </li>
+<li> Pull out the HDD about 2-3cm and wait for 20-30 sec for hdd to spin down (okay I know you don't have time to wait even 30sec :) </li>
+<li> <img src ="6120_remove_hdd.jpg"> </li>
+<li> Remove hdd from the array (6120) </li>
+<li> Wait for say 1 min so array can figure out new state </li>
+<li> Install new hdd </li>
+<li> If needed, run <b>enable u1d03</b> </li>
+<li> Use next commands to verify new hdd </li>
+	<ul><b>
+	<li> fru stat </li>
+	<li> fru list </li>
+	<li> vol stat </li>
+	<li> vol list </li>
+	</b></ul>
+<li> Also check <b> proc list </b> to see % of reconstruction of RAID or volume. 
+Basically once hdd from RAID fails, hot spare replaces it and reconstruction begins. 
+You have to wait to be finished, before new reconstruction will begin with new hdd. </li>
+
+</ul>
+
+<u>Post csript </u>
+
+<pre>
+One day I wanted to replace all disks in the 6120, to upgrade all of them to 300G. 
+
+So I had to do one by one. Fist I replaced spare one, disk #14. 
+
+With data disks, I was doing like below, say example for u1d03: 
+
+Check drive:
+
+All drives mounted.
+<table bgcolor=cccccc><tr><td><pre>
+# <b>vol stat</b>
+vol1: mounted
+  u1d01: mounted
+  u1d02: mounted
+  <font color=red>u1d03: mounted</font>
+  u1d04: mounted
+  u1d05: mounted
+  u1d06: mounted
+  u1d07: mounted
+  u1d08: mounted
+  u1d09: mounted
+  u1d10: mounted
+  u1d11: mounted
+  u1d12: mounted
+  u1d13: mounted
+  Standby: u1d14: mounted
+</pre></td></tr></table>
+<table bgcolor=cccccc><tr><td><pre>
+# <b>fru list u1d03</b>
+ID      TYPE               VENDOR       MODEL        REVISION       SERIAL
+------  -----------------  -----------  -----------  -------------  --------
+u1d03   disk drive         SEAGATE      ST336753FSUN 0349           3HX1EZPM
+</pre></td></tr></table>
+<table bgcolor=cccccc><tr><td><pre>
+# <b>fru stat u1d03</b>
+DISK    STATUS   STATE       ROLE        PORT1      PORT2      TEMP  VOLUME
+------  -------  ----------  ----------  ---------  ---------  ----  ------
+u1d03   ready    enabled     data disk   ready      ready      31    vol1
+</pre></td></tr></table>
+No volume reconstruction in progress. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>proc list</b>
+VOLUME/DISK     CMD_REF PERCENT    TIME COMMAND
+vol1              37952       2   12:48 vol verify
+</pre></td></tr></table>
+I will replace this drive (36G) with bigger one (300G). 
+
+This command will copy (reconstruct) data to standby (spare) disk and then (after copy is done) disable disk to be replaced.
+<table bgcolor=orange><tr><td>
+# <b>vol disable u1d03 to_standby</b>
+</td></tr></table>
+Say, u1d14 is standby disk. The u1d03 and u1d14 will have <font color=green><b>Green LED</b> fast blinking</font>. 
+Other drives will have Green LED constantly on, no blinking.
+
+I wait 15-20 min for copy to be finished.  
+
+Now I see that disk is substituted with spare one. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>vol stat</b>
+vol1: mounted
+  u1d01: mounted
+  u1d02: mounted
+  <font color=red>u1d03: substituted by u1d14</font>
+  u1d04: mounted
+  u1d05: mounted
+  u1d06: mounted
+  u1d07: mounted
+  u1d08: mounted
+  u1d09: mounted
+  u1d10: mounted
+  u1d11: mounted
+  u1d12: mounted
+  u1d13: mounted
+  Standby: u1d14: mounted
+</pre></td></tr></table>
+
+And disk is not available any more.
+<table bgcolor=cccccc><tr><td><pre>
+# <b>fru list u1d03</b>
+ID      TYPE               VENDOR       MODEL        REVISION       SERIAL
+------  -----------------  -----------  -----------  -------------  --------
+u1d03   disk drive         -            -            -              -
+</pre></td></tr></table>
+<table bgcolor=cccccc><tr><td><pre>
+# <b>fru stat u1d03</b>
+DISK    STATUS   STATE       ROLE        PORT1      PORT2      TEMP  VOLUME
+------  -------  ----------  ----------  ---------  ---------  ----  ------
+u1d03   fault    substituted
+</pre></td></tr></table>
+Disk u1d03 has <font color=blue><b>Blue</b> LED</font>.
+
+I am taking u1d03 out, you check correct way of doing this!
+
+I input bigger disk (300G)
+
+Now I see that data is copied back (reconstructed) from standby disk to bigger one.
+Again, heavy blinking of Green LED only on u1d03 and u1d14 (standby disk). 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>proc list</b>
+VOLUME/DISK     CMD_REF PERCENT    TIME COMMAND
+vol1              52290      16    1:32 vol recon
+</pre></td></tr></table>
+Storage can see bigger disk with state 'substituted'. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>list u1d03</b>
+ID      TYPE               VENDOR       MODEL        REVISION       SERIAL
+------  -----------------  -----------  -----------  -------------  --------
+u1d03   disk drive         FUJITSU      MAT3300FC    0108           P56002D7
+</pre></td></tr></table>
+<table bgcolor=cccccc><tr><td><pre>
+# <b>fru stat u1d03</b>
+DISK    STATUS   STATE       ROLE        PORT1      PORT2      TEMP  VOLUME
+------  -------  ----------  ----------  ---------  ---------  ----  ------
+u1d03   ready    substituted data disk   ready      ready      21    vol1
+</pre></td></tr></table>
+Wait again for reconstruction to finish. 
+After reconstruction is finished, disk is mounted again.  
+<table bgcolor=cccccc><tr><td><pre>
+# <b>vol stat</b>
+vol1: mounted
+  u1d01: mounted
+  u1d02: mounted
+  <font color=red>u1d03: mounted</font>
+  u1d04: mounted
+  u1d05: mounted
+  u1d06: mounted
+  u1d07: mounted
+  u1d08: mounted
+  u1d09: mounted
+  u1d10: mounted
+  u1d11: mounted
+  u1d12: mounted
+  u1d13: mounted
+  Standby: u1d14: mounted
+</pre></td></tr></table>
+Now disk status is "enabled" 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>fru stat u1d03</b>
+DISK    STATUS   STATE       ROLE        PORT1      PORT2      TEMP  VOLUME
+------  -------  ----------  ----------  ---------  ---------  ----  ------
+u1d03   ready    enabled     data disk   ready      ready      26    vol1
+</pre></td></tr></table>
+Now I can repeat all these steps for each disk until the storage has all disks 300G. True, it will take some time. 
+</pre>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>

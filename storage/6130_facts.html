@@ -1,0 +1,77 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="unix, solaris, linux, system, administration, storedge 6130, disk, controller">
+<title> StorEdge 6130 - quick facts </title>
+</head>
+
+
+<body>
+
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> StorEdge 6130 </font></h2>
+
+<img src="6130_rear.jpg"><br>
+
+<pre>
+<b>Hardware</b>
+
+The StorEdge 6130 is 2Gb/s Fibre Channel array. It has a controller and can be expanded with max of 7 additional trays (all behind one controller). 
+The max number of hard disk per tray is 14 (min is 5 but I cannot imagine that someone wants to have empty slots :)
+
+
+<b>Management Software</b>
+
+This one is the web base software for configuration and management, but also has CLI. It is called Common Array Manager (latest ver. 6.4.1.5)  
+
+
+<b>Monitoring/Diagnostic</b>
+
+Storage Automated Diagnostic Environments (StorADE) is used for this purpose. It is accessible from web browser or CLI. 
+
+
+<b>Data host software</b>
+
+It consists of: 
+1. StorEdge SAN Foundation Kit (SFK) (part of OS) which managing I/O connection between host/array.  
+2. StorEdge Traffic manager s/w which provides Multipathing (has multipath MPxIO driver). 
+
+
+<b>Connecting management host</b>
+
+This host will manage array over out-of-band network (I guess your company beside data subnet also has management one or more, like backup subnet or DMZ). 
+The 6130 comes with two Ethernet ports. 
+
+
+<b>Connecting data host</b> 
+
+This one can be connected using FC cables directly to the 6130 or over FC switches. 
+
+The 6130 comes with two RAID controllers and each has 2 FC ports (host1/2). 
+Basically if you wand to directly connect the 6130 to a host (with dual HBAs), connect each controller (port host1) to each host's HBA. 
+
+So if in future you want to connect second host to 6130, you can use port host2 on controllers.  
+ 
+If you connect to switches, you can connect each controller to two different switches. 
+
+
+<b>Powering down the 6130</b>
+
+Always stop all I/O between host(s) and array (like unmount file system). 
+
+Wait for say 2 minutes for disks LEDs to stop flashing. 
+
+If you have expansion trays, first power off controller tray. 
+</pre>
+
+<p>Thanks to Sun Handbook for such a great picture </p>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>

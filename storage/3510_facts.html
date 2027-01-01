@@ -1,0 +1,100 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="unix, solaris, linux, system, administration, storedge 3510, disk, jbod, controller">
+<title> StorEdge 3510 - quick facts </title>
+</head>
+
+
+<body>
+
+
+
+<a href="/index.htm"> Back to the main page </a>
+
+<h3><font color=blue> StorEdge 3510 FC Array or JBOD </font></h3>
+
+<img src="3510_rear.jpg"><br>
+
+I've been working only with SE3510 FC array and JBOD, so here I will not talk about other systems, like SCSI/SATA arrays. <br>
+Of course, you want to assign the IP address to the array so you can manage it out-of-band. Use IP from the private network, rather than public one. <br>
+The IP setup or change requires controller reset, so you consider this if changing IP on array already in production. <br>
+Also consider using Cyclades products so you can access array's console remotely, it makes life much easier. <br>
+
+Of course, the array comes with the firmware, and it can be accessed using old fashion screen. I use VT100 mode. <br>
+
+Note: much more about firmware version 4.2 can be found in Sun doc Part No. 817-3711-17, so I will write here just some basic stuff. <br>
+
+<br><img src="3510screen.jpg"><br><br>
+
+When logging, you may see tons of messages, press Escape to clear one by one, or Ctrl+C to clear all of them. I guess you want to read some of them first before clearing. <br>
+
+See main menu: <br>
+
+<br><img src="3510mainmenu.jpg"><br><br>
+
+
+New array comes as single logical drive (RAID 0) mapped to LUN 0 with no spare drives. Of course, you don't want this for production, even for playing around and learning. <br>
+
+The SE3510 Array can have max 8 expansion units, so total number of hard disks is 9 x 12 = 108 <br>
+Max number of logical drives is 32. Max number of partitions per logical drive is also 32. <br>
+Note: 250Mbytes on each HDD is reserved for storing controller metadata. <br><br>
+
+Still confused? Okay. <br><br>
+
+<b>Logical Drive</b> is an array (RAID 0,1,5) of more physical drives. <br><br>
+
+<b>Logical Volume</b> is two or more Logical Drives. On FC supports max 32 partitions. <br><br>
+
+<b>Local Spare Drive</b> serves as stand by for specific Logical Drive. Automatically kicks in and rebuilt if one member of Logical Drive fails.  <br><br>
+
+<b>Global Spare Drive</b> serves as stand by for any Logical Drive in storage. <br><br>
+
+<b>Channel</b> connects controller and up to 15 devices. Note that logical drive can have physical drives from more channels. <br><br>
+
+Logical drive or logical volume can be divided to more <b>partitions</b> (max 32). <br><br>
+
+Each partition <b>maps to LUN</b> and host see it as separate disk. <br>
+
+<p><u> Controllers </u></p>
+There are single or dual controller array. <br>
+
+Let's say you have 2 controllers. When booting array, controllers auto negotiate and designate one controller as primary, while second one is secondary. Later you configure only primary one and secondary will sync the configuration. <br>
+
+Controllers also monitor each other and will take over work if one fails. <br>
+
+So you want to have 2 controllers instead of one, since you can also enjoy Write-Back Cache feature. 
+
+So what's Cache Write Policy? <br>
+
+<ul>
+<li> Write-Back - controllers get data to write to disk, stores it in memory buffer and immediately tell (lie) the host OS that write operation is completed. And then actually writes data and this of course improves performance. </li>
+<li> Write-Through - controllers write data to disk and then tell host OS truth, that data is written. </li>
+</ul>
+
+Write-Back is default and it will automatically switch over to Write-Through if next occurs: controller, PSU, fan or battery failure <br>
+
+The 3510 can be connected as: <br>
+
+<ul>
+<li> Point-to-point - only to the FC switch (full duplex communication and allows one ID per channel). This is called Storage Area Network (SAN)  </li>
+<li> Loop mode - used with SAN or DAS (direct attached storage) (allows max 8 IDs per channel but only in half-duplex communication). This is default mode.  </li>
+</ul>
+
+DAS tips <br>
+
+<ul>
+<li> Establish 2 connection between each server and array </li>
+<li> Make sure you have multipath s/w on the server, should be there as part of OS, most likely MPxIO</li>
+<li> Map logical drive each server is using to controllers channel that server is connected. </li>
+</ul>
+
+<p>Thanks to Sun Handbook for such a great picture </p>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>

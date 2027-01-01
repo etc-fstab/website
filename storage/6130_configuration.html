@@ -1,0 +1,164 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="storedge 6130, configuration, unix, solaris, linux, system, administration, , volume, pool, disk, controller">
+<title> StorEdge 6130 - configuration </title>
+</head>
+
+
+<body>
+
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> StorEdge 6130 configuration </font></h2>
+
+<p>
+The Common Array Manager is used for configuring physical and logical components of the 6130. 
+<br><br>
+As you can see on the pic the main components of 6130 configurations are: 
+</p>
+
+<table>
+<tr>
+<td>
+<pre>
+<b>Physical</b>: 
+
+1. <font color=blue><b>Initiator</b></font> : port on data host's FC HBA (Fibre Channel Host Bus Adapter) that allows host to gain access to 6130
+
+2. <font color=blue><b>Host</b></font> : server that stored data to 6130
+
+3. <font color=blue><b>Host group</b></font> : group of hosts that share access to same volumes 
+
+4. <font color=blue><b>Disk</b></font>
+
+5. <font color=blue><b>Tray</b></font> : an enclosure that has disks
+
+<b>Logical</b>:
+
+1. <font color=blue><b>Virtual disk</b></font> : RAID of physical disks
+
+2. <font color=blue><b>Volume</b></font> : a part of storage pool, consists of virtual disks 
+
+3. <font color=blue><b>Pool</b></font> : collection of volumes that share a profile 
+
+4. <font color=blue><b>Profile</b></font> : set of configuration characteristics for a pool
+
+5. <font color=blue><b>Domain</b></font> : used to partition storage and allow host to access specific volumes. 
+
+6. <font color=blue><b>Snapshot</b></font> : copy of data in volume 
+
+7. <font color=blue><b>Replication set</b></font> : in case you have primary and secondary volume, this will replicate date between volumes. 
+</pre>
+</td>
+<td>
+	<img src="6130_components.jpg">
+</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td>
+	<img src="6130_pool.jpg">
+</td>
+<td>
+<pre>
+You will start the 6130 configuration with creating new volume (using new Volume wizard from Volume Summary page). 
+
+Volume will be part of a pool that has own profile. 
+
+There are some predefined profiles you may want to use, like ones for Oracle database or E-mail spooling (for example, they will have different RAID level). 
+
+Also you can create your own custom profile. 
+
+The wizard is intuitive, so you'll find it easy to work with.
+</pre>
+</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td>
+<pre>
+New initiator can be created and associated with a data host. 
+
+The picture clearly shows what information is needed. 
+</pre>
+</td>
+<td>
+	<img src="6130_initiator.jpg">
+</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td>
+	<img src="6130_remote_wwn.jpg">
+</td>
+<td>
+<pre>
+The command <b>fcinfo</b> is very useful here. It collects information on host's FC HBA. It also collects data on remote FC targets. 
+
+Example: 
+
+Show info of data host's FC HBA. 
+# <b>fcinfo hba-port</b>
+<font color=red>HBA Port WWN: 10000000c94a7dc3</font> <font color=blue>(on data host)</font>
+        OS Device Name: /dev/cfg/c7
+        Manufacturer: Emulex
+        Model: LP10000-S
+        Firmware Version: 1.92a1 (T2D1.92A1)
+        FCode/BIOS Version: none
+        Type: L-port
+        State: online
+        Supported Speeds: 1Gb 2Gb
+        Current Speed: 2Gb
+        Node WWN: 20000000c94a7dc3
+
+Show info of FC target (the 6130) 
+# <b>fcinfo remote-port -p <font color=red>10000000c94a7dc3</font></b> 
+Remote Port WWN: 200600a0b81f322c <font color=purple><u><b>(on the 6130 - see the picture)</b></u></font>. 
+        Active FC4 Types:
+        SCSI Target: yes
+        Node WWN: 200600a0b81f322b
+
+</pre>
+</td>
+</tr>
+</table>
+<pre>
+You can also list link error statistics on data host's FC HBA. 
+# <b>fcinfo hba-port -l <font color=red>10000000c94a7dc3</font></b>
+HBA Port WWN: 10000000c94a7dc3
+        OS Device Name: /dev/cfg/c7
+        Manufacturer: Emulex
+        Model: LP10000-S
+        Firmware Version: 1.92a1 (T2D1.92A1)
+        FCode/BIOS Version: none
+        Type: L-port
+        State: online
+        Supported Speeds: 1Gb 2Gb
+        Current Speed: 2Gb
+        Node WWN: 20000000c94a7dc3
+        Link Error Statistics:
+                Link Failure Count: 0
+                Loss of Sync Count: 8
+                Loss of Signal Count: 0
+                Primitive Seq Protocol Error Count: 0
+                Invalid Tx Word Count: 12
+                Invalid CRC Count: 0
+</pre>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+
+</body>
+</html>

@@ -1,0 +1,151 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="battery, power, AC, 6120, slice, volume, unix, solaris, storedge 6120, disk, controller">
+<title> StorEdge 6120 - battery replacement </title>
+</head>
+
+<body>
+
+
+
+<a href="/index.htm"> Back to the main page </a>
+
+<h2><font color=blue>StorEdge 6120 - battery replacement</font></h2>
+<pre>
+The battery is very important part of the 6120, since in case of AC power failure it provides power so array can flush cached data to disks. 
+
+If you are running array with failed batteries (or they are in charge), the cache mode is write-through. 
+Once at least one battery is fully charged, the cache mode is write-behind. 
+
+Try not to stock too long spare batteries in your office, since shelf life is 2 years. 
+
+Once you get a message that battery fails, check FRU status. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>fru stat</b>
+POWER   STATUS   STATE       SOURCE  OUTPUT  BATTERY  TEMP    FAN1    FAN2
+------  -------  ---------   ------  ------  -------  ------  ------  ------
+u1pcu1  ready    enabled     line    normal  normal   normal  normal  normal
+u1pcu2  ready    enabled     line    normal  <font color=red>failed</font>   normal  normal  normal
+u2pcu1  ready    enabled     line    normal  normal   normal  normal  normal
+u2pcu2  ready    enabled     line    normal  normal   normal  normal  normal
+</pre></td></tr></table>
+Refresh command shows battery status. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>refresh -s</b>
+Current Date and Time:  Mon Sep 14 13:52:09 PDT 2009
+Next Scheduled Refresh: Mon Sep 21 02:06:21 PDT 2009
+Battery   State     Last Health Check              Warranty Expiration
+-------   -------   ----------------------------   ----------------------------
+u1b1      normal    Mon Sep 14 10:38:51 PDT 2009   Wed Apr 15 14:41:24 PDT 2009
+u1b2      <font color=red>failed</font>    Mon Sep 14 10:44:49 PDT 2009   Thu Oct 07 15:57:17 PDT 2010
+u2b1      normal    Mon Sep 14 05:46:01 PDT 2009   Sat Dec 19 08:16:40 PST 2009
+u2b2      normal    not tested                     Wed Sep 14 08:23:09 PDT 2011
+</pre></td></tr></table>
+Replace the battery, as you can see it's part of the power supply. 
+
+<img src="6120battery.jpg">
+
+Additional exercise is required after replacement: 
+
+Well, Sun claims that command <b>sun</b> can be used only by Sun authorized personal, but let's ignore this and run the command. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>sun</b>
+Password: <font color=blue>yeah you need this, it's</font> <font color=red>arrayservice</font>
+sun: commands enabled
+</pre></td></tr></table>
+See usage of <b>.bat</b> command
+<table bgcolor=cccccc><tr><td><pre>
+# <b>.bat</b>
+Usage :
+        bat -c u[encid]pcu[1|2]       ----&gt; clear battery status
+        bat -d [u[encid]pcu[1|2]]     ----&gt; complete debugging information
+        bat -D [u[encid]pcu[1|2]]     ----&gt; limited debugging information
+        bat -f u[encid]pcu[1|2]       ----&gt; mark battery as failed
+        bat -i u[encid]pcu[1|2]       ----&gt; initialize battery warranty date
+        bat -m [norm|none|fast]       ----&gt; battery management mode
+        bat -r u[encid]pcu[1|2]       ----&gt; set recharge date to current date
+        bat -s u[encid]pcu[1|2]       ----&gt; battery status information
+        bat -u                        ----&gt; update cache mode calculation
+</pre></td></tr></table>
+See battery info
+<table bgcolor=cccccc><tr><td><pre>
+# <b>.bat -s u1b2</b>
+Current Date and Time:  Mon Sep 14 14:06:13 PDT 2009
+Manufactured:           Fri May 16 11:44:29 PDT 2008
+<font color=red>Warranty Start:         Tue Oct 07 15:57:17 PDT 2008
+Warranty Expiration:    Thu Oct 07 15:57:17 PDT 2010</font>
+Last Health Check:      Mon Sep 14 10:44:49 PDT 2009
+Last Recharge:          Mon Sep 14 14:05:48 PDT 2009
+Battery Status: 10 = failed - discharge
+PCU is running on AC input.
+Charger is active.
+PCU is not healthy.
+Enclosure 1 power is not safe.
+Data cache is not safe.
+No health check(s) are running.
+</pre></td></tr></table>
+Clear battery status
+<table bgcolor=cccccc><tr><td>
+# .bat -c u1b2
+</td></tr></table>
+Initialize battery warranty date
+<table bgcolor=cccccc><tr><td>
+# .bat -i u1b2
+</td></tr></table>
+Set recharge date to date you replaced battery - current time. 
+<table bgcolor=cccccc><tr><td>
+# .bat -r u1b2
+</td></tr></table>
+See info again - yes, warranty starts from current date. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>.bat -s u1b2</b>
+Current Date and Time:  Mon Sep 14 15:05:28 PDT 2009
+Manufactured:           Fri May 16 11:44:29 PDT 2008
+<font color=red>Warranty Start:         Mon Sep 14 14:06:48 PDT 2009
+Warranty Expiration:    Wed Sep 14 14:06:48 PDT 2011</font>
+Last Health Check:      not tested
+Last Recharge:          never
+Battery Status: 2 = charge
+PCU is running on AC input.
+Charger is active.
+PCU is healthy. (test/charge)
+Enclosure 1 power is safe. (test/charge)
+Data cache is safe.
+Health check(s) in progress. (1)
+</pre></td></tr></table>
+Starts the refresh cycle
+<table bgcolor=cccccc><tr><td><pre>
+# <b>refresh -c</b>
+Waiting for tests to start ..............................
+Tests on 1 of 2 enclosures started normally.
+Check system logs and `refresh -s` output for more details.
+</pre></td></tr></table>
+Check status again. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>refresh -s</b>
+
+Current Date and Time:  Mon Sep 14 14:08:19 PDT 2009
+There are 1 enclosures running health checks.
+Battery   State     Last Health Check              Warranty Expiration
+-------   -------   ----------------------------   ----------------------------
+u1b1      normal    Mon Sep 14 10:38:51 PDT 2009   Wed Apr 15 14:41:24 PDT 2009
+u1b2      <font color=red>charge</font>    not tested                     Wed Sep 14 14:06:48 PDT 2011
+u2b1      in test   Mon Sep 14 05:46:01 PDT 2009   Sat Dec 19 08:16:40 PST 2009
+u2b2      normal    not tested                     Wed Sep 14 08:23:09 PDT 2011
+</pre></td></tr></table>
+Check cache mode status. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>vol mode</b>
+volume         mounted cache        mirror
+vol1           yes     writebehind  on
+vol2           yes     writebehind  on
+</pre></td></tr></table>
+</pre>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>

@@ -1,0 +1,63 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="atoredge a1000, battery, unix, solaris, linux, system, administration">
+<title> A1000 battery replacement  </title>
+</head>
+
+
+<body>
+
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> Battery replacement on StorEdge A1000 </font></h2>
+
+Health check of RAID modules says batteries have to be replaced. <br> 
+
+<pre>
+# <b> healthck -a </b> 
+atlant1_12x36:            Battery Alert 
+atlant2_12x36:            Battery Alert
+healthck succeeded!
+</pre>
+
+List Array devices <br>
+
+<pre>
+# <b> lad </b> 
+c1t5d0 1T04676812 LUNS: 0 
+c2t5d0 1T20890698 LUNS: 0
+</pre>
+ 
+Note that you should also see these 2 device with 'format' command.  <br><br>
+
+See battery age <br> 
+
+<pre>
+# <b> raidutil -c c1t5d0 -B </b> 
+LUNs found on c1t5d0.
+LUN 0    RAID 5    346928 MB
+Battery age is between 630 days and 720 days. 
+</pre>
+
+<ul>
+
+<li> Turn off the power on the A1000 </li> 
+<li> Push down the catch on the battery </li>
+<li> <img src="A1000_battery.jpg"> </li>
+<li> Pull the battery out </li>
+<li> Slide the new battery into the battery port </li>
+<li> Reset battery to zero:  <b> raidutil -c c1t5d0 -R </b> </li>
+
+</ul>
+
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+
+</body>
+</html>

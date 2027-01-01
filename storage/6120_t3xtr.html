@@ -1,0 +1,77 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="6120, slice, volume, unix, solaris, linux, system, administration, storedge 6120, disk, controller">
+<title> StorEdge 6120 - gathering data </title>
+</head>
+
+<body>
+
+
+
+<a href="/index.htm"> Back to the main page </a>
+
+<h2><font color=blue>Gathering configuration and log data from StorEdge 6120</font></h2>
+<pre>
+This is something you will most likely have to do at least once in your professional carrier. 
+
+Everything breaks so Sun storages also and fist thing Sun Support will ask you is to collect configuration and log data from the 6120. 
+
+But no worries, they will send/email you t3xtr, which is Perl script for gathering this data. 
+
+I bet you already have Perl installed, but if you don't have, again no worries. A Perl interpreter is included, so you even don't need to install Perl. 
+
+Data is collected from the 6120 via its Ethernet connection, so you need to make sure your host can access required subnet. 
+
+Of course, you need to know 6120's password. 
+
+So get the file <b>T3extractor-1.10.tar</b> from Sun (maybe you can find somewhere on there site, please check). 
+
+Extract is and you'll get stuff like below:
+<table bgcolor=cccccc><tr><td><pre>
+/tmp/T3extractor-1.10# ls
+total 128
+drwxr-xr-x   3 root     other        376 May  3  2005 .
+drwxrwxrwt   4 root     sys         1476 Sep 11 17:02 ..
+drwxr-xr-x   4 root     other        237 Jan 29  2004 perlx
+-rw-r--r--   1 root     other       1722 May  3  2005 README
+-rw-r--r--   1 root     other         34 Jan 29  2004 t3hosts.example
+-rwxr-xr-x   1 root     other      22799 May  3  2005 t3xtr
+</pre></td></tr></table>
+
+Call the t3xtr to gather data from the 6120, say hostname is milan
+<table bgcolor=cccccc><tr><td><pre>
+/tmp/T3extractor-1.10# .<b>/t3xtr milan</b>
+
+Sun StorEdge T3/T3+/T4/6120 Array Family
+T3extractor v1.10
+Enter the root password for the T3/T3+/T4/6120 arrays:
+
+milan
+.........
+
+Enter it again for verification.
+.........
+
+Passwords matched! Collecting T3/T3+/T4/6120 data...
+</pre></td></tr></table>
+
+This will create the file <b>t3data.83c4455d.frame-2009.09.11.09.38-tar</b>
+
+Email this to Sun. 
+
+You can also:
+
+# <b>tar -xvf t3data.83c4455d.frame-2009.09.11.09.38-tarM</b>
+
+# <b>cd t3data.83c4455d.frame-2009.09.11.09.38</b>
+
+And explore data by yourself. 
+</pre>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>

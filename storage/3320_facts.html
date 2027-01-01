@@ -1,0 +1,142 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  server storages jbod development">
+<meta name="keywords" content="storedge 3320, array, jbod, unix, solaris, linux, system, administration, server, development, disk">
+<title> StorEdge 3320 - quick facts </title>
+</head>
+
+
+<body>
+
+
+<br>
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> StorEdge 3320 </font></h2>
+<table border=1 bgcolor=purple><tr>
+<td>
+<img src="3320_array.jpg"> 
+</td>
+<td>
+<img src="3320_jbod.jpg">
+</td>
+</table>
+<pre>
+As you see on the pics, 3000 family arrays come as array with controller or JBOD (no controller - as extension unit). 
+
+This doc is only for JBOD. Here are some tips and procedures from my hands on experience. 
+
+<u>Power On sequence</u> 
+
+1. The 3320 JBOD
+2. The Host (in this case host can discover additional drives). 
+
+<u>Power off sequence </u>
+
+1. The Host (this will stop I/O)
+2. The 3320 JBOD
+
+If there is need only for JBOD to be power off (not host), make sure to stop all I/O activates (like unmount JBOD drives). 
+
+<u>Disk drive replacement</u>
+
+Disks are hot-swappable, can be replaced when the 3320 is powered on. 
+Since this is JBOD, you need physically to determine failed disk. 
+
+1. Record cable connection between host/jbod
+2. Look for disk's amber LED
+3. Use <b>format</b> and <b>cfgadm -al</b> to find disk logical name
+4. Replace disk (take out for 1 inch and wait for 20 sec to stop spinning)  
+5. Place new disk
+6. Use <b>devfsadm</b> (if disk is not recognized) to rescan disks. 
+7. If 6 doesn't help, create /reconfigure file and reboot or <b>boot -r</b> 
+
+Check information about loaded modules for SCSI drives. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>modinfo |grep -i scsi</b>
+ 20  1255788  14e08 189   1  scsi_vhci (SCSI VHCI Driver 1.48)
+ 21  12690a0   fbe8   -   1  scsi (SCSI Bus Utility Routines)
+ 22  12701d8  244e0  32   1  sd (SCSI Disk Driver 1.511)
+ 90 7bfba000  2b588  84   1  iscsi (Sun iSCSI Initiator v20070417-0)
+168 7ba00000  136e0  33   1  st (SCSI tape Driver 1.246)
+172 7bbac000   6778  82   1  ses (SCSI Enclosure Services Driver ) 
+</pre></td></tr></table>
+Module configuration files are in <b>/kernel/drv</b> directory. 
+You may need to check them in order to enable more SCSI targets. Files of interest can be sd.conf, st.conf, ses.conf, etc. 
+</pre>
+<h3>Single/Split (or Dual)-Bus Configuration</h3> 
+<prE>
+Drive-bus configuration determines how drive ID is assigned to channels. 
+
+Usually channel 0/1 are for internal disks and cd/dvd-rom. 
+Disks from expansion unit (JBOD) are assigned to channel 2, etc. 
+
+Each channel has up to 16 IDs (0-15)
+
+<u>Single-Bus JBOD</u>
+
+Lower left and upper right ports (of JBOD) are connected with SCSI jumper cable. 
+The host is connected to lower right port of JBOD. 
+<table bgcolor=cccccc><tr><td><pre>
+# <b>cfgadm -al</b>
+Ap_Id                          Type         Receptacle   Occupant     Condition
+c0                             scsi-bus     connected    configured   unknown
+c0::dsk/c0t0d0                 disk         connected    configured   unknown
+c0::dsk/c0t1d0                 disk         connected    configured   unknown
+c0::dsk/c0t2d0                 disk         connected    configured   unknown
+c0::dsk/c0t3d0                 disk         connected    configured   unknown
+c1                             scsi-bus     connected    configured   unknown
+c1::dsk/c1t0d0                 CD-ROM       connected    configured   unknown
+c2                             scsi-bus     connected    configured   unknown
+<font color=red>c2::dsk/c2t8d0</font>                 disk         connected    configured   unknown
+<font color=red>c2::dsk/c2t9d0</font>                 disk         connected    configured   unknown
+<font color=red>c2::dsk/c2t10d0</font>                disk         connected    configured   unknown
+<font color=red>c2::dsk/c2t11d0</font>                disk         connected    configured   unknown
+<font color=red>c2::dsk/c2t12d0</font>                disk         connected    configured   unknown
+c2::es/ses0                    processor    connected    configured   unknown
+c3                             scsi-bus     connected    unconfigured unknown
+</pre></td></tr></table>
+Disk ID(s)
+<table border=1>
+<tr><td>ch2 ID0</td> <td>ch2 ID3</td> <td bgcolor=red>ch2 ID8</td> <td bgcolor=red>Ch2 ID11</td></tr>
+<tr><td>ch2 ID1</td> <td>ch2 ID4</td> <td bgcolor=red>ch2 ID9</td> <td bgcolor=red>Ch2 ID12</td></tr>
+<tr><td>ch2 ID2</td> <td>ch2 ID5</td> <td bgcolor=red>ch2 ID10</td> <td>Ch2 ID13</td></tr>
+</table>
+<u>Split (Dual)-Bus JBOD</u>
+
+Half of disk drives (on JBOD) are assigned to one channel and second half to another. 
+This is convenient for RAID1-mirror configuration. 
+Lower left and lower right ports are connected to the host.
+<table bgcolor=cccccc><tr><td><pre>
+# <b>cfgadm -al</b>
+Ap_Id                          Type         Receptacle   Occupant     Condition
+c0                             scsi-bus     connected    configured   unknown
+c0::dsk/c0t0d0                 disk         connected    configured   unknown
+c0::dsk/c0t1d0                 disk         connected    configured   unknown
+c0::dsk/c0t2d0                 disk         connected    configured   unknown
+c0::dsk/c0t3d0                 disk         connected    configured   unknown
+c1                             scsi-bus     connected    configured   unknown
+c1::dsk/c1t0d0                 CD-ROM       connected    configured   unknown
+c2                             scsi-bus     connected    configured   unknown
+<font color=red>c2::dsk/c2t8d0</font>                  disk         connected    configured   unknown
+<font color=red>c2::dsk/c2t9d0</font>                  disk         connected    configured   unknown
+<font color=red>c2::dsk/c2t10d0</font>                 disk         connected    configured   unknown
+c3                             scsi-bus     connected    configured   unknown
+<font color=red>c3::dsk/c3t8d0</font>                  disk         connected    configured   unknown
+<font color=red>c3::dsk/c3t9d0</font>                  disk         connected    configured   unknown
+</pre></td></tr></table>
+Disk ID(s)
+<table border=1>
+<tr><td bgcolor=red>ch2 ID8</td> <td>ch2 ID11</td> <td bgcolor=red>ch3 ID8</td> <td>Ch3 ID11</td></tr>
+<tr><td bgcolor=red>ch2 ID9</td> <td>ch2 ID12</td> <td bgcolor=red>ch3 ID9</td> <td>Ch3 ID12</td></tr>
+<tr><td bgcolor=red>ch2 ID10</td> <td>ch2 ID13</td> <td>ch3 ID10</td> <td>Ch3 ID13</td></tr>
+</table>
+Thanks to Sun Handbook for such a great picture
+</pre>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+</body>
+</html>

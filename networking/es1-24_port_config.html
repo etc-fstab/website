@@ -1,0 +1,118 @@
+<html>
+
+<head>
+<meta name="description" content="unix solaris linux  switch ">
+<meta name="keywords" content="oracle switch es2-64, vlan, ethernet, 10gps, 40gps">
+<title> Port config on Ethernet switch Oracle ES1-24 </title>
+</head>
+
+<body>
+
+
+<a href="/index.htm"> Back to the main page </a><br>
+
+<h2><font color=blue> Port config on Ethernet switch Oracle ES1-24  </font></h2>
+
+There are two types of switch ports:
+<ul>
+<li> access </li>
+<ul><li>for a port connected to a server and it's configured to only one VLAN </li></ul>
+<li> trunk </li>
+<ul><li>it can be link between two switches that allows multiple VLANs</li></ul>
+<ul><li>it can be connection to a host whose interface is configured for more VLANs, one VLAN is usually untagged and allows PXE boot/install of a host </li></ul>
+</ul>
+
+
+<h3> Access port configuration </h3>
+
+<table bgcolor=cccccc><tr><td><pre>
+es1-24_switch SEFOS# config t
+es1-24_switch SEFOS(config)# interface extreme-ethernet 0/4
+es1-24_switch SEFOS(config-if)# switchport acceptable-frame-type untaggedAndPriorityTagged
+es1-24_switch SEFOS(config-if)# switchport mode access
+es1-24_switch SEFOS(config-if)# switchport pvid 351
+es1-24_switch SEFOS(config-if)# no shutdown
+es1-24_switch SEFOS(config-if)# spanning-tree portfast
+
+es1-24_switch SEFOS# sh interface status
+Port        Status           Duplex   Speed       Negotiation
+----        ------           ------   -----       -----------
+Ex0/4       connected        Full     1 Gbps      Auto-Negotiation
+</pre></td></tr></table>
+
+
+<h3> Trunk (tagged VLANs)  port configuration </h3>
+
+<table bgcolor=cccccc><tr><td><pre>
+es1-24_switch SEFOS# config t
+es1-24_switch SEFOS(config)#
+es1-24_switch SEFOS(config)# vlan 673
+es1-24_switch SEFOS(config-vlan)# ports add extreme-ethernet 0/9-11
+es1-24_switch SEFOS(config-vlan)# exit
+
+es1-24_switch SEFOS(config)# vlan 674
+es1-24_switch SEFOS(config-vlan)# ports add extreme-ethernet 0/9-11
+es1-24_switch SEFOS(config-vlan)# exit
+
+es1-24_switch SEFOS# show running-config shows:
+
+!
+vlan 673
+ ports extreme-ethernet 0/9-11
+!
+vlan 674
+ ports extreme-ethernet 0/9-11
+</pre></td></tr></table>
+
+
+<h3> Trunk (native or un-tagged VLANs)  port configuration </h3>
+
+<table bgcolor=cccccc><tr><td><pre>
+es1-24_switch SEFOS# config t
+es1-24_switch SEFOS(config)# interface extreme-ethernet 0/10
+es1-24_switch SEFOS(config-if)# switchport ingress-filter
+es1-24_switch SEFOS(config-if)# switchport mode trunk
+es1-24_switch SEFOS(config-if)# switchport pvid 617
+
+es1-24_switch SEFOS(config-if)# spanning-tree portfast
+Warning: portfast should only be enabled on ports connected to a single host.
+Connecting hubs, concentrators, switches, bridges, etc... to this interface
+when portfast is enabled, can cause temporary bridging loops.
+Use with CAUTION
+Warning:Portfast has been configured on this port but will  have effect
+only when the interface is shutdown
+
+es1-24_switch SEFOS# show running-config 
+
+!
+vlan 617
+ ports extreme-ethernet 0/1-10 untagged extreme-ethernet 0/1-10
+!
+!
+interface extreme-ethernet 0/10
+ no shutdown
+ speed 10000
+spanning-tree portfast
+switchport pvid 617
+switchport ingress-filter
+switchport mode trunk
+</pre></td></tr></table>
+
+<h3> Saving configuration </h3>
+
+<table bgcolor=cccccc><tr><td><pre>
+es1-24_switch SEFOS# <b>copy running-config startup-config</b>
+Building configuration ...
+[OK]
+</pre></td></tr></table>
+
+<br><br>
+<a href="/index.htm"> Back to the main page </a><br><br>
+
+
+
+</body>
+</html>
+
+
+
