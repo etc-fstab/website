@@ -1,0 +1,310 @@
+﻿<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<meta name="keywords" content="linux, gazette, srpski jezik">
+<title>  Registrovanje dogadjaja "zidnog programa" u MySQL - brz i jednostavan način  </title>
+<link href="linjoe.css" rel="stylesheet" type="text/css" />
+</head>
+
+<body>
+<div align="center">
+<!-- HEADER: START -->
+  <table width="800" border="0" cellpadding="0" cellspacing="0">
+    <!--DWLayoutTable-->
+    <tr><td width="800" height="200" valign="top"><img src="_gfx/header-14.jpg" alt="Linux Gazette Prevodi" width="800" height="200" /></td>
+    </tr>
+  </table>
+<!-- HEADER: END -->
+</div>
+  <div align="center">
+    <table width="1000" border="0" cellpadding="0" cellspacing="0">
+      <!--DWLayoutTable-->
+      <tr>
+        <td width="10" height="10"></td>
+        <td width="250"></td>
+        <td width="730"></td>
+        <td width="10"></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Nazad na početnu stranu</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="458"></td>
+        <td colspan="2" valign="top" class="sadrzaj"><span class="author_title"> Registrovanje dogadjaja (logging) "zidnog programa" (firewall) u MySQL - brz i jednostavan način </span> <br />
+	By <a href="http://linuxgazette.net/authors/anonymous.html" target="_blank"> Anonymous </a>   <hr>        
+
+Bezbednost je putovanje, ne krajnji cilj. 
+Dobra stvar tokom ovog putovanja je redovan pregled i analiza dnevnika (ili što bi neki rekli "log fajlova") "firewall"-a. 
+(Napomena prevodioca - u daljem tekstu ću koristiti "firewall" pošto nemam inspiraciju da nađem dobru srpsku reč). 
+
+<br /><br />
+ 
+Na žalost, program "syslog" proizvodi tekstualne log fajlove koji nisu laki za analizu. 
+Takođe, ako ne koristiš program syslog-ng, tvoji firewall logovi su verovatno razbacani i učitane u razne log fajlove. 
+
+<br /><br />
+
+Ovaj članak ti pokazuje kako da za 10-tak minuta pošalješ firewall logove iz syslog-ovih fajlova u MySQL bazu.
+Primer je rađen na SuSE 10.0 ali može se ponoviti na ostalim Linux-ima. 
+
+<br /><br />
+ 
+<b> 1. Potvrda podešenost kernela </b>
+
+<br /><br />
+
+Ovaj korak možeš preskočiti ako koristiš standardni SuSE 10.0 kernel. 
+Standardni kerneli koji su deo Linuksa bi trebali da rade, ali proveri da ti je kernel kompajliran (ili sabran) sa  
+opcijama CONFIG_NETFILTER, CONFIG_IP_NF_IPTABLES, CONFIG_IP_NF_FILTER i CONFIG_IP_NF_TARGET_ULOG. 
+Većina firewall-a će takođe zahtevati CONFIG_IP_NF_CONNTRACK, CONFIG_IP_NF_FTP i CONFIG_IP_NF_IRC.
+
+<br /><br />
+
+Ako imaš fajl /proc/config.gz, znači da ti je kernel sabran sa IKCONFIG opcijom. 
+
+<br /><br />
+
+Fajl /proc/config.gz je kompresovana verzija fajla .config koji je korišćen za pravljenje kernela, tako da možeš proveriti ako imaš neophodne opcije za "netfilter" i "ulog". 
+
+<br /><br />
+
+<pre id="boxie">
+gunzip -c /proc/config.gz | grep -E 'CONFIG_(NETFILTER|(IP_NF_ (IPTABLE|FILTER|TARGET_ULOG)))'
+</pre>
+
+Ako pomenute opcije nisu moduli ili sabrane u kernel, onda moraš ponovo sabrati kernel. Postavi sledeće opcije u "menuconfig":
+
+<pre id="boxie">
+Networking options > Network packet filtering
+Networking options > Netfilter Configuration > IP tables support
+Networking options > Netfilter Configuration > Packet filtering
+Networking options > Netfilter Configuration > ULOG target support
+</pre>
+
+Takođe možda hoćeš da proveriš da je "iptables" sabran sa "ulog" podrškom. 
+<br /><br />
+
+<b> 2.1. Instalacija MySQL </b>
+
+<br /><br />
+
+Idi na tačku 2.2 ako već imaš podešen MySQL. U protivnom:
+
+<pre id="boxie">
+apt install mysql
+/etc/init.d/mysql restart
+chkconfig mysql on
+</pre>
+
+Ako radiš na SuSE i nemaš instaliran "apt4rpm", ja predlažem da ga instaliraš jer će ti baš pomoći u organizovanju paketa. 
+<br /><br />
+
+Takođe treba podesiti MySQL lozinku za root korisnika. 
+<br /><br />
+
+<div id="boxie">
+mysqladmin -u root password 'yourpassword'
+</div>
+<br />
+
+<b> 2.2. Početna postavka baze podataka </b>
+
+<br /><br />
+
+Kucaj:
+<br /><br />
+
+<div id="boxie">
+mysql -p -u root
+</div>
+
+<br />
+
+onda kucaj lozinku. Kada si se nakačio na MySQL dazu, kucaj sledeće komande kako bi pripremio bazu da prima firewall-ove dnevnike iz "ulog".
+
+<pre id="boxie">
+create database ulogdb;
+use ulogdb;
+source /path/to/nulog/scripts/ulogd.mysqldump;
+grant select,insert,update,drop,delete,create temporary tables, on ulogdb.* to ulog@localhost identified by 'ulogpass';
+flush privileges;
+quit;
+</pre>
+
+Pa, šta se ovde izdešavalo?
+<br />
+<ul>
+<li> Kreirali smo bazu podataka "ulogdb" koja će čuvati dnevnike </li>
+<li> Pokrenuli smo SQL skript "ulogd.mysqldump", pripremili bazu za nulog-php, ona sada može sadržati više informacija nego MySQL tabele obezbeđene sa ulogd, 
+     i mogu se naći u direktorijumu sa skriptovima ili <a href="http://linuxgazette.net/121/misc/anonymous/ulogd.mysqldump" target="_blank"> ovde </a>. </li>
+<li> Kreirali smo korisnika "ulog" (sa lozinkom "ulogpass") koji ima čitaj/piši pristup na bazi. Ja preporučujem sa koristiš drugačiju lozinki nego u ovom primeru.</li>
+</ul>
+
+<b> 3.1. Instalacija ulogd </b> 
+
+<br /><br />
+
+Treba da instaliraš demon "ulogd": <br /><br />
+
+<div id="boxie">
+apt install ulogd-mysql
+</div>
+<br />
+
+<b> 3.2. Konfigisanje ulogd.conf </b>
+
+<br /><br />
+
+Promeni /etc/ulogd.conf da se podudara sa našom postavkom od ranije : <br />
+
+<pre id="boxie">
+[MYSQL]
+table="ulog"
+pass="ulogpass"
+user="ulog"
+db="ulogdb"
+host="localhost"
+</pre>
+
+Najbolje je da promeniš lozinku "ulogpass" na lozinku koju si postavio u GRANT komandi u tvojoj MySQL bazi. 
+Sada isključi iz komentara sledeće linije, da bi poslao podatke u MySQL:
+
+<br /><br />
+
+<div id="boxie">
+plugin /usr/lib/ulogd/ulogd_MYSQL.so
+</div>
+
+<br />
+
+i komentiraj sledeće dve linije kako bi sprečio upisivanje dnevnika u tekst fajl:
+<br /><br />
+
+<div id="boxie">
+#syslogfile /var/log/ulogd.syslogmenu	<br />
+#plugin /usr/lib/ulogd/ulogd_LOGEMU.so	<br />
+</div>
+<br />
+
+Sada re-startuj "logd" demon i podesi da se automatski pokrene pri startovanju sistema sa "chkconfig":	<br /><br />
+
+<div id="boxie">
+/etc/init.d/ulogd restart	<br />
+chkconfig ulogd on	<br />
+</div>
+<br />
+
+<b> 4. Prosleđivanje iptables dnevnika </b>
+<br /><br />
+
+Sledeća "sed" komanda prebacuje sva tvoja "iptables" pravila da se loguju kroz ULOG, predpostavićemo da ti imaš "iptables" pravila u fajlu "iptables" 
+(obično u   /etc/sysconfig/ ili /var/lib/). <br /><br />
+
+<div id="boxie">
+sed 's/LOG/ULOG/'; /etc/sysconfig/iptables > /etc/sysconfig/uiptables	<br />
+iptables-restore < /etc/sysconfig/uiptables <br />
+</div>
+<br />
+
+I završio si sa konfiguracijom! 
+Svi dnevnici is "firewall"-a sada idu u MySQL bazu podataka. 
+Ne zaboravi da promeniš "firewall" skript za startovanje, tako da su nova "iptables" pravila uzeta u obzir.  
+<br /><br />
+
+
+<b> 5. Ubaci stare dnevnike  </b>
+
+<br /><br />
+
+Za sada je sve dobro, ali verovatno hoćeš takođe da imaš stare dnevnike u MySQL bazi. 
+Evo malog <a href="http://linuxgazette.net/121/misc/anonymous/nf2mysql.pl.txt" target="_blank"> Perl skripta </a> koji ti ovo omogućava.
+Neke regularne ekspresije (ili patenti za pretragu teksta) su preuzete iz <a href="http://adcfw-log.sourceforge.net/" target="_blank"> adcfw-log </a>.
+Ti možeš naći tvoje dnevnike u /var/log/firewall-XXXXXX.gz ili /var/log/messages-XXXXXX.gz.
+<br /><br />
+
+Ubacivanje sledi:
+
+<br /><br />
+<div id="boxie">
+gunzip -c /var/log/firewall-XXXXXX.gz | nf2sql.pl
+</div>
+<br />
+
+Ponovi ovo za sve stare dnevnike. 
+Za ubacivanje postojećih dnevnika (ili drugih ne-kompresovanih dnevnika) kao što su /var/log/messages ili /var/log/firewall uradi:
+
+<br /><br />
+
+<div id="boxie">
+nf2sql.pl < /var/log/messages
+</div>
+<br />
+
+To je to. 
+<br /><br />
+
+<b> 6. Analiza rezultata  </b>
+
+<br /><br />
+
+Za analizu dnevnika iz MySQL možeš koristiti <a href="http://www.edenwall.com/" target="_blank"> nulog </a> 
+ili <a href="http://webfwlog.sourceforge.net/" target="_blank"> webfwlog </a>.
+<br /><br />
+
+<b> Linkovi </b>
+
+<br /><br />
+
+Inspiracija za ovaj dokument je bila <a href="http://www.wikilearning.com/" target="_blank"> strana </a>. (na Španskom jeziku).
+
+<br /><br />
+
+Evo <a href="http://www.computerworld.com/s/article/print/105905/Searching_for_Root_Cause" target="_blank"> razloga </a> da ne koristiš dnevnike u obliku teksta. 
+
+<br /><br />
+
+Ako već nemaš svoje "iptables", možeš lako napraviti dobre sa 
+<a href="http://www.shorewall.net/" target="_blank"> shorewall </a>, 
+<a href="http://firehol.sourceforge.net/" target="_blank"> firehol </a>
+ili <a href="http://www.fs-security.com/" target="_blank"> firestarter </a>.
+
+
+<hr>
+Napomena prevodioca:<br /> 
+
+Ја sam 100% amater u prevođenju i veoma se dvoumim kada treba da prevedem neke reči karakteristične za oblast računara. <br />
+Biće mi drago ako ima onih koji su veštiji u prevođenju i voljni da razvijaju ovaj sajt.  
+        
+        <td>&nbsp;</td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Nazad na početnu stranu</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      </table>
+</div>
+</body>
+</html>

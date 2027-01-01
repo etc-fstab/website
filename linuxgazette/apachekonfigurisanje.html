@@ -1,0 +1,197 @@
+﻿<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<meta name="keywords" content="linux, gazette, srpski jezik">
+<title>Konfigurisanje Apache web servera na Linuksu</title>
+<link href="linjoe.css" rel="stylesheet" type="text/css" />
+</head>
+
+<body>
+<div align="center">
+<!-- HEADER: START -->
+  <table width="800" border="0" cellpadding="0" cellspacing="0">
+    <!--DWLayoutTable-->
+    <tr><td width="800" height="200" valign="top"><img src="_gfx/header-01.jpg" alt="Linux Gazette Prevodi" width="800" height="200" /></td>
+    </tr>
+  </table>
+<!-- HEADER: END -->
+</div>
+  <div align="center">
+    <table width="1000" border="0" cellpadding="0" cellspacing="0">
+      <!--DWLayoutTable-->
+      <tr>
+        <td width="10" height="10"></td>
+        <td width="250"></td>
+        <td width="730"></td>
+        <td width="10"></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Nazad na početnu stranu</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="458"></td>
+        <td colspan="2" valign="top" class="sadrzaj"><span class="author_title">Konfigurisanje Apache web servera na Linuksu</span> <br />
+	by Andy Kahn, kahn@cs.ucla.edu   <hr>        
+
+Ovaj članak je moje iskustvo u konfigurisanju Apache servera na Linuksu. <br />
+Počeću sa kako da dođeš do Apache, onda istalacija, konfiguracija itd. Ovo je rađeno na Red Hat 4.0 sa kernelom 2.0.25.  <br />
+
+<br /><u>Gde da nađeš Apache</u><br />
+
+<br> Najočiglednije je da ga nađeš sa Apache sajta http://www.apache.org. <br />
+
+Kod fajl je apache_1.1.1.tar.gz dok je Linux ELF kod apache_1.1-linux-ELF.tar.gz. Uzmi šta ti treba.   <br /> <br />
+
+Ako imaš Red Hat Linux 4.0, tokom instalacije ćeš imati mogućnost da izabereš hoćeš li instalirati web server ili ne.   
+Ako DA, Red Hat 4.0 ima poslednju verziju Apache i instalira standardnu konfiguraciju. Ovo radi bez ikakvog modifikovanja.  
+Ako ti ne trebaju posebni dodaci, standardna Red Hat instalacije je dovoljna. Recimo da hočeš da ti Apache bude proxy server. 
+Onda ti treba kod da kompajliraš proxy modul.   <br />   <br />
+(Pazi: Čuo sam glassine da kod koji dolazi sa Red Hat 4.0 ima bug ali ovo nije provereno.)  <br /> <br />
+
+<u>Instalacija</u>  <br /> <br />
+
+Lično volim da stavim sve Apache fajlove u jednu lokaciju. Ovo ti olakšava administraciju.   
+Ako je Apache instaliran kao deo Red Hat’a, onda fajlovi nisu zajedno.   
+Mislim da je šema lokacije fajlova zbunjujuća. Evo kako to izgleda.   <br /> <br />
+
+<table class="table">
+<tr> 
+<td class="td">web server binaries </td> 
+<td class="td">/usr/sbin/httpd<br> /usr/sbin/httpd_monitor </td> 
+</tr> 
+<tr> 
+<td class="td">config files </td> 
+<td class="td">/etc/httpd/conf/* </td> 
+</tr> 
+<tr> 
+<td class="td">log files </td> 
+<td class="td">/etc/httpd/logs/* </td> 
+</tr> 
+<tr> 
+<td  class="td">web server root<br> 
+(contains cgi, icons/images, and html files) </td> 
+<td  class="td">/home/httpd/* </td> 
+</tr> 
+</font></table>
+
+<br />
+Ovo je za mene neorganizovano, pa sam sve stavio uglavnom u jedan direktorijum, ali sam ostavio binarne fajlove u /usr/sbin.   <br />
+<br>
+<div id="boxie">
+mkdir /httpd  <br />
+mv /etc/httpd/conf /etc/httpd/logs /home/httpd/* /httpd  <br />
+rmdir /home/httpd  <br />
+</div><br>
+
+Znači ostaje ti <br><br>
+
+<div id="boxie">
+    /httpd/  <br />
+&nbsp;&nbsp;&nbsp;&nbsp; /cgi-bin  <br />
+&nbsp;&nbsp;&nbsp;&nbsp; /cgi-src  <br />
+&nbsp;&nbsp;&nbsp;&nbsp; /conf  <br />
+&nbsp;&nbsp;&nbsp;&nbsp; /html  <br />
+&nbsp;&nbsp;&nbsp;&nbsp; /icons  <br />
+&nbsp;&nbsp;&nbsp;&nbsp; /logs  <br />
+</div>
+<br>
+Ali da bi održao originalnu lokaciju Red Hat fajlova  <br /><br />
+
+<div id="boxie">
+ln -s /httpd /home/httpd    <br />
+ln -s /httpd/conf /etc/httpd/conf   <br />
+ln -s /httpd/logs /etc/httpd/logs  <br />
+</div><br>
+
+Takođe sam i ovo uradio.   <br />
+<br>
+<div id="boxie">
+ln -s /httpd/logs /var/log/httpd
+</div><br>
+
+Ako sam kompajliraš Apache, možda hoćeš da imaš originalni kod pod lokacijom /httpd (ili drugi direktorijum na tvojoj mašini).  <br /><br>
+
+<u>Konfiguracija</u>  <br />
+<br>
+Apache ima 3 osnovna konfiguraciona fajla: access.conf, httpd.conf i srm.conf.   <br />
+<br>
+Ako imaš Red Hat, oni će imati ispravnu konfiguraciju lokacije direktorijuma.  
+Ako si centralizova lokaciju ovih fajlova i kreirao simbolične linkove, onda će sve biti u redu.   
+U protivnom, možda treba da proveriš sledeće linije u fajlovima.   <br />
+<br>
+U access.conf  <br />
+
+<div id="boxie">
+< Directory /httpd/html>   <br />
+< Directory /httpd/cgi-bin >   <br />
+</div>
+<br>
+U httpd.conf:  <br />
+
+<div id="boxie">
+ServerRoot /httpd   
+</div>
+<br>
+U srm.conf:  <br />
+
+<div id="boxie">
+DocumentRoot /httpd/html   <br />
+Alias /icons/ /httpd/icons/   <br />
+ScriptAlias /cgi-bin/ /httpd/cgi-bin/   <br />
+</div>
+<br>
+Znači, u ovim linijama moraš imati tvoju centralnu lokaciju.   <br />
+<br>
+<u>Startovanje Web Servera</u>  <br />
+<br>
+Jednom rečju, startuj izvršni fajl "httpd". Obično je ovo deo nekog 'rc' fajla, i desi se kada upališ mašinu.   <br />
+
+Red Hat 4.0 izgleda kao ostali System V sistemi.  Fajl httpd.ini je lociran u /etc/rc.d/init.d i to je skript koji pokreće i zaustavlja httpd.   <br />
+
+Za ostale sisteme, je preporučujem pokretanje httpd posle ostalih aplikacija, na primer kroz fajl rc.local. Ova linije bi trebalo biti dovoljna.   <br />
+<br>
+<div id="boxie">
+    /usr/sbin/httpd &
+</div>
+<br>
+Naravno, prvo tcp/ip mora biti startovano :-)  <br />
+
+<hr>
+Napomena prevodioca:<br /> 
+
+Ја sam 100% amater u prevođenju i veoma se dvoumim kada treba da prevedem neke reči karakteristične za oblast računara. <br />
+Biće mi drago ako ima onih koji su veštiji u prevođenju i voljni da razvijaju ovaj sajt.   
+        
+        <td>&nbsp;</td>
+      </tr>
+      <tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Nazad na početnu stranu</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      </table>
+</div>
+</body>
+</html>

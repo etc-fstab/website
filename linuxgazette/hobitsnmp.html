@@ -1,0 +1,188 @@
+﻿<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<meta name="keywords" content="linux, gazette, srpski jezik">
+<title> Prilagođeno Hobit nadgledanje uz pomoć SNMP  </title>
+<link href="linjoe.css" rel="stylesheet" type="text/css" />
+</head>
+
+<body>
+<div align="center">
+<!-- HEADER: START -->
+  <table width="800" border="0" cellpadding="0" cellspacing="0">
+    <!--DWLayoutTable-->
+    <tr><td width="800" height="200" valign="top"><img src="_gfx/header-10.jpg" alt="Linux Gazette Prevodi" width="800" height="200" /></td>
+    </tr>
+  </table>
+<!-- HEADER: END -->
+</div>
+  <div align="center">
+    <table width="1000" border="0" cellpadding="0" cellspacing="0">
+      <!--DWLayoutTable-->
+      <tr>
+        <td width="10" height="10"></td>
+        <td width="250"></td>
+        <td width="730"></td>
+        <td width="10"></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Nazad na početnu stranu</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="458"></td>
+        <td colspan="2" valign="top" class="sadrzaj"><span class="author_title"> Prilagođeno Hobit nadgledanje uz pomoć SNMP </span> <br />
+	By  <a href="http://linuxgazette.net/authors/colello.html" target="_blank"> Martin Colello </a>  <hr>        
+
+ <br />
+<b>Hobit (ili na Engleskom Hobbit sa 2 b)</b>
+
+ <br /> <br />
+Kao Unix inženjer sam se susreo sa mnogim vrstama sistema i službenih programa, i program za nadgledanje koji koristim je aplikacija otvorenog koda – Hobit. 
+ <br /> <br />
+Nadgledanje programa je izvanredno za preventivno upozorenje i sprečava probleme velikih razmera. 
+Ono te upozorava kada se stvari spremaju da puknu, što je bolje nego dobiti panični poziv usred noći. Hobit je odličan primer ovoga. 
+ <br /> <br />
+Hobit je zamena za Velikog Brata (Big Brother) koji ima viđe funkcija i brži je od BB. Hobit je već konfigurisan sa popularnim testovima ali je moguće dodati stvari po želji. 
+Neću govoriti o instaliranju jer je to opisano ovde http://hobbitmon.sourceforge.net/ ali ću govoriti o dodatcima koje koristim u realnosti. 
+ <br /> <br />
+
+<b>Dodatci </b>
+
+ <br /> <br />
+Dodatci za Hobit mogu biti od prostih šel skriptova do pravih aplikacija. 
+Sa pristupom na Hobit kijent, možeš napraviti bilo koji test koji ti treba i ugraditi rezultate u veb stranu i alarm. Ja koristim Perl. 
+Postoji ogromna baza Hobit-BB dodataka koji ljudi mogu koristiti sa http://www.deadcat.net/
+ <br /> <br />
+
+<b>Jednostavno SNMP nadgledanje</b>
+
+ <br /> <br />
+Koristeći snmp komandu i malo Perl koda možemo testirati mnoge procese/programe/servise koji nisu prekonfigurisani na Hobitu. 
+ <br /> <br />
+Prvo odredi OID i lozinku za servise koje hoćeš da nadgledaš.  
+Ovde ću opisati kako ja koristim ovaj metod da vidim iskoriđšćenost procesora (CPU) na iSeries serveru. 
+ <br /> <br />
+Isti princip važi za sve ostale stvari koje se mogu dobiti uz pomoć SNMP. Moj Hobit server je Solaris, ali je sve isto na Linuksu. 
+ <br /> <br />
+Komanda koja pokazuje iskorišćenost procesora je <b>snmpget -v1 -c password servername 1.3.6.1.4.1.2.6.4.5.1.0</b>. 
+ <br />
+Sledi ceo script koji šalje izveštaj Hobitu. 
+ <br /> <br />
+<b>Skript</b>
+ <br />
+<pre id="boxie">
+#!/usr/bin/perl -w
+use strict;
+
+# $test will be the name shown in the Hobbit web gui,
+# it should be as short as possible
+my $test = '400cpu';
+
+# $bbprog is simply the name of the script
+my $bbprog = '400cpu.pl';
+my ($color, $line, $machine, $warn, $end, $date, $currently);
+my $server='servername';
+
+# Issue the snmp command we discussed earlier and store the
+# results in $results
+my $results = `/usr/local/bin/snmpget -v1 -c public wc400 1.3.6.1.4.1.2.6.4.5.1.0`;
+
+# Split the results into an array, breaking up by spaces
+my @results = split / /, $results;
+
+# Grab just the piece we're looking for from the array, and store in $value
+my $value = $results[3];
+chomp($value);
+
+# If the value comes in at 3000, that means 30 percent, so do some quick
+# math on $value
+$value = $value/100;
+$value = int($value);
+
+# Initially set the test color to "green", we'll turn red if needed to alert
+$color = 'green';
+
+# Set some variables to present to the Hobbit server, the first in colon format
+my $percent = "\n\nPercentage : $value\n\n";
+$currently = "$percent\n\nCPU ok.\n\n\n\n";
+
+# Determine if cpu utilization is too high, if so, turn red
+if ( $value > 80 ) {
+        $color = 'red';
+        $currently = "$percent\n\nCPU Utiliaztion is high.\n\n";
+                       }
+
+# Prepare line for Hobbit server in correct format
+
+$machine = "$server,amkor,com";
+
+$date = `date`;
+chomp($date);
+
+$line = "status $machine.$test $color $date $currently";
+
+system("/usr/local/hobbit/server/bin/bb hobbit_servername \"$line\"";
+</pre>
+
+<b>Omogući skript u Hobitu</b>
+ <br /> <br />
+Sada kada je skript spreman, konfiguriši Hobit klijent da ga koristi svakih 5 minuta. 
+Dodaj linije u <b> /etc/clientlaunch.cfg </b> u Hobit home direktorijumu.  
+
+<pre id="boxie">
+[400cpu.pl]
+ENVFILE $HOBBITCLIENTHOME/etc/hobbitclient.cfg
+CMD $HOBBITCLIENTHOME/ext/400cpu.pl
+LOGFILE $HOBBITCLIENTHOME/logs/400cpu.pl
+INTERVAL 5m
+</pre>
+
+Sada restartuj Hobit klijent, sačekaj  10 do  15 minuta da se podaci skupe, pa vidi Hobbit grafički izveštaj kao na slici. 
+  <br /> <br />
+<img src="hobit.jpg">
+ <br /> <br />
+<b>Zaključak </b>
+ <br /> <br />
+U ovok kratkom članku smo napravili korisni Hobit test i ugradili ga u Hobit grafički izveštaj. 
+Jednostavne varijavije ove tehnike se mogu koristiti za bilo šta što se može dobiti preko snmp-a. 
+
+
+<hr>
+Napomena prevodioca:<br /> 
+
+Ја sam 100% amater u prevođenju i veoma se dvoumim kada treba da prevedem neke reči karakteristične za oblast računara. <br />
+Biće mi drago ako ima onih koji su veštiji u prevođenju i voljni da razvijaju ovaj sajt.  
+        
+        <td>&nbsp;</td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Nazad na početnu stranu</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      </table>
+</div>
+</body>
+</html>

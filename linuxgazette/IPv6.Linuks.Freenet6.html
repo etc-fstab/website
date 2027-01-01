@@ -1,0 +1,293 @@
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<meta name="keywords" content="linux, gazette, srpski jezik">
+<title>Igranje sa IPv6-om na Linuksu i Freenet6</title>
+<link href="linjoe.css" rel="stylesheet" type="text/css" />
+</head>
+
+<body>
+<div align="center">
+<!-- HEADER: START -->
+  <table width="800" border="0" cellpadding="0" cellspacing="0">
+    <!--DWLayoutTable-->
+    <tr><td width="800" height="200" valign="top"><img src="_gfx/header-02.jpg" alt="Linux Gazette Prevodi" width="800" height="200" /></td>
+    </tr>
+  </table>
+<!-- HEADER: END -->
+</div>
+  <div align="center">
+    <table width="1000" border="0" cellpadding="0" cellspacing="0">
+      <!--DWLayoutTable-->
+      <tr>
+        <td width="10" height="10"></td>
+        <td width="250"></td>
+        <td width="730"></td>
+        <td width="10"></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Nazad na početnu stranu</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="458"></td>
+        <td colspan="2" valign="top" class="sadrzaj"><span class="author_title">Igranje sa IPv6-om na Linuksu i Freenet6</span> <br />
+	Od <a href="http://linuxgazette.net/authors/silva.html" target="_blank"> Anderson Silva </a>   <hr>        
+
+<p>
+Početkom meseca ICANN je objavila da je dala poslednji preostali blok IPv4 koji je bio pod njenom kontrolom. To znači da za oblasti bez slobodnih adresa, nije moguće imati novi uređaj koji je direktno povezan na Internet. 
+</p>
+<p>
+Zbog toga sam odlučio da naučim više o IPv6 i postavim Linuks server sa IPv6 adresom. Ovde neću pričati o osnovama IPv6 i razlikama sa IPv4. To možeš da čitaš na http://en.wikipedia.org/wiki/IPv6#Comparison_to_IPv4
+</p>
+<p>
+Takođe ja nisam ekspert za IPv6/umrežavanje. Deo ovog članka je zasnovan na http://www.mrball.net/tutorials/ipv6-go6.html is 2008-e. Morao sam da menjam neke stvari da bi radile u 2011. Pokazaću kako da nakačiš Linuks mašinu na Internet koristeći IPv6 i gogo klijent uzet sa www.Freenet6.net
+Takođe ću pokazati kako da postaviš lighttpd da opslužuje strave na IPv6 i nekoliko drugih IPv6 alata. 
+</p>
+<p>
+Prvo preduslovi:
+<ul>
+<li> Linux mašina sa root računom i pristupom Internetu. Ja imam CentOS 5.5, radi kao DNS i WWW server (lighttpd). </li>
+<li> freenet6.net račun: http://gogonet.gogo6.com/page/freenet6-registration</li>
+<li> freenet6 gogoCLIENT: http://gogo6.com/downloads/gogoc-1_2-RELEASE.tar.gz</li>
+</ul>
+</p>
+
+<h3> Budi siguran da ti je Linuks mašina spremna za IPv6: </h3>
+
+<p> Proveri ispravnost ipv6 kernel modula: </p>
+
+<div id="boxie">
+	$ /sbin/lsmod | grep ipv6 <br>
+	ipv6          222188 xxxxx <br>
+</div>
+
+<p>Proveri rezultat komande ifconfig: </p>
+
+<div id="boxie">
+	$ /sbin/ifconfig | grep inet6 <br>
+	inet6 addr: fe80::4240:6fff:fef7:334a/64 Scope:Link <br>
+</div>
+
+<p>
+Ako predhodni koraci nisu u redu, proveri /etc/modprobe.d/blacklist da ne blokira ipv6. Ako je ipv6 blokiran, onda komentiraj liniju pa učitaj modul:
+</p>
+
+
+<div id="boxie">
+	$ /sbin/modprobe ipv6 <br>
+</div>
+
+
+<h3> Instaliraj i podesi gogoCLIENT: </h3>
+
+<p> Uzmi program sa interneta: </p>
+
+<div id="boxie">
+	$ wget http://gogo6.com/downloads/gogoc-1_2-RELEASE.tar.gz
+</div>
+
+
+<p> Instaliraj “router advertisement daemon” za IPv6: </p>
+
+<div id="boxie">
+	$ yum install radvd
+</div>
+
+
+<p> Omogući IPv6 “forwarding kernel” parametar: </p>
+
+
+<div id="boxie">
+	$ echo “net.ipv6.conf.default.forwarding=1” >> /etc/sysctl.conf <br>
+	$ sysctl -p <br>
+
+</div>
+
+<p> Instaliraj neophodne programe za pravljenje finalnog paketa: </p>
+
+
+<div id="boxie">
+	$  yum install gcc gcc-c++ openssl-devel <br>
+	$ make <br>
+</div>
+
+<p> Untar, kompajliraj i instaliraj paket: </p>
+
+<div id="boxie">
+	$ tar -zxvf gogoc-1_2-RELEASE.tar.gz <br>
+	$ cd gogoc-1_2-RELEASE <br>
+	$ make target=linux install installdir=/usr/local/gogoc <br>
+</div>
+
+
+<p> Konfiguriši gogoc: </p>
+
+<div id="boxie">
+	$ cd /usr/local/gogoc <br>
+	$ mkdir etc logs <br>
+	$ mv bin/gogoc.conf* etc </br>
+</div>
+
+
+<p> Promeni gogoc.conf sa sledećim izmenama: </p>
+
+<div id="boxie">
+	userid=<enter the id you created with freenet6 </br>
+	passwd=<chosen password> </br>
+	server=broker.freenet6.net   </br>
+	auth_method=any </br>
+	host_type=router </br>
+	if_prefix=eth0 # or whatever device you are 	</br>
+	going to connect to the Internet with </br>
+	log_file=2 </br>
+	log_filename=/usr/local/gogoc/logs/gogoc.log </br>
+</div>
+
+<p> Podesi skript, original je ovde: https://github.com/afsilva/config-files/raw/master/gogoc </p>
+
+<div id="boxie">
+	$ cd /etc/init.d 	</br>
+	$ wget https://github.com/afsilva/config-files/raw/master/gogoc 	</br>
+	$ chmod 755 gogoc 	</br>
+	$ chkconfig --add gogoc 	</br>
+	$ chkconfig --list gogoc 	</br>
+</div>
+
+
+<p> Sada bi trebao da si u mogućnosti da se nakačiš na freenet6: </p>
+
+<div id="boxie">
+	$ service gogoc start <br>
+</div>
+
+<p> Testiraj vezu: </p>
+
+<div id="boxie">
+	$ ping6 -n ipv6.google.com 	</br>
+	PING ipv6.google.com(2001:4860:b007::67) 56 data bytes 	</br>
+	64 bytes from 2001:4860:b007::67: icmp_seq=0 ttl=53 time=274 ms 	</br>
+	64 bytes from 2001:4860:b007::67: icmp_seq=1 ttl=53 time=274 ms 	</br>
+</div>
+
+<p> Pronađi tvoju IPv6 adresu: </p>
+
+
+<div id="boxie">
+	$ /sbin/ifconfig | grep Global	<br>
+	inet6 addr: 2001:5c0:1400:b::9e55/128 Scope:Global	<br>
+</div>
+
+<p> Možeš takođe da koristiš http://www.whatismyipv6.net </p>
+
+
+<h3> Neke dodatne informacije: </h3>
+<p>
+Napomena 1: gogoc script koristi radvd; nemoj startovati samo radvd ili podešavati da se startuje tokom podizanja sistema. 
+</p>
+<p>
+Napomena 2: Prvi pokušaj da uspostavim vezu sa broker.freenet6.net je dugo trajao i veza nije uspostavljena. Prodao sam dva tri puta i konačno je radilo. 
+</p>
+<p>
+Napomena 3: Uvek imaj dnevnike (logove) na umu, pomoći će ti ako imaš bilo koji problem.
+</p>
+<p>
+Napomena 4: Ako imaš iptables pravila, ona su verovatno podešena za IPv4. Znači moraš da instaliraš, konfigurišeš I startuješ iptables-ipv6.
+</p>
+
+<h3> Omogućavanje IPv6 za lighttpd: </h3>
+
+<p> Dodaj sledeće linije u /etc/lighttpd konfiguraciju: </p>
+
+
+
+<div id="boxie">
+	$SERVER["socket"] == "[YOUR_IPv6_ADDRESS]:80"	<br>
+	{	<br>
+	  accesslog.filename = "/var/log/lighttpd/ipv6.access.log"	<br>
+	  server.document-root = "/var/www/html6/"	<br>
+	}	<br>
+</div>
+
+
+<p> Napomena: zameni YOUR_IPv6_ADDRESS sa stvarnom IPv6 koju si dobio od gogoc. </p>
+
+<p>
+Mora da napraviš /var/www/html6/ direktorijum (ili ako imaš neki drugi za tvoje root fajlove) i u njega stavi index.html. 
+</p>
+
+<p> Ponovo startuj lighttpd: </p>
+
+<div id="boxie">
+	$ service lighttpd restart
+</div>
+
+<p> I to je to. Testiraj sa komandne linije: </p>
+
+<div id="boxie">
+	$ links http6://YOUR_IPv6_ADDRESS/
+</div
+
+
+<p>
+Ili ako koristiš firefox, i imaš IPv6 provajdera, koristi sledeće (ne zaboravi zagrade):
+</p>
+
+<div id="boxie">
+	http://[YOUR_IPv6_ADDRESS]/
+</div>
+
+<p>
+Na kraju, ako hoćeš da imaš svoju IPv6 adresu u tvom  DNS serveru, dodaj sledeće u fajl zone domena:
+</p>
+
+<div id="boxie">
+	some_subdomain   IN  AAAA  YOUR_IPv6_ADDRESS
+</div>
+
+<p>
+Ne zaboravi da povećaš serijski broj fajla i ponovo startuj named proces. 
+</p>
+<p>
+Sada bi treba da si u mogućnosti da pristupiš tvom IPv6 veb server koristeći pretraživač internet sa adresom: http://some_subdomain.yourdomain.com
+</p>
+
+
+<hr>
+Napomena prevodioca:<br /> 
+
+Ја sam 100% amater u prevođenju i veoma se dvoumim kada treba da prevedem neke reči karakteristične za oblast računara. <br />
+Biće mi drago ako ima onih koji su veštiji u prevođenju i voljni da razvijaju ovaj sajt.  
+        
+        <td>&nbsp;</td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Nazad na početnu stranu</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      </table>
+</div>
+</body>
+</html>

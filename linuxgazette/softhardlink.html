@@ -1,0 +1,319 @@
+﻿<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<meta name="keywords" content="linux, gazette, srpski jezik">
+<title>Разлика између меког и тврдог линка</title>
+<link href="linjoe.css" rel="stylesheet" type="text/css" />
+</head>
+
+<body>
+<div align="center">
+<!-- HEADER: START -->
+  <table width="800" border="0" cellpadding="0" cellspacing="0">
+    <!--DWLayoutTable-->
+    <tr><td width="800" height="200" valign="top"><img src="_gfx/header-03.jpg" alt="Linux Gazette Prevodi" width="800" height="200" /></td>
+    </tr>
+  </table>
+<!-- HEADER: END -->
+</div>
+  <div align="center">
+    <table width="1000" border="0" cellpadding="0" cellspacing="0">
+      <!--DWLayoutTable-->
+      <tr>
+        <td width="10" height="10"></td>
+        <td width="250"></td>
+        <td width="730"></td>
+        <td width="10"></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Назад на почетну страну</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="458"></td>
+        <td colspan="2" valign="top" class="sadrzaj"><span class="author_title">Разлика између меког (soft) и тврдог (hard) линка</span> <br />
+	By <a href="http://linuxgazette.net/authors/pitcher.html" target="_blank"> By Lew Pitcher</a>   <hr>        
+
+
+Учествијем у око 30 њусгрупа и питања увек пристижу. Одговорио сам на нека од њих са одговором који је довољан да реши проблем. Ево једног одговора. <br /><br />
+
+<b>Питање</b>: Која је разлика између меког (soft) и тврдог (hard) линка. <br /> <br />
+
+<b>Одговор</b>:  <br /> <br />
+
+Јуникс фајлови имају 2 дела, податак и име фајла.  <br />
+ 
+Податак је повезан са нечим што се зове инод. Инод има мапу где је податак, овлашћење приступа, итд.  <br />
+
+<pre id="boxie">
+                               .---------------  податак
+                              /                  +---------+
+        Адреаса податка, овлашћење приступа
+        +------------   инод --------------+
+</pre>
+ 
+Име фајла садржи име и инод број.  <br /> <br />
+
+<pre id="boxie">
+                         .-------------- Адреаса податка, овлашћење приступа
+                        /                 +---------   инод  -------------+
+        Име фајла, инод број
+        +--------------------+
+</pre>
+
+Више фајлова може да има везу са једним инод бројем. Ови фајлови су `тврдо` повезани.  <br /> <br />
+
+<pre id="boxie">
+        ! име фајла, инод !
+        +--------------------+
+                        \
+                         --------------   Адреаса податка, овлашћење приступа
+                        /                 +---------   инод     -------------+
+        ! друго име фајла, инод !
+        +---------------------+
+</pre>
+
+Такође постоји специјалан фајл чији податак садржи стазу то другог фајла.  
+Оперативни систем види овај фајл као стазу, тако да усмерава писање и читање података до другог фајла.  <br />
+Овај специјални фајл је Меки линк.  
+
+<pre id="boxie">
+        ! име фајла, инод !
+        +--------------------+
+                        \
+                         .------- ! Адреаса податка, овлашћење приступа
+                                   +--------- инод    -------------+
+                                                      /
+                                                     /
+                                                    /
+    .----------------------------------------------'
+   ( 
+    '     !стаза до другог фајла! 
+          +---------податак-------------+
+                  /                      }
+    .~ ~ ~ ~ ~ ~ ~                       }-- (усмерен ..)
+   (                                     }
+    '   ! име фајла, инод !
+         +--------------------+
+                         \
+                          '------------! Адреаса податка, овлашћење приступа !
+                                         +---------инод -------------+
+                                                            /
+                                                           /
+     .----------------------------------------------------'
+    (
+         ! податак!! податак !
+          +------+  +------+ 
+</pre>  
+
+Постоји и специјални фајл, који се зове директоријум. Он садржи имена фајлова у директоријуму. 
+Замисли ово као групу имена фајлова.   <br /> <br />
+
+Када се директоријум креира, у почетку садржи имена фајлова два специјална фајла `.` и `..`
+Име фајла за `.` садржи инод  директоријум фајла где је податак креиран.  
+`.` је тврди линк до фајла текућег директоријума.  <br /> <br />
+
+Име фајла за `..` је попуњен са инодом директоријума који садржи фајл име текућег директоријума.
+`..` је тврди линк до фајла непосредног родитеља текућег директоријума.  <br /> <br />
+
+Команда 'ln' зна како да креира тврде и меке линкове. 
+Команда 'mkdir' зна како да креира директоријуме (оперативни систем води рачуна о тврдим линковима). <br /> <br />
+
+Постоје ограничења шта може бити тврди линк (оба линка морају бити у истом фајл систему, изворни фајл мора постојати, итд). <br /> <br />
+Ове ограничења не важе за меке линкове (изворни и цињни фајл могу бити на одвојеним фајл системима, изворни фајл не мора да постоји, итд) <br /> <br />
+
+Али меки линк има друга ограничења која нема тврди линк (додатни ИО неопходан за приступ фајлу, додатни простор који заузима меки линк фајл податак, итд). <br /> <br />
+
+Другим речима, компромис мора да се направи код оба линка. <br /> <br />
+
+Хајде да демонстрирамо неке од примера ... <br /> <br />
+
+<b>Команда `ln` у акцији</b> <br /> <br />
+
+Креирајмо фајл у празном директоријуму.
+<pre id="boxie">
+~/directory $ ls -lia 
+total 3
+  73477 drwxr-xr-x   2 lpitcher users        1024 Mar 11 20:16 .
+  91804 drwxr-xr-x  29 lpitcher users        2048 Mar 11 20:16 ..
+ 
+~/directory $ echo "This is a file" &gt;basic.file
+ 
+~/directory $ ls -lia 
+total 4
+  73477 drwxr-xr-x   2 lpitcher users        1024 Mar 11 20:17 .
+  91804 drwxr-xr-x  29 lpitcher users        2048 Mar 11 20:16 ..
+  73478 -rw-r--r--   1 lpitcher users          15 Mar 11 20:17 basic.file
+ 
+~/directory $ cat basic.file
+This is a file
+</pre> 
+Сада креирајмно тврди линк до фајла.
+<pre id="boxie">
+~/directory $ ln basic.file hardlink.file
+ 
+~/directory $ ls -lia 
+total 5
+  73477 drwxr-xr-x   2 lpitcher users        1024 Mar 11 20:20 .
+  91804 drwxr-xr-x  29 lpitcher users        2048 Mar 11 20:18 ..
+  73478 -rw-r--r--   2 lpitcher users          15 Mar 11 20:17 basic.file
+  73478 -rw-r--r--   2 lpitcher users          15 Mar 11 20:17 hardlink.file
+ 
+~/directory $ cat hardlink.file
+This is a file
+</pre>
+
+Видимо да: <br />
+<ul>
+<li>hardlink.file дели исти инод (73478) са фајлом basic.file</li>
+<li>hardlink.file дели исте податке са фајлом basic.file</li>
+</ul>
+
+Ако променимо овлашћење приступа на basic.file 
+<pre id="boxie">
+~/directory $ chmod a+w basic.file
+ 
+~/directory $ ls -lia 
+total 5
+  73477 drwxr-xr-x   2 lpitcher users        1024 Mar 11 20:20 .
+  91804 drwxr-xr-x  29 lpitcher users        2048 Mar 11 20:18 ..
+  73478 -rw-rw-rw-   2 lpitcher users          15 Mar 11 20:17 basic.file
+  73478 -rw-rw-rw-   2 lpitcher users          15 Mar 11 20:17 hardlink.file
+</pre>
+ 
+онда исто овлашћење приступа се промени на hardlink.file. <br />
+Два фајла (basic.file и hardlink.file) деле исти инод и податке али имају различито име.  <br /> <br />
+
+Хајде да креирамо меки линк до оригиналног фајла. 
+
+<pre id="boxie">
+~/directory $ ln -s basic.file softlink.file
+ 
+~/directory $ ls -lia 
+total 5
+  73477 drwxr-xr-x   2 lpitcher users        1024 Mar 11 20:24 .
+  91804 drwxr-xr-x  29 lpitcher users        2048 Mar 11 20:18 ..
+  73478 -rw-rw-rw-   2 lpitcher users          15 Mar 11 20:17 basic.file
+  73478 -rw-rw-rw-   2 lpitcher users          15 Mar 11 20:17 hardlink.file
+  73479 lrwxrwxrwx   1 lpitcher users          10 Mar 11 20:24 softlink.file --> basic.file
+ 
+~/directory $ cat softlink.file
+This is a file
+</pre>
+
+Овде видимо да иако softlink.file приступа истим подацима као basic.file и hardlink.file, он не дели исти инод (73479 у односу на 73478) и нема иста овлашћења приступа. <br />
+Има ново овлашћење приступа: 'l' (меки линк) знак. <br /> <br />
+
+Ако обришемо basic.file:
+
+<pre id="boxie">
+~/directory $ rm basic.file
+ 
+~/directory $ ls -lia 
+total 4
+  73477 drwxr-xr-x   2 lpitcher users        1024 Mar 11 20:27 .
+  91804 drwxr-xr-x  29 lpitcher users        2048 Mar 11 20:18 ..
+  73478 -rw-rw-rw-   1 lpitcher users          15 Mar 11 20:17 hardlink.file
+  73479 lrwxrwxrwx   1 lpitcher users          10 Mar 11 20:24 softlink.file ->basic.file
+</pre>
+ 
+онда не можемо више приступити повезаним подацима преко меког линка.
+
+<pre id="boxie">
+~/directory $ cat softlink.file
+cat: softlink.file: No such file or directory
+</pre>
+ 
+Али још увек имамао присту оригиналним подацима преко тврдог линка.
+
+<pre id="boxie">
+~/directory $ cat hardlink.file
+This is a file
+</pre>
+
+Приметићеш да када обришемо оригинални фајл, тврди линк није обрисан. 
+Ако би смо обрисали меки линк, оригинални фајл не би нестао.
+ <br /> <br />
+<b>Додане информације у вези тврдих линкова</b> <br />
+ <br /> 
+Када обришеш фајл, део који садржи податке није обрисан док сви делови који садрже име фајла нису обрисани. 
+Постоји бројач у иноду, који показује колико имена фајлова води то фајла. Бројач се смањује за један сваки пут када се обрише неки од имена фајлова. 
+Када бројач постане нула, инод и подаци се бришу. <br /> <br />
+
+Бројач такође показује колико пута је фајл био отворен и не затворен (другим речима, колико показивача је још увек активно).
+Овде има `рачвања` које није очигледно на први поглед: 
+обриши фајл тако да нема имена фајла који води до инода, али пошто је фајл још увек отворен, простор који заузимају подаци није ослобођен. <br /> <br />
+
+Да ли ти се ово некад десило:  <br />
+приметио си да /var/log/messages (или нека друга врста `syslog` фајла) превише расте и ти радиш следеће
+<pre id="boxie">
+rm /var/log/messages
+touch /var/log/messages
+</pre>
+
+да повратиш простор на диску, али се он не појављује. 
+Ово је зато што, иако си обрисао име фајла, постоји процес који држи део са подацима још увек отворен (syslogd), 
+и оперативни систем неће ослободити простор док процес не затвори део са подацима.  <br /> <br />
+
+Да би у потпуноси ослободио простор, уради следеће
+<pre id="boxie">
+kill -SIGHUP `cat /var/run/syslogd.pid`
+</pre>
+
+да би syslogd затворио и поново отворио фајл.  <br /> <br />
+
+Можеш да користиш ово као додатак програмима: да ли си се некада питао како да сакријеш привремени фајл?  <br />
+па, уради следеће <br />
+
+<pre id="boxie">
+{
+  FILE *fp;
+
+  fp = fopen("some.hidden.file","w");
+  unlink("some.hidden.file"); /* deletes the filename part */
+ 
+  /* some.hidden.file no longer has a filename and is truely hidden */
+  fprintf(fp,"This data won't be found\n"); /* access the data part */
+  /*etc*/
+  fclose(fp); /* finally release the data part */
+}
+</pre> 
+
+<hr>
+Напомена преводиоца:<br /> 
+
+Ја сам 100% аматер у превођењу и веома се двоумим када треба да преведем неке речи карактеристичне за област рачунара. <br />
+Биће ми драго ако има оних који су вештији у превођењу и вољни да развијају овај сајт. 
+        
+        <td>&nbsp;</td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Назад на почетну страну</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      </table>
+</div>
+</body>
+</html>

@@ -1,0 +1,377 @@
+﻿<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<meta name="keywords" content="linux, gazette, srpski jezik">
+<title>  Sastavljanje Linuks jezgra (kernela)   </title>
+<link href="linjoe.css" rel="stylesheet" type="text/css" />
+</head>
+
+<body>
+<div align="center">
+<!-- HEADER: START -->
+  <table width="800" border="0" cellpadding="0" cellspacing="0">
+    <!--DWLayoutTable-->
+    <tr><td width="800" height="200" valign="top"><img src="_gfx/header-07.jpg" alt="Linux Gazette Prevodi" width="800" height="200" /></td>
+    </tr>
+  </table>
+<!-- HEADER: END -->
+</div>
+  <div align="center">
+    <table width="1000" border="0" cellpadding="0" cellspacing="0">
+      <!--DWLayoutTable-->
+      <tr>
+        <td width="10" height="10"></td>
+        <td width="250"></td>
+        <td width="730"></td>
+        <td width="10"></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Nazad na početnu stranu</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="458"></td>
+        <td colspan="2" valign="top" class="sadrzaj"><span class="author_title"> Sastavljanje Linuks jezgra (kernela)  </span> <br />
+	By <a href="http://linuxgazette.net/authors/krishnakumar.html" target="_blank"> R. Krishnakumar </a>  <hr>        
+
+
+
+Ovaj članak je za one koji su novi u svetu igranja sa Linuksom i hoće da sastave Linuks jezgro iz izvornih fajlove. 
+Objašnjeni su razni postupci od nabavke izvornih fajlova do startovanja novog imiga jezgra. 
+Takođe su data uputstva za čišćenje izvornog koda, sastavljanje jezgra sa previše dodatnih informacija, itd. 
+
+<br><br>
+
+<b>
+1. Preuzimanje izvornog koda jezgra 
+</b>
+
+<br><br>
+
+Da bi smo sastavili novo jezgro Linuksa, prvo treba da preuzmemo izvorni kod. Možemo ga naći na www.kernel.org.
+Sajt sadrži sve verzije izvornih kodova.
+Na primer, recimo da hoćemo da sastavimo verziju 2.6.9 Linuksovog jezgra. 
+Znači treba da preuzmemo 2.6.9 izvorni kod sa http://www.kernel.org/pub/linux/kernel/v2.6/linux-2.6.9.tar.bz2
+
+<br><br>
+ 
+Bolje je preuzeti bzip-ovanu verziju, jer je bolje sabijena nego gzip-ovan kolega, tako da je preuzimanje brže. 
+Možeš koristitu komandu wget sa komandne linije
+
+<br><br>
+<div id="boxie">
+	wget http://www.kernel.org/pub/linux/kernel/v2.6/linux-2.6.9.tar.bz2
+</div>
+<br>
+
+Pošto si preuzeo izvor jezgra, traba da ga "bunzip" i "untar". Uradi
+
+<br><br>
+<div id="boxie">
+	tar xvjf linux-2.6.9.tar.bz2
+</div>
+<br>
+
+Opcija "x" je za "untar", "v" je za dobijanje više informacija na ekranu, "j" je za to da "bunzip" ide pre "untar" i "f" je za označavanje fajla.  
+<br><br>
+
+
+Fajl će biti otpakovan u direktorijum linux-2.6.9. Idi tamo sa komandon "cd" (znači "change directory" ili promeni direktorijum).
+
+<br><br>
+
+<b>
+2. Konfiguracija jezgra 
+</b>
+<br><br>
+
+Pre sastavljanja, jezgro treba da se konfiguriše. Tokom konfiguracije, mi ćemo izabrati delove koji nam trebaju. 
+Recimo da koristimo ext3 fajl sistem. Znači treba da izaberemo podršku za ext3 tokom konfiguracije. 
+Obično koristimo komandu koja nas vodi na ekran za konfiguraciju. 
+
+<br><br>
+<div id="boxie">
+	make menuconfig
+</div>
+<br>
+
+Postoje i druge opcije kao 'make xconfig' and 'make config'. Prva počinje konfiguraciju u grafičkom modu, a druga u tekstualnom. 
+Znači kada izaberemo delove jezgra koji nam trebaju, onda izlazimo iz konfiguracionog ekrana. Ne zaboravi da pre izlaska sačuvaš izabranu konfiguraciju.  
+<br><br>
+
+Posle opisane konfiguracije jezra, možemo naći fajl .config u prvom gornjem direktorijumu izvornih fajlova. 
+<br><br>
+Ovo je konfiguracioni fajl. Sadrži razne opcije i njihove statuse (bez obzira da li su izabrane ili ne). 
+Na primer, ako izaberemo PCI podršku u našem jezgru, onda imamo liniju:
+
+<br><br>
+<div id="boxie">
+	CONFIG_PCI=y
+</div>
+<br>
+
+u .config fajlu. Slično ovome, opcije koje nisu izabrane imaće informaciju da nisu potrebne. Ako nismo izabrali podršku za XFS fajl sistem, onda imamo liniju 
+
+<br><br>
+<div id="boxie">
+	# CONFIG_XFS_FS is not set
+</div>
+<br>
+
+
+Odlična karakteristika jezgra 2.6 je da ako koristimo "make menuconfig" (ili xconfig ili config) po prvi put, onda nam ekran pokazuje trenutnu konfiguraciju jezgra. 
+U mom slučaju, ja imam Fedora Core 1 sistem. Moje jezgro je '2.4.22-1.2115.nptl'. 
+Tako da kada je pokrenem 'make menuconfig' po prvi put, ekran za konfiguraciju sadrži opcije iz '/boot/config-2.4.22-1.2115.nptl'.
+<br><br>
+
+<b>
+3. Praviti zavisne programe (zavisnike)
+</b>
+<br><br>
+
+Ovo je neophodno u jezgrima pre verzije 2.6 (ja ovde govorim samo o stabilnim serijama jezgra).
+Na primer, ako koristimo jezgro verzije 2.4, onda posebno i izričito moramo praviti zavisnike. Moramo koristiti komandu:
+
+<br><br>
+<div id="boxie">
+	make dep
+</div>
+<br>
+
+Ovo će napraviti zavisnike. Ovaj korak se može preskočiti u jezgru 2.6. Finalno pravljenje imidža jezgra 2.6 automatski kreira zavisnike.  
+<br><br>
+
+<b>
+4. Pravljenje finalnog imidža 
+</b>
+<br><br>
+
+Možemo napraviti razne tipove imidža jezgra. Možemo praviti prost imidž, ili sažetu/kompresovanu verziju, obično izbor pada na sažetu verziju ili 'bzImage'. 
+bzImage imidž se pravi sa komandom 
+
+<br><br>
+<div id="boxie">
+	make bzImage
+</div>
+<br>
+
+U verziji 2.6, ovaj korak će takođe napraviti zavisnike pre pravljenja bzImage imidža.
+<br><br>
+Kada je sastavljenje zavrženo, možemo naći imidž jezgra u arch/i386/boot/bzImage (važi za procesor tipa 386 - Pentium, AMD, itd).
+<br><br>
+
+<b>
+5. Sastavljanje i instaliranje modula 
+</b>
+<br><br>
+
+Ako smo u delu konfiguracije izabrali neke delove da budu moduli jezgra, onda ih moramo sastaviti. To se radi sa komandon:
+
+<br><br>
+<div id="boxie">
+	make modules 
+</div>
+<br>
+
+Ova komanda sabira komponente (koje su izabrane za sabiranje modula) u module. 
+U verziji 2.4 rezultat su .o fajlovi. Ali u verziji 2.6, fajl je .ko modul. 
+Na primer, ako smo izabrali mrežne drajvere za Realtek kartu da budu sabrani kao moduli, onda posle komande 'make modules' u 
+direktorijumu 'driver/net/' nalazimo fajl 8139too.o ako je verzija Linuks jezgra 2.4 ili 8139too.ko ako je verzija 2.6.
+
+Posle sabiranja modula, vreme je za njihovu instalaciju sa komandom (kao korisnik root):
+
+<br><br>
+<div id="boxie">
+	make modules_install
+</div>
+<br>
+
+Ovo će instalirati module i ostale neophodne fajlove u /lib/modules/2.6.9 direktorijum.
+<br><br>
+
+<b>
+6. Početno startovanje (boot) iz novog jezgra 
+</b>
+<br><br>
+
+Pošto smo završili sa instalacijom modula, idemo na automatsku instalaciju jezgra sa komandom 
+
+<br><br>
+<div id="boxie">
+	make install
+</div>
+<br>
+
+Ovo će nadograditi imidž jezgra u /boot području, nadograditi konfiguracioni fajl za učitavanje početnog startovanja (lilo.conf ili grub.conf) 
+i onda uraditi neophodne korake da bi novo jezgro moglo da se startuje. 
+<br><br>
+Posle ovoga treba restartovati mašinu. Pri novom startovanju, start meni će nas dati opciju da izaberemo novo sabrano jezgro. 
+Izaberemo tu opciju i to je to. Nađemo se u jezgru koje smo sami sabrali. 
+<br><br>
+
+<b>
+7. Ručna instalacija jezgra 
+</b>
+<br><br>
+
+U slučaju da 'make install' ne radi ili automatska instalacija ne radi iz nekog drugog razloga, onda treba da probamo ručnu instalaciju. 
+Na primer, ako koristimo "grub", onda treba da kopiramo bzImage u particiju za početno startovanje i zatim podesimo '/etc/grub.conf' tako da je fajl svestan prisustva novog imidža.
+
+Ako koristimo "lilo", onda treba da kopiramo bzImage u lokaciju iz koje se startuje, pa zatim podesimo lilo.conf fajl i pokrenemo komandu "lilo", što 
+će potvrditi da kada sledeći put pokrenemo mašinu, dobijamo novi imidž kao opciju za startovanje. 
+
+Sledi komanda koju pokrećemo kao root u slučaju da koristimo lilo učitivač:
+
+<br><br>
+<div id="boxie">
+ cp -a arch/i386/boot/bzImage /boot/bzImage-2.6.9 
+</div>
+<br>
+
+Posle ovoga dodajemo sledeće linije u /etc/lilo.conf
+
+<br><br>
+<pre id="boxie">
+image=/boot/bzImage-2.6.9
+        label=2.6.9-kernel
+        root=your_root_disk
+</pre>
+
+I posle ovoga pokrećemo komandu 
+
+<br><br>
+<div id="boxie">
+	lilo -v 
+</div>
+<br>
+
+Posle ovoga restartujemo mašinu. Lilo će nas pitati za opciju startovanja, mi biramo '2.6.9-kernel' i startujemo se u novom jezgru. 
+<br><br>
+
+<b>
+8. Sabiranje sa dosta dodatnih informacija 
+</b>
+<br><br>
+
+Sabiranje jezgra je vrlo tiho. Tokom sabiranja jezgra, nema mnogo informacija na ekranu. 
+
+<br><br>
+<pre id="boxie">
+#make bzImage
+  CHK     include/linux/version.h
+  UPD     include/linux/version.h
+  SPLIT   include/linux/autoconf.h -> include/config/*
+  CC      scripts/mod/empty.o
+  HOSTCC  scripts/mod/mk_elfconfig
+  MKELF   scripts/mod/elfconfig.h
+  HOSTCC  scripts/mod/file2alias.o
+  HOSTCC  scripts/mod/modpost.o
+  HOSTCC  scripts/mod/sumversion.o
+  ....
+  ....  
+</pre>
+
+Ako nas zanimaju komande korišćenje tokom sabiranja, onda treba da koristimo opciju sabiranja koja daje dodatne informacija. Opcija je:
+
+<br><br>
+<div id="boxie">
+	make bzImage V=1
+</div>
+<br>
+
+Ovo pokazuje komande koje se izvršavaju tokom sabiranja. Evo isečka sabiranja:
+
+<br><br>
+<pre id="boxie">
+< ..odsečak..>
+make -f scripts/Makefile.build obj=init
+  gcc -Wp,-MD,init/.main.o.d -nostdinc -iwithprefix include -D__KERNEL__ -Iinclude  -Wall 
+  -Wstrict-prototypes -Wno-trigraphs -fno-strict-aliasing -fno-common -pipe -msoft-float 
+  -mpreferred-stack-boundary=2  -march=i686 -Iinclude/asm-i386/mach-default -O2 
+  -fomit-frame-pointer     -DKBUILD_BASENAME=main -DKBUILD_MODNAME=main -c -o init/main.o 
+  init/main.c
+  CHK     include/linux/compile.h
+  UPD     include/linux/compile.h
+  gcc -Wp,-MD,init/.version.o.d -nostdinc -iwithprefix include -D__KERNEL__ -Iinclude  -Wall
+  -Wstrict-prototypes -Wno-trigraphs -fno-strict-aliasing -fno-common -pipe -msoft-float
+  -mpreferred-stack-boundary=2  -march=i686 -Iinclude/asm-i386/mach-default -O2 
+  -fomit-frame-pointer     -DKBUILD_BASENAME=version -DKBUILD_MODNAME=version -c -o 
+  init/version.o init/version.c
+< ..odsečak..>
+</pre>
+
+<b>
+9. Čišćenje izvora fajlova jezgra 
+</b>
+<br><br>
+
+Ponekad kada završimo sabiranja jezgra iz izvornih fajlova, mi hoćemo da očistimo fajlove objekata i druge privremene fajlove. 
+Za to koristimo komandu:
+
+<br><br>
+<div id="boxie">
+	make clean
+</div>
+<br>
+
+Ovo uklanja privremene fajlove ali čuva konfiguracione. 
+Ako hoćemo potpuno čišćenje, na primer da povratimo izvorne fajlove na stanje pre sabiranja, onda koristimo komandu 
+
+<br><br>
+<div id="boxie">
+	make mrproper
+</div>
+<br>
+
+Ova komanda bukvalno briše sve privremene, konfiguracione i razne fajlove koji su sačuvani kao kopije. 
+Znači posle ove komande, izvorni fajlovi su isto kao što su bili posle preuzimanja sa sajta. 
+<br><br>
+
+<b>
+10. Zaključak 
+</b>
+<br><br>
+
+Videli smo kako da preuzmemo izvorne fajlove za Linuks jezgro, kako da if konfigurišemo, kako da saberemo imidž jezgra i module, 
+kako da prvi put startujemo novo jezgro, i kako da podesimo sabiranje sa mnogo više informacija. 
+Takođe smo videli kako da očistimo privremene i konfiguracione fajlove nastale tokom sabiranja. 
+Sledeći korak za one koji hoće više, je izmena izvornih fajlova i eksperimentisanje sa njima. 
+
+<hr>
+Napomena prevodioca:<br /> 
+
+Ја sam 100% amater u prevođenju i veoma se dvoumim kada treba da prevedem neke reči karakteristične za oblast računara. <br />
+Biće mi drago ako ima onih koji su veštiji u prevođenju i voljni da razvijaju ovaj sajt.  
+        
+        <td>&nbsp;</td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Nazad na početnu stranu</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      </table>
+</div>
+</body>
+</html>

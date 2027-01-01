@@ -1,0 +1,144 @@
+﻿<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<meta name="keywords" content="linux, gazette, srpski jezik">
+<title> Sendmail-a na RedHat 6.2 </title>
+<link href="linjoe.css" rel="stylesheet" type="text/css" />
+</head>
+
+<body>
+<div align="center">
+<!-- HEADER: START -->
+  <table width="800" border="0" cellpadding="0" cellspacing="0">
+    <!--DWLayoutTable-->
+    <tr><td width="800" height="200" valign="top"><img src="_gfx/header-06.jpg" alt="Linux Gazette Prevodi" width="800" height="200" /></td>
+    </tr>
+  </table>
+<!-- HEADER: END -->
+</div>
+  <div align="center">
+    <table width="1000" border="0" cellpadding="0" cellspacing="0">
+      <!--DWLayoutTable-->
+      <tr>
+        <td width="10" height="10"></td>
+        <td width="250"></td>
+        <td width="730"></td>
+        <td width="10"></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Nazad na početnu stranu</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="458"></td>
+        <td colspan="2" valign="top" class="sadrzaj"><span class="author_title">  Sendmail-a na RedHat 6.2 </span> <br />
+	By <a href="http://linuxgazette.net/authors/okopnik.html" target="_blank"> Ben Okopnik</a>   <hr>        
+
+
+Obrati pažnju, ovo možda nije najbolji način da se konfiguriše Sendmail i siguran sam nije jedini. 
+Dovoljan je za mene i ako si u istoj situaciji (kučni računar, prekidajuća Net konekcija), verovatno je dovoljan i za tebe, ali ne dajem garanciju.<br /><br />
+
+Ovog vikenda sam instalirao RedHat 6.2 na bratovom računaru. Ja sam Debian korisnik ali on ima RedHat CD i ja sam hteo da ga isprobam.
+Instalacija je bila neuspešna nekoliko puta zbog korumpiranog fajla na CD koji nije obavezan pa sam ga izostavio. Mašina je bila spreman za nekoliko sati. <br /><br />
+
+Prvi problem je da ISP, AT&T koristi CHAP autorizaciju, pa sam mora da uradim sledeće.<br />
+Advanced /account properties/ - let PPP do all authentication – u fajl /etc/ppp/chap-secrets stavi lozinku sa navodnicima. <br /><br />
+
+Neznanac je rekao:<br />
+<i>Ko nikada nije konfigurisao sendmail.cf, nema hrabrosti. Ko je to uradio više puta, nema mozga.</i>
+<br /><br />
+
+Ima mnogo članaka na netu gde svi podrazumevaju da treba da instaliraš MTA sa 50000 korisnika, što nije tačno. 
+ovaj članak govori o prostoj konfiguraciji koja radi.<br /><br />
+Pazi, treba da budeš root za ovu konfiguraciju. <br /><br />
+
+1. Instaliraj sendmail-cf paket. Nalazi se na CD-u i nije deo početne instalacije. 
+<br /><br />
+2. U /etc/mail direktorijumu, kreiraj 2 fajla, <i>genericsdomain</i> i <i>genericstable</i>. U <i> /etc/mail/Makefile </i> dodaj <i>genericsdomain.db</i> i <i>genericstable.db</i> na liniju all:
+<br /><br />
+3. Stavi FQDN u fajl <i>genericsdomain</i> (nadji FQDN sa <i>hostname -f</i>). Umesto FQDN možeš staviti <i>localhost</i>. 
+<br /><br />
+4. Stavi email alternativna imena – alias u fajl <i>genericstable</i>, format je <i>localni-acount	alias@mail-domain</i>
+<br /><br />
+
+Primer:<br />
+<div id="boxie">
+joe	big_time@yahoo.com<br />
+zelda	gorgeous@cheerful.com<br />
+</div>
+<br />
+5. Koristi <b>make</b> u /etc/mail. Ovo će napraviti .db verziju tvojih fajlova. <br />
+<br />
+Sada idemo na teži, zastrašujući deo. <br />
+<br />
+
+6. Dodaj sledeće linije u fajl /etc/sendmail.mc – budi uredan i stavi ih na kraj FEATURE sekcije. <br /><br />
+
+<div id="boxie">
+FEATURE(masquerade_envelope) <br />
+FEATURE(genericstable, `hash -o /etc/mail/genericstable') <br />
+GENERICS_DOMAIN_FILE(`/etc/mail/genericsdomain') <br />
+</div>
+<br />
+Ovo kazuje Sendmail da koristi nove fajlove i da promeni koverat (From polje)<br /><br />
+
+7. Prevedi novi sendmail.mc fajl u format koji sendmail može da čita a to je sendmail.cf<br /><br />
+
+Komanda je<br />
+<div id="boxie">
+m4 /etc/sendmail.mc >  /etc/sendmail.cf
+</div>
+<br />
+8. Restart sendmail i on će ponovo učitati sendmail.cf fajl. <br /><br />
+
+Komanda je
+<br />
+
+<div id="boxie">
+killall -HUP sendmail
+</div>
+
+Ili<br />
+
+<div id="boxie">
+killall -HUP <sendmailPID>
+</div>
+
+<hr>
+Napomena prevodioca:<br /> 
+
+Ја sam 100% amater u prevođenju i veoma se dvoumim kada treba da prevedem neke reči karakteristične za oblast računara. <br />
+Biće mi drago ako ima onih koji su veštiji u prevođenju i voljni da razvijaju ovaj sajt.  
+        
+        <td>&nbsp;</td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Nazad na početnu stranu</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      </table>
+</div>
+</body>
+</html>

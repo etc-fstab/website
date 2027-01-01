@@ -1,0 +1,215 @@
+﻿<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<meta name="keywords" content="linux, gazette, srpski jezik">
+<title>  Funkcije Linux RAID-a  </title>
+<link href="linjoe.css" rel="stylesheet" type="text/css" />
+</head>
+
+<body>
+<div align="center">
+<!-- HEADER: START -->
+  <table width="800" border="0" cellpadding="0" cellspacing="0">
+    <!--DWLayoutTable-->
+    <tr><td width="800" height="200" valign="top"><img src="_gfx/header-13.jpg" alt="Linux Gazette Prevodi" width="800" height="200" /></td>
+    </tr>
+  </table>
+<!-- HEADER: END -->
+</div>
+  <div align="center">
+    <table width="1000" border="0" cellpadding="0" cellspacing="0">
+      <!--DWLayoutTable-->
+      <tr>
+        <td width="10" height="10"></td>
+        <td width="250"></td>
+        <td width="730"></td>
+        <td width="10"></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Nazad na početnu stranu</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="458"></td>
+        <td colspan="2" valign="top" class="sadrzaj"><span class="author_title"> Funkcije Linux RAID-a </span> <br />
+	By Jay Painter   <hr>        
+
+
+Izraz RAID (Redundant Array of Inexpensive Disks, u prevodu Obimna Grupa Jeftinih Diskova) se koristi da se opiše zajednička grupa funkcija sa kojima se manipuliše diskovima. 
+Najosnovnije funkcije koje RAID daje su pravljenje "ogledala" kopije [mirroring], dodavanje [appending] i provlačenje [stripping]. <br />
+
+Opis funkcija sledi:
+<br /><br />
+
+1. Pravljenje "ogledala" kopije (RAID-1): dve diskove particije zajedno prave jednu particiju, čija je veličina jednaka manjoj particiji. 
+   Svaka particija sadrži iste informacije, tako da ako jedan disk otkaže, drugi preuzima kontrolu i podaci nisu izgubljeni. 
+<br /><br />
+
+2. Dodavanje - linearno: Dve disk particije se koriste kao jedna, tako da je veličina njihov zbir. Ovde se jedna particija dodaje na kraj druge. 
+<br /><br />
+
+3. Provlačenje (RAID-0): Dve disk particije se koriste kao jedna, tako da je veličina njihov zbir. 
+   Ovde rezultujuća particija se menja između dve koje je čine. Ova kombinacije je brža što se tiče podataka, jer se diskovima pristupa paralelno. 
+<br /><br />
+
+
+RAID funkcija može biti primenjena kroz softver ili hardver. 
+<br /><br />
+
+Hardverski RAID je već ugrađen u sistem, cene su $25K-$50. Konfigurisan hardverski RAID se prikači na normalan SCSI port i ponaša se kao običan SCSI disk.  
+<br /><br />
+
+Softverski RAID nije flksibilan ili brz kao hardverski, ali je mnogo jeftiniji.
+<br /><br />
+
+Standardni Linuks kernel podržava 2) i 3) znači linearni i provlačenje RAID (oba su u literaturi označeni kao RAID-0). 
+Ogledalo (RAID-1) je poseban dodatak (što bi Englezi rekli, peč).
+Podrška za RAID mora biti kompajlirana (sabrana) u kernel i označena je kao <i> Multiple Devices Driver Support </i>. 
+Sledi nekoliko linija iz Linux 2.0.27 RAID kernel konfiguracije. 
+<br /><br />
+
+<pre id="boxie">
+Multiple devices driver support (CONFIG_BLK_DEV_MD) [Y/n/?] Y
+   Linear (append) mode (CONFIG_MD_LINEAR) [Y/m/n/?] Y
+   RAID-0 (striping) mode (CONFIG_MD_STRIPED) [Y/m/n/?] Y
+</pre>
+
+Posle ponovnog startovanja novog kernela, biće nekih dodataka u <i> mdstat </i> u direktorijumu /proc. Fajl sadrži: 
+<br />
+
+<pre id="boxie">
+Personalities : [1 linear] [2 raid0]
+read_ahead not set
+md0 : inactive
+md1 : inactive
+md2 : inactive
+md3 : inactive
+</pre>
+
+md[0-3] su 4 pre-određena meta-disk uređaja, koje je napravio Linux kernel. 
+Broj meta-disk uređaja se može menjati, ali je podrazumevani njihov broj 4. 
+Meta-diskovi su delovi RAID diskova. Pošto se konfigurišu i startuju, oni se mogu formatirati i montirati kao i svi ostali diskovi.
+<br /><br />
+
+Nekoliko softverskih alata je potrebno za konfiguraciju/administraciju RAID-a. 
+To su 'md' alati: mdadd, mdrun, mdstop, i mdop. Mogu se naći na: sweet-smoke.ufr-info-p7.ibp.fr /pub/Linux. 
+<br /><br />
+
+Prvi korak u pravljenju RAID diska je da izabereš 2 particije na odvojenim diskovima. 
+U ovom primeru, koriste se dve SCSI disk particije /dev/sdb1 i /dev/sdc1 koje kreiraju Linearni meta-disk /dev/md0 koji će biti montiran kao /morespace. 
+<br /><br />
+
+Fajl /etc/mdtab se obično koristi da se definiše konfiguracija meta-diskova. Format fajla je: 
+<br /><br />
+
+<div id="boxie">
+meta-device     RAID Mode     Disk Partition 1     Disk Partition 1
+</div>
+
+<br />
+
+Sledi primer mdtab fajla: 
+<br /><br />
+
+<div id="boxie">
+/dev/md0        linear        /dev/sdb1            /dev/sdc1
+</div>
+
+<br />
+
+Obrati pažnju da je redosled SCSI particija važan. Ako se redosled poremeti, podaci će biti izgubljeni i meta-disk mora da se ponovo formatira. 
+<br /><br />
+
+Program <b> mdadd </b> se koristi da se ova meta-disk konfiguracija ugradi u kernel, i program <b> mdrun </b> se koristi da pokrene/startuje meta uređaj.
+<br /><br />
+
+<div id="boxie">
+mdadd -a <br />
+mdrun -a
+</div>
+
+<br />
+
+/proc fajl mdstat sada pokazuje: 
+<br /><br />
+
+<pre id="boxie">
+Personalities : [1 linear] [2 raid0]
+read_ahead 120 sectors
+md0 : active linear sdb1 sdc1 2938880 blocks 4k rounding
+md1 : inactive
+md2 : inactive
+md3 : inactive
+</pre>
+
+Meta-disk je sada spreman za formatisanje: 
+
+<br /><br />
+
+<div id="boxie">
+mke2fs /dev/md0
+</div>
+
+<br />
+
+I spreman je za montiranje: 
+
+<br /><br />
+
+<div id="boxie">
+mount /dev/md0 /morespace
+</div>
+
+<br />
+
+Meta-disk je sada spreman za upotrebu. 
+Ostaje samo jedan detalj: dodaj linije za montiranje u fajl /etc/fstab.
+Komande <b> mdadd -a </b> i <b> mdrun -a </b> moraju prvo biti upotrebljene, pa tek onda /dev/md0 može biti montiran. 
+Najbolje je staviti ove komande u rc.boot fajl, pre nego što je root fajl sistem ponovo montiran čitanje-pisanje.  
+
+
+<br /><br />
+
+Copyright 1997, Jay Painter  <br />
+Published in Issue 17 of the Linux Gazette, May 1997 <br />
+<br />
+Strana na Engleskom jeziku je <a href="http://linuxgazette.net/issue17/raid.html" target="_blank"> ovde </a>
+
+<hr>
+Napomena prevodioca:<br /> 
+
+Ја sam 100% amater u prevođenju i veoma se dvoumim kada treba da prevedem neke reči karakteristične za oblast računara. <br />
+Biće mi drago ako ima onih koji su veštiji u prevođenju i voljni da razvijaju ovaj sajt.  
+        
+        <td>&nbsp;</td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Nazad na početnu stranu</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      </table>
+</div>
+</body>
+</html>

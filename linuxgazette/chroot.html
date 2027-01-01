@@ -1,0 +1,206 @@
+﻿<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<meta name="keywords" content="linux, gazette, srpski jezik">
+<title>Igranje sa Chroot</title>
+<link href="linjoe.css" rel="stylesheet" type="text/css" />
+</head>
+
+<body>
+<div align="center">
+<!-- HEADER: START -->
+  <table width="800" border="0" cellpadding="0" cellspacing="0">
+    <!--DWLayoutTable-->
+    <tr><td width="800" height="200" valign="top"><img src="_gfx/header-02.jpg" alt="Linux Gazette Prevodi" width="800" height="200" /></td>
+    </tr>
+  </table>
+<!-- HEADER: END -->
+</div>
+  <div align="center">
+    <table width="1000" border="0" cellpadding="0" cellspacing="0">
+      <!--DWLayoutTable-->
+      <tr>
+        <td width="10" height="10"></td>
+        <td width="250"></td>
+        <td width="730"></td>
+        <td width="10"></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Nazad na početnu stranu</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="458"></td>
+        <td colspan="2" valign="top" class="sadrzaj"><span class="author_title">Igranje sa Chroot</span> <br />
+	By <a href="http://linuxgazette.net/authors/laycock.html" target="_blank"> Oscar Laycock </a>   <hr>        
+
+Trebalo mi je vremena da shvatim šta chroot radi. <br /> <br />
+
+Evo primera. <br /> <br />
+
+Prvo koristim ldd da nadjem zajedničke biblioteke neophodne za moj 'bash'. <br /> <br />
+<div id="boxie">
+libtermcap.so.2 => /lib/libtermcap.so.2 <br />
+    libdl.so.2 => /lib/libdl.so.2 <br />
+    libc.so.6 => /lib/libc.so.6 <br />
+    /lib/ld-linux.so.2 => /lib/ld-linux.so.2 <br />
+</div>
+<br>
+Onda kreiram direktorijum i kopiram fajlove.  <br /> <br />
+<div id="boxie">
+    myroot/bin: <br />
+        ls bash <br />
+    myroot/lib: <br />
+        ld-linux.so.2 libc.so.6 libtermcap.so.2 libdl.so.2 <br />
+</div>
+<br>
+i onda: <br /> <br />
+<div id="boxie">
+    chroot myroot /bin/bash <br />
+    cd / <br />
+    ls <br />
+</div>
+<br>
+Pazi: bash će verovatno reći "nema ime!", pošto nema /etc/passwd fajla u chroot structuri. <br /> <br />
+
+<b>U Kernelu</b> <br /> <br />
+
+Chroot program je deo GNU školjke paketa. Program je mali, zove C funkciju chroot() i izvršava drugi argument uz pomoć C funkcije execvp(). 
+Ovde koristi PATH ili "/bin:/usr/bin" ako ovo već nije postavljeno. 
+Chroot biblioteka funkcija je definisana u unistd.h: <br /> <br />
+
+<div id="boxie">
+/* Make PATH be the root directory (the starting point for absolute paths). <br />
+      This call is restricted to the super-user.  */ <br />
+extern int chroot (__const char *__path) <br />
+</div>
+<br>
+Unutar kernela je funkcija "sys_chroot". 
+Ona proverava CAP_SYS_CHROOT. Onda menja "current->fs" globalnu strukturu "rootmnt" i "root" za "dentry". 
+Ostali kod koristi ovo da nadje root direktorijum. Pogledaj kernel kode u fs/open.c i fs/namespace.c (ime funkcije je 'set_fs_root'). <br /> <br />
+
+<b>Chroot u Linuksu iz početka</b> <br /> <br />
+
+Chroot je deo  projekta <a href="http://www.linuxfromscratch.org/index.html" target="_blank"> Linuks iz početka </a>. 
+Projekat ti omogućava da napraviš tvoj sopstveni Linuks system. Njihova Chroot komanda je malo komlikovanija. <br />
+<pre id="boxie">
+chroot "$LFS" /tools/bin/env -i \  
+    HOME=/root TERM="$TERM" PS1='\u:\w\$ ' \  
+    PATH=/bin:/usr/bin:/sbin:/usr/sbin:/tools/bin \  
+    /tools/bin/bash --login +h  
+</pre>
+<br>
+
+Opcija -i ti daje praznu sredinu. Bash kriptovanje je isključeno.  <br />
+
+Videćeš kako se chroot uklapa u ceo Linuks iz početka projekat. Pošto smo uradili predhodno pomenuto, radimo sledeće: <br /> <br />
+1. Napravi nove particije i osnovne direktorijume (/lib, /bin, /usr, itd.) <br />
+2. Napravi novi "toolchain" u particiji, da sadrži binutils, gcc kompajler, i veliku glibc (C biblioteku). <br />
+3. Ponovo kreiraj gcc, sa opcijom da se koristi nova glibc i promeni gcc specifikaciju da se koristi nova glibc dinamička biblioteka. 
+(obično se radi "configure", "make", "make install" kada se pravi progam iz izvornog koda. Probaj "gcc -dumpspecs" da vidiš misterioznu specifikaciju.) <br />
+4. Ponovo kreiraj binutils koristeći '--prefix'  <br />
+5. Kreiraj dosta alata kao bash, core/file utils, make, perl, itd. <br />
+6. CHROOT na novu particiju! <br />
+7. ponovo kreiraj glibc. <br />
+8. ponovo kreiraj  binutils i gcc, promeni direktorijum da bude relativan na chroot top direktorijum. Kreiraj sve alate ponovo. <br />
+9. Kreiraj kernel. <br />
+10. Dodaj novu particiju i kernel na bootloader. <br /> <br />
+Kao što vidiš kreirao si alate tri puta. Na svu sreću postoji drugi Linuks iz početka projekat koji ovo automatizuje.  <br /> <br />
+
+<b>Brzi Kompajler</b> <br /> <br />
+
+Ja trenutno pravim moj Linuks na starom laptopu koji sam dobio od prijatelja. 
+Počeo sam sa kernelom i malim programima, kao fdisk, ls, itd. 
+Onda sam kopirao preko Damn Small Linux (DSL), flopi po flopi, pre nego što sam postavio ppp link sa serijalnim kablom. 
+DSL nema kompajler. Kompajler je u konfliktu sa DSLom (stari kernel verzija 2.4), pa sam kreirao chroot direktorijum dovoljan da kreiram program "zdravo svete". 
+Dodao sam sledeće fajlove. 
+(verujem da "crt" znači "C run-time", "begin" fajlovi su dodati na početak programa (?). "s" na početku ili kraju obično znači zajednički deljene biblioteke.  <br /> <br />
+<pre id="boxie">
+myroot/usr
+|
++---include:
+|       a.out.h ... xlocale.h
+|
++---lib:
+|       Mcrt1.o Scrt1.o crt1.o crti.o crtn.o gcrt1.o
+|
++---local
+    |
+    +---bin:
+    |       gcc
+    |          
+    +---i686-pc-linux-gnu
+    |   |
+    |   +---bin: 
+    |   |       as ld
+    |   |
+    |   +---lib
+    |       +---ldscripts:
+    |               elf_i386.x ...
+    |    
+    +---lib:
+    |   |   libgcc_s.so libgcc_s.so.1 libgmp.so.3 libmpfr.so.1
+    |   |
+    |   |---gcc
+    |       +---i686-pc-linux-gnu
+    |           +---4.3.2:
+    |                   crtbegin.o crtbeginS.o ...
+    |                   libgcc.a ... 
+    |    
+    +---libexec
+        +---gcc
+            +---i686-pc-linux-gnu
+                +---4.3.2:
+                        cc1 cc1plus collect2
+</pre>
+
+Najočiglednija primena chroot ja pokrenuti Web ili FTP server kao chroot u direktorijumima kao /home/www ili /home/ftp.  <br />
+Ovo pravi odličnu sigurnost, pošto ako neko provali biće zaglavljen u fajl sistemu koji ima malo ili nema uopšte programa i nema šanse da se izadje odatle. 
+Ovo se takodje zove 'chroot zatvor'. <br /> <br />
+
+Pazi, dozvoliti nekome da se uloguje kao root nije sigurno. Root moze da izadje iz chroot zatvora. 
+Vidi linkove sa više informacija.  <br /> <br />
+
+http://kerneltrap.org/Linux/Abusing_chroot <br />
+http://unixwiz.net/techtips/chroot-practices.html <br />
+http://www.bpfh.net/simes/computing/chroot-break.html  <br />
+-- Ben Okopnik
+
+<hr>
+Napomena prevodioca:<br /> 
+
+Ја sam 100% amater u prevođenju i veoma se dvoumim kada treba da prevedem neke reči karakteristične za oblast računara. <br />
+Biće mi drago ako ima onih koji su veštiji u prevođenju i voljni da razvijaju ovaj sajt.  
+        
+        <td>&nbsp;</td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Nazad na početnu stranu</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      </table>
+</div>
+</body>
+</html>

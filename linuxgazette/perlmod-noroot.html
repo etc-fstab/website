@@ -1,0 +1,179 @@
+﻿<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<meta name="keywords" content="linux, gazette, srpski jezik">
+<title> Instaliranje Perl modula sa korisničkim imenom koje nije Root </title>
+<link href="linjoe.css" rel="stylesheet" type="text/css" />
+</head>
+
+<body>
+<div align="center">
+<!-- HEADER: START -->
+  <table width="800" border="0" cellpadding="0" cellspacing="0">
+    <!--DWLayoutTable-->
+    <tr><td width="800" height="200" valign="top"><img src="_gfx/header-07.jpg" alt="Linux Gazette Prevodi" width="800" height="200" /></td>
+    </tr>
+  </table>
+<!-- HEADER: END -->
+</div>
+  <div align="center">
+    <table width="1000" border="0" cellpadding="0" cellspacing="0">
+      <!--DWLayoutTable-->
+      <tr>
+        <td width="10" height="10"></td>
+        <td width="250"></td>
+        <td width="730"></td>
+        <td width="10"></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Nazad na početnu stranu</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="458"></td>
+        <td colspan="2" valign="top" class="sadrzaj"><span class="author_title">  Instaliranje Perl modula sa korisničkim imenom koje nije Root </span> <br />
+	By <a href="http://linuxgazette.net/authors/okopnik.html" target="_blank"> Ben Okopnik </a>   <hr>        
+
+<b>Uvod</b>
+ <br /> <br />
+Ako koristiš Perl za bilo šta komplikovanije od tradicionalnog i dosadnog ’Halo svete’ onda si najverovatnije upoznat sa predivnom alatom koji ti štedi vreme - Perl moduli.  <br />
+Takođe si verovatno upoznat sa <a href="http://www.cpan.org" target="_blank"> CPAN </a> i lakim iterfejsom koji je isto CPAN module. 
+ <br /> <br />
+Sve funkcioniše super ako  <br />
+1. radiš na operativnom sistemu kao Linux <br />
+2. imaš root pristup, ili prijateljskog i razumnog administrator <br /> <br />
+
+Šta ako 1 i 2 nije tačno. Sta ako imas pristup mašini koje je vlasništvo firme koja ne želi da instaliraš Foo::Bar::Zotz::Blagger-0.01 modul u /usr/lib/perl? <br />
+ <br />
+Kao prvo, ne mogu da ih osuđujem, ovakve instalacije mogu da donesu izobilje glavobolja. 
+Ako se tvoji interesi ne poklope sa firminim, ti uvek gubiš pošto je mašina njihova.  <br />
+Pa šta da radimo ako stvarno treba da instalirano taj modul? 
+Pa instaliraj ga u direktorijum gde imaš ovlašćenje da to uradiš.  <br /> <br />
+
+<b>Konfiguracija radnog okruženja</b>
+ <br /> <br />
+Jasno, ako nisi root ne možeš da sačuvaš fajlove u /usr/ gde oni obično idu. Tako da treba da kažemo Perlu gde da nađe module kada ih instaliramo. 
+ <br />
+Na sreću ovo je lako, izaberi lokaciju gde da instaliraš modul, napravi direktorijum ako već ne postoji, dodaj /lib i dodaj lokaciju u PERL5LIB. 
+ <br /> <br />
+Na primer, ako koristiš BASH u ~/.bash_profile dodaj sledeće <br />
+<pre id="boxie">
+if [ -z "$PERL5LIB" ]
+then
+	# If PERL5LIB wasn't previously defined, set it...
+	PERL5LIB=~/myperl/lib
+else
+	# ...otherwise, extend it.
+	PERL5LIB=$PERL5LIB:~/myperl/lib
+fi
+
+MANPATH=$MANPATH:~/myperl/man
+
+export PERL5LIB MANPATH
+</pre>
+
+Sada kreiraj tri neophodna direktorijuma
+<pre id="boxie">
+mkdir -p ~/myperl/lib
+mkdir -p ~/myperl/man/man{1,3}
+</pre>
+
+Uloguje se ponovo i Perl će misliti o dodatoj lokaciji kao delu @INC, što je lista direktorijuma za pretragu modula i biblioteka. 
+ <br /> <br />
+Proveri ovo sa komandom i koristi tvoj direktorijum kao argument za ‘grep’ <br />
+<div id="boxie">
+perl -wle'print for grep /myperl/, @INC'
+</div>
+ <br />
+
+<b>Instaliranje Modula</b>
+ <br /> <br />
+<div id="boxie">
+perl -MCPAN -we 'shell'
+</div>
+ <br />
+
+Prvo moraš da konfigurišeš CPAN module. Ako ovo nisi radio ranije, baš je prosto, koristi gornju komandu. 
+ <br />
+Neki ovo zovu ‘pileće kljucanje’ instalacija (dovedi pile to ‘enter’ dirke da je kljuca i istalacija će biti uspešna). <br />
+ <br />
+Naš slučaj se razlikuje od standardne instacije. 
+Kada te skript pita za dodatni argument za Makefile.PL ti treba da staviš sledeću listu 
+(pretpostavka je da si izabrao '~/myperl' kao privatni lib direktorijum).
+
+<div id="boxie">
+LIB=~/myperl/lib INSTALLSITEMAN1DIR=~/myperl/man/man1 INSTALLSITEMAN3DIR=~/myperl/man/man3
+</div>
+ <br />
+Takođe UNINST vrednost treba da bude isključena (OFF), uradi ovo sa 'UNINST=0' kada budeš upitan tokom instalacije (ovo je aktivna opcija ali je proveri za svaki slučaj).
+ <br />
+Ako ti je CPAN već konfigurisan onda moraš da promeniš konfiguraciju. 
+ <br /> <br />
+Startuj “shell” (rado bi preveo ovo kao шкољку) i nastavi sa komandom u "cpan> "
+<pre id="boxie">
+''o conf makepl_arg "LIB=~/myperl/lib INSTALLSITEMAN1DIR=~/myperl/man/man1 INSTALLSITEMAN3DIR=~/myperl/man/man3" o conf make_install_arg UNINST=0 o conf commit''
+</pre>
+
+I to je to. Od sada će korišćenje CPAN školjke ili neke druge CPAN funkcije ili metoda izgledati kao: <br />
+<pre id="boxie">
+# startuj školku 
+perl -MCPAN -we shell
+
+# Instaliraj Net::FTP modul
+perl -MCPAN -we 'install "Net::FTP"'
+
+# nadgradi sve stare modele na sistemu 
+perl -MCPAN -we 'CPAN::Shell->install(CPAN::Shell->r)'
+</pre>
+
+<b>Zaključak</b>
+ <br /> <br />
+CPAN moduli i dokumentacija koji su deo standardne instalacije, su oduvek bili dobri, ali su postali čak bolji zadnjih godina. 
+Ako nisi upoznat sa njima, krajnje je vreme, pošto će ti ovo uštedeti vreme i napor. 
+Prvo pogledaj CPAN pre nego što kreneš da radiš na složenom projektu. 
+Ja sam gubio dosta vremena pokušavajući da rešim neki problem a kasnije sam saznao da već postoji modul koji rešava taj problem. 
+Probaj ih i srećno hakiranje. 
+
+
+
+
+
+
+<hr>
+Napomena prevodioca:<br /> 
+
+Ја sam 100% amater u prevođenju i veoma se dvoumim kada treba da prevedem neke reči karakteristične za oblast računara. <br />
+Biće mi drago ako ima onih koji su veštiji u prevođenju i voljni da razvijaju ovaj sajt.  
+        
+        <td>&nbsp;</td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Nazad na početnu stranu</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      </table>
+</div>
+</body>
+</html>

@@ -1,0 +1,340 @@
+﻿<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<meta name="keywords" content="linux, gazette, srpski jezik">
+<title>  Ponovni vodič za GNU Screen  </title>
+<link href="linjoe.css" rel="stylesheet" type="text/css" />
+</head>
+
+<body>
+<div align="center">
+<!-- HEADER: START -->
+  <table width="800" border="0" cellpadding="0" cellspacing="0">
+    <!--DWLayoutTable-->
+    <tr><td width="800" height="200" valign="top"><img src="_gfx/header-08.jpg" alt="Linux Gazette Prevodi" width="800" height="200" /></td>
+    </tr>
+  </table>
+<!-- HEADER: END -->
+</div>
+  <div align="center">
+    <table width="1000" border="0" cellpadding="0" cellspacing="0">
+      <!--DWLayoutTable-->
+      <tr>
+        <td width="10" height="10"></td>
+        <td width="250"></td>
+        <td width="730"></td>
+        <td width="10"></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Nazad na početnu stranu</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="458"></td>
+        <td colspan="2" valign="top" class="sadrzaj"><span class="author_title"> Ponovni vodič za GNU Screen  </span> <br />
+	By 
+	<a href="http://linuxgazette.net/authors/silva.html"  target="_blank">  Anderson Silva  </a>
+	and 
+	<a href="http://linuxgazette.net/authors/milner.html" target="_blank"> Steve 'Ashcrow' Milner </a><hr>
+
+   
+
+<br />
+
+Napomena prevodioca: neću prevoditi "screen" kao ekran, koristiću originalno ime programa na Engleskom. Sledi prevod ...
+<br><br>
+
+Da li se sećate kako su programi za pretraživanje Interneta koji koriste jezičke unapredili iskustvo u radu sa Internetom. 
+GNU Screen može da uradi isto u vezi sa komandnom linijom. Screen ti omogućava da upravljaš sa više školjki u jednom prozoru. 
+Koristeći razne tastaturine prečice, ti možeš mešati školjke, direktno im pristupati, kreirati nove, 
+stopirati stare, i nakačiti ili otkačiti postojeće. 
+
+<br><br>
+
+Umesto da imaš više terminala ili da koristiš ružni GNOME/KDE jezičke, Screen ti pomaže bolje i jednostavnije. 
+
+<br><br>
+
+Ne samo to, sa Screen-om možeš deliti poslove sa drugima, ili otkačiti/zakačiti terminale. 
+Ovo je super alat za one koji rade u kancelariji i kod kuće. 
+
+<br><br>
+
+Ako dodaš ploću sa statusom Screen okruženja, to ti omogućava da menjaš nazive školjki tokom rada ili u konfiguracionom fajlu, 
+koji se zove .screenrc i obično se nalazi u korisnikovom kućnom direktorijumu. 
+<br><br>
+  
+<b> Instalacija  </b> 
+
+<br><br>
+Screen instaliranje na Fedori je prosto ako koristiš "yum", naravno treba ti root pristup. 
+<br><br>
+
+1. Prijavi se kao root
+<br><br>
+
+<div id="boxie">
+su - # enter root password
+</div>
+
+<br>
+
+2. Koristi yum za instalaciju 
+<br><br>
+
+<div id="boxie">
+yum install screen
+</div>
+
+<br>
+
+Slede koraci na Debian-u kao što je Ubuntu:
+
+<br><br>
+
+1. Prijavi se kao root
+
+<br><br>
+
+<div id="boxie">
+apt-get install screen
+</div>
+
+<br>
+
+Unesi lozinku. Posle nekoliko minuta (zavisi od protoka tvoje mreže), Screen će biti instaliran. 
+Pogledajmo kako da uradimo osnovno podešavanje. 
+
+<br><br>
+
+<b> Podešavanje konfiguracionog fajla  </b> 
+
+<br><br>
+
+Screen čuva svoj konfiguracioni fajl na istom mestu gde i ostali programi, a to je tačka fajl u korisnikovom kućnom direktorijumu. 
+Fajl ima dostojno ime .screenrc. Moje iskustvo pokazuje da većina ljudi koristi ~/.screenrc za dve stvari:
+
+<ul>
+<li>Da se napravi tvrda linija, koja je u stvari linija na dnu ekrana koja pokazuje trenutni terminal i ostale otvorene terminale. 
+   Takođe može da pokazuje sat i ime mašine. </li>
+
+<li> Da se podese podrazumevajući ekrani pri startovanju. 
+    Dobro je imati svoju IRC vezu, program za poštu i SSH vezu koje se same pokrenu za tebe.  </li>
+</ul>
+
+
+Linije u donjem primeru su označene brojevima i služe kao obaveštenje.
+Tvoj konfiguracioni fajl ne treba da ima linije. 
+
+<pre id="boxie">
+1 hardstatus alwayslastline
+2 hardstatus string '%{= kG}[ %{G}%H %{g}][%= %{=kw}%?%-Lw%?%{r}(%{W}%n*%f%t%?(%u)%?%{r})%{w}%?%+Lw%?%?%= %{g}][%{B}%Y-%m-%d %{W}%c %{g}]'
+3
+4 # Default screens
+5 screen -t shell1 0
+6 screen -t shell2 1
+7 screen -t server 2 ssh me@myserver
+</pre>
+
+Linije 1 i 2 su za podešavanje tvrde linije. 
+Linija 1 kaže tvrdoj liniji da uvek bude poslednja linija. 
+Linija 2 označava sadržaj tvrde linije. Pogledaj primer: 
+
+<br><br>
+<img src="screen.jpg">
+
+<br><br>
+
+Kako menjaš ekrane, videćeš da se zagrade pomere oko aktivnog ekrana. 
+
+<br><br>
+
+Linija 4 je komentar pošto počinje sa #. 
+Linije 5-7 su sve Screen komande u formatu
+
+<br><br>
+
+<div id="boxie">
+screen -t NameOfScreen ScreenNumber ShellCommand
+</div>
+
+<br>
+
+<b> Prečice   </b> 
+<br><br>
+
+Slede neke od najčešće korišćenih prečica koji ti pomažu da se krećeš kroz tvoje Screen okruženje.  
+Pazi, ako ništa nisi označio u .screenrc, po pravilu svakoj Screen prečici predhodi Crtl+a. 
+
+<br><br>
+
+Takođe pazi, ove prečice zavise od malih/velikih slova.  
+
+<ul>
+<li>	0 - 9 – Skakanje između prozora		</li>
+<li>	Ctrl+n – Skakanje na sledeći slobodan prozor 	</li>
+<li>	Backspace – Skakanje na predhodni slobodan prozor 	</li>
+<li>	Ctrl+a – Skakanje nazad na poslednji prozor koji si koristio 	</li>
+<li>	A – Promena imena prozora 	</li>
+<li>	K – Zaustaviti ili ubiti prozor 	</li>
+<li>	c – Napraviti ili kreirati novi prozor 	</li>
+<li>	[ - Onda koristi strelice da ideš gore/dole po terminalu	</li> 
+<li>	" - Pokazuje spisak svih otvorenih jezičaka i omogućava pokretanje uz pomoć strelica	</li>
+</ul>
+
+Možeš naučiti više o prečicama iz Screen uputstava. U terminalu pokreni komandu:
+
+<br><br>
+
+<div id="boxie">
+man screen
+</div>
+
+<br>
+
+<b> Podela posla sa drugima </b> 
+
+<br><br>
+Druga super primena Screen-a je da omogućava drugima da se prijave na tvoju mašinu, i posmatraju šta radiš. 
+Ovo je super ako učiš druge kako da rade u školjci. 
+
+<br><br>
+Pazi: 
+<br>
+Screen mora da ima SUID ovlašćenja da bi ga koristila dva korisnika. 
+SUID omogućava da se izvršni fajl izvršava sa privilegijama vlasnika fajla, ne sa privilegijama korisnika koji izvršava komandu.  
+Ovde postoji zabrinutost u vezi sigurnosti, tako da koristi ovaj savet po svom nahođenju. 
+<br><br>
+
+<b> Podešavanje Screen-a da se može deliti među ljudima </b> 
+<br><br>
+
+Prvo kao root uradi:
+<br><br>
+<div id="boxie">
+chmod u+s /usr/bin/screen<br>
+chmod 755 /var/run/screen
+</div>
+
+<br>
+
+Odkaži se kao root, i pokreni Screen kao korisnik koji hoće da deli svoj rad:
+
+<br><br>
+
+
+<div id="boxie">
+screen
+</div>
+
+<br>
+
+U svom novon Screen procesu:
+
+<ul>
+<li>	Pritisni Ctrl+a, pa onda kucaj ':multiuser on' i pritisni Enter.	</li>
+<li>	Pritisni Ctrl+a, pa onda kucaj ':acladd $username'	</li>
+</ul>
+
+$username je ime korisnoka koji će se nakačiti na tvoju Screen akciju. 
+
+<br><br>
+
+<b> Kačenje na zajednički/podeljeni Screen </b> 
+
+<br><br>
+
+Sada kada je screen akcija podeljena uz pomoć predhodnih koraka, hajde da se nakačimo na nju i posmatramo je. 
+Povežimo se na mašinu preko SSH i pokrenimo sledeću komandu. 
+
+<br><br>
+
+<div id="boxie">
+screen -x $username/
+</div>
+
+<br>
+
+$username je korisnik koji je voljan da podeli Screen akciju, i da, treba ti (/) na kraju komande. 
+<br><br>
+I sada oba korisnika (na mašini i gost) dele Screen akcije i mogu pokretati komande na terminalu. 
+<br><br>
+
+<b> Rad sa više lokacija  </b> 
+<br><br>
+
+Na primer, u kancelariji imaš screen akciju sa X otvorenih prozora. 
+U okviru ovih prozora ti možda pokrećeš IRC kijent program, SSH vezu na web server i tvoj omiljeni tekstualni email klijent. 
+Pet je sati posle podne i ti hoćeš da ideš kući, ali posao nije završen.   
+
+<br><br>
+
+Bez Screen, verovatno bi otišao kući, VPN od kuće, i ponovo otvorio sve školjke. 
+Sa Screen, život je lakši. 
+
+<br><br>
+
+Jednostavno SSH na mašinu u kancelariji i izlistaj screen akcije sa komandom:
+<br><br>
+
+<div id="boxie">
+screen -ls
+</div>
+
+<br>
+
+Poveži se na akciju koju si ranije izvršavao sa komandom:
+<br><br>
+
+<div id="boxie">
+screen -x screen_session_name
+</div>
+
+<br>
+
+Na ovaj nači, screen ti omogućava da nastaviš tačno tamo gde si stao. 
+
+<br><br>
+
+Jednom kada se navikneš na prečice u GNU Screen, tvoja radna podloga će biti bolje organizovana (zbog manje otvorenih prozora),
+i tvoja produktivnost kao programer ili administrator će se poboljšati, kako u kancelariji, tako i kod kuće. 
+<br>  
+
+<hr>
+Napomena prevodioca:<br /> 
+
+Ја sam 100% amater u prevođenju i veoma se dvoumim kada treba da prevedem neke reči karakteristične za oblast računara. <br />
+Biće mi drago ako ima onih koji su veštiji u prevođenju i voljni da razvijaju ovaj sajt.  
+        
+        <td>&nbsp;</td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Nazad na početnu stranu</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      </table>
+</div>
+</body>
+</html>

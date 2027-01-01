@@ -1,0 +1,202 @@
+﻿<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<meta name="keywords" content="linux, gazette, srpski jezik">
+<title>  Pristupanje Windows NT domenu uz pomoć Sambe   </title>
+<link href="linjoe.css" rel="stylesheet" type="text/css" />
+</head>
+
+<body>
+<div align="center">
+<!-- HEADER: START -->
+  <table width="800" border="0" cellpadding="0" cellspacing="0">
+    <!--DWLayoutTable-->
+    <tr><td width="800" height="200" valign="top"><img src="_gfx/header-02.jpg" alt="Linux Gazette Prevodi" width="800" height="200" /></td>
+    </tr>
+  </table>
+<!-- HEADER: END -->
+</div>
+  <div align="center">
+    <table width="1000" border="0" cellpadding="0" cellspacing="0">
+      <!--DWLayoutTable-->
+      <tr>
+        <td width="10" height="10"></td>
+        <td width="250"></td>
+        <td width="730"></td>
+        <td width="10"></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Nazad na početnu stranu</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="458"></td>
+        <td colspan="2" valign="top" class="sadrzaj"><span class="author_title"> Pristupanje Windows NT domenu uz pomoć Sambe  </span> <br />
+	
+	By <a href="http://linuxgazette.net/authors/price.html" target="_blank"> Rich Price </a><hr> 
+	   
+
+<br />
+
+Pisao sam ovo za moju upotrebu u kancelariji. 
+Mi imamo nekoliko Win NT domena (NT, ne Aktivni Direktorijumi), i često treba da im dodam Linuks mašinu.  
+Ova procedura je razvijena na Fedori Jezgro 1, ali sa malim promenama 
+(obično ručno stopirajući Sambu uz pomoć programa u "/etc/init.d" uz opciju "stop"), važi i za ostale distribucije 
+
+<br><br>
+
+<b>	Predpostavka 	</b>
+
+<ul>
+<li>	Ti imaš administrativni pristup domenu  </li>
+<li>	Ti imaš root pristup na Linuks mašini  </li>
+<li>	Ti imaš pristup na GUI na Linuks serveru (samo za Fedoru)  </li>
+</ul>
+
+<b>	Hajde da počnemo  </b>
+
+<br><br>
+
+Ako su samba demoni [smbd i nmbd] aktivni na serveru, ugasi ih sa GUI "Services" alatom 
+(na Fedori to je "Main Menu, System Settings, Server Settings, Services").
+
+<br><br>
+
+<b>	 Fajl smb.conf </b>
+
+<br><br>
+
+Kao sledeće, zameni [global] deo u fajlu /etc/samba/sbm.conf sa:
+
+<pre id="boxie">
+[global]
+   workgroup = {domain}
+   server string =  {server name}
+
+   log file = /var/log/samba/%m.log
+   max log size = 50
+
+   security = domain
+   password server = [name of a PDC or BDC for {domain}]
+   encrypt passwords = yes
+   smb passwd file = /etc/samba/private/smbpasswd
+
+   local master = no
+   wins server =  {wins server}
+   dns proxy = no
+</pre>
+
+Gde je:<br>
+{domain} ime Win NT domena.<br>
+{server name} ime Linuks servera.<br>
+{wins server} IP adresa localnog WINS servera.
+<br><br>
+
+Sada možeš da promeniš ili dodaš nešto drugo u ostale delove ovog fajla. 
+
+<br><br>
+
+<b> Fajl smbpasswd </b>
+
+<br><br>
+Iz sigurnosnih razloga, smestićemo smbpasswd fajl u privatnu lokaciju uz pomoć komande:
+
+<pre id="boxie">
+cd /etc/samba
+mkdir private
+cd private
+touch smbpasswd
+chmod 600 smbpasswd
+cd ..
+chmod 500 private
+</pre>
+
+Sada ćemo dodati lažni podatak u smbpasswd fajl. 
+Da bi uradio ovo, prvo napravi korisnički račun za sebe na Linuks mašini (osim ako već nemaš jedan), i onda pokreni komandu:
+
+<pre id="boxie">
+cd /etc/samba/private
+cat /etc/passwd | mksmbpasswd.sh  > smbpasswd
+</pre>
+
+Na kraju, izbaci sve linije iz smbpasswd fajla, osim linije za korisnički račun. 
+
+<br><br>
+
+<b> Dodavanje u Domen </b>
+<br><br>
+
+Da dodaš Linuks server u domen, koristi sledeću komandu:
+<br><br>
+
+<div id="boxie">
+net rpc join member -U {administrator}
+</div>
+<br>
+
+{administrator} je (domenov) administratorov id za {domain}.
+Možda ćeš biti upitan za administratorovu lozinku. 
+ 
+<br><br>
+
+<b> Čišćenje </b>
+
+<br><br>
+
+Koristi "Services" alat [na Fedori - Main Menu, System Settings, Server Settings, Services] za pokretanje samba demona.
+<br><br>
+
+Onda koristi "Services" alate [na Fedori - Main Menu, System Settings, Server Settings, Services] 
+za osposobljavanje Samba servisa za neophodne radne nivoe sistema.
+<ul>
+<li> Izaberi smb servis i osposobi ga za radni nivo 5. </li>
+<li> Sačuvaj promene. </li>
+<li> Izaberi smb servis i osposobi ga za radni nivo 4.  </li>
+<li> Sačuvaj promene. </li>
+<li> Izaberi smb servis i osposobi ga za radni nivo 3.  </li>
+<li> Sačuvaj promene i izađi iz prozora "services". </li>
+</ul> 
+
+Naravno, u zavisnosti od distribucije, postoje i drugi načini da se podesi radni nivo. 
+<br>
+Ako neko ima primere kako da se ovo uradi u drugim distribucijama, biću srećan da ih dodam ovde. 
+
+<br><br>
+<hr>
+Napomena prevodioca:<br /> 
+
+Ја sam 100% amater u prevođenju i veoma se dvoumim kada treba da prevedem neke reči karakteristične za oblast računara. <br />
+Biće mi drago ako ima onih koji su veštiji u prevođenju i voljni da razvijaju ovaj sajt.  
+        
+        <td>&nbsp;</td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Nazad na početnu stranu</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      </table>
+</div>
+</body>
+</html>

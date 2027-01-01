@@ -1,0 +1,176 @@
+﻿<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<meta name="keywords" content="linux, gazette, srpski jezik">
+<title>Osnove DNS-a</title>
+<link href="linjoe.css" rel="stylesheet" type="text/css" />
+</head>
+
+<body>
+<div align="center">
+<!-- HEADER: START -->
+  <table width="800" border="0" cellpadding="0" cellspacing="0">
+    <!--DWLayoutTable-->
+    <tr><td width="800" height="200" valign="top"><img src="_gfx/header-05.jpg" alt="Linux Gazette Prevodi" width="800" height="200" /></td>
+    </tr>
+  </table>
+<!-- HEADER: END -->
+</div>
+  <div align="center">
+    <table width="1000" border="0" cellpadding="0" cellspacing="0">
+      <!--DWLayoutTable-->
+      <tr>
+        <td width="10" height="10"></td>
+        <td width="250"></td>
+        <td width="730"></td>
+        <td width="10"></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Nazad na početnu stranu</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="458"></td>
+        <td colspan="2" valign="top" class="sadrzaj"><span class="author_title">Osnove DNS-a</span> <br />
+	By <a href="http://linuxgazette.net/authors/moen.html" target="_blank"> Rick Moen </a>   <hr>        
+
+Ovaj tekst je Rickov odgovor na Benovo pitanje koji je jednostavan način da se konfiguriše DNS.<br /><br />
+
+Sledi dugačak odgovor.<br /><br />
+
+Sa logičke tačke gledišta ja vidim 4 kategorije DNSa, tri su veoma jednostavne. 
+Četvrta nije previše komplikovana ako pogledaš primer zone fajla. Pogledajmo kategorije počevši od najednostavnije. <br /><br />
+
+1. <b>Rekurzivni server (Recursive-resolver nameserver) </b><br /><br />
+
+Ideja je da imaš lokalni server za keširanje, ali nemaš autoritativni server za sebe ili drugog. 
+Hoćeš da tvoje mašine imaju lokalni server da pitaju, i nećeš da upiti idu do Internet provajdera. 
+Keš server verovatno ima odgovor pošto je neko pre toga verovatno tražio istu rezoluciju imena. <br /><br />
+
+Kako da omogućim keš DNS? Samo ga startuj. DNS demon (samostartujući program) po pravilu kešira čim ga pokreneš. Baš jednostavno. <br /><br />
+
+Na klijentu dodaj tvoj DNS u fajl –etc-resolv.conf. Ako je mašina DHCP klijent, konfiguriši ovo u dhcpd.conf fajl. <br /><br />
+
+2. <b>Keš pošiljač server (Caching forwarder nameserver)</b><br /><br />
+
+Ovaj server je samo domišljato različit. On prosledjuje sve upite do potpuno konfigurisanih servera (full service nameserver) koji rade ostatak posla. 
+Tvoj server samo kešira poslednje odgovore i briše keš. 
+Ovaj demon je jednostavnog koda i veoma siguran pa je popularan na malim mrežama jer čuva informacije na diskovom kešu koji je stalan. <br /><br />
+
+Kako se ovaj server konfiguriše? Staviš IP od ‘full service servers’ u konfiguracioni fajl tako da se zna gde da se prosledi upit. Ponovo je jednostavno. <br /><br />
+
+3. <b>Sekundarni authoritativni server (secondary authoritative nameserver)</b><br /><br />
+
+Ovo je slučaj ako te prijatelj pita da postaviš sekundarni DNS za njegov mydamneddomain.com. <br /><br />
+
+Ti odgovoriš: <br />
+"Da. Moj DNS ns1.example.com ima IP 10.0.42.1. Dodaj ga u tvoju ‘allowed transfer’ listu, dodaj NS liniju u fajl zone i postavi da je moja IP autoritet. "<br />
+<br />
+Ako ti prijatelj ne kaže njegov primarni server IP ti ga nadji uz pomoć komande. <br />
+
+<div id="boxie">
+# dig -t soa mydamneddomain.com +short
+</div>
+<br />
+Odgovor bi trebao da izgleda kao <br />
+
+<div id="boxie">
+ns1.mydamneddomain.com. alice.somewhere-else.com. 2005112200 7200 3600 2419200 86400
+</div>
+
+Posluži se komandom ‘host’ da nadješ IP od   ns1.mydamneddomain.com servera. Recimo da je IP 10.0.17.1.<br /><br />
+
+Kako se ovo konfiguriše? Na primeru BIND9, treba dodati sledeće linije u tvoj fajl /etc/bind/named.conf (ili neka druga lokacija kod tebe)<br /><br />
+
+<pre id="boxie">
+//For Alice Damned < alice@somewhere-else.com> 212-123-4567 cellular
+zone "mydamneddomain.com" {
+        type slave;
+        allow-query { any; };
+        file "/var/cache/bind/mydamneddomain.com.zone";
+        masters {
+        10.0.17.1;
+        };
+};
+</pre>
+
+Obrati pažnju na koment, veoma korisno mesto za kontakt informacije. <br /><br />
+
+U slučaju BIND9, ponovo učitaj konfiguraciju zone mydamneddomain.com koristeći komandu (rndc, što je ‘remote name daemon control’)<br />
+
+<div id="boxie">
+# rndc reload mydamneddomain.com
+</div>
+
+Ako je sve super konfigurisano, videćeš lokalni keš prijateljevog zonskog fajla u direktorijumu /var/cache/bind/, ime fajla je mydamneddomain.com.zone. 
+Sadržaj fajla je prijateljev problem. <br /><br />
+
+Transfer zone je zaslužan što se kopija zone pojavila na tvojoj mašini. Ako nema kopije, onda je tu neka greška. 
+Prvo pogledaj fajl /var/log/{daemon.log|messages} i provali gde je greška. <br />
+Dobra stvar pri konfigurisanju sekundarnog servera je 1) konfiguriši ga i zaboravi i 2) problem je sigurno na prijateljevoj strani. <br /><br />
+
+4. <b> Primarni autoritativni server (master authoritative nameservice) </b><br /><br />
+
+U ovom slučaju treba znati šta se radi, znači ti si u prijateljevim cipelama. 
+Ti treba da održavaš fajlove zona koji se kopiraju na sekundarne servere. Takodje proveravaj sekundarne servere, da znaš da rade ispravno. 
+<br /><br />
+Evo kako se konfiguriše. <br />
+
+<pre id="boxie">
+//For myself
+zone "mydamneddomain.com" {
+        type master;
+        allow-query { any; };
+        file "/etc/bind/mydamneddomain.com.zone";
+        allow-transfer {
+        //Joe Gazettereader < joe@example.com>, 212-765-4321 cellular
+        //ns1.example.com, is:
+        10.0.42.1;
+        };
+};
+</pre>
+
+Vidiš da allow-transfer je lista IP adresa mašina koje imaju pravo da kopiraju zonu. <br /><br />
+
+Ima ovde drugih stvari na koje treba obratiti pažnju. Domen mora biti ispravno registrovan kod domen matičara. <br />
+
+Ima i drugih demona umesto BINDa. Vidi link http://linuxmafia.com/kb/Network_Other/
+
+<hr>
+Napomena prevodioca:<br /> 
+
+Ја sam 100% amater u prevođenju i veoma se dvoumim kada treba da prevedem neke reči karakteristične za oblast računara. <br />
+Biće mi drago ako ima onih koji su veštiji u prevođenju i voljni da razvijaju ovaj sajt.  
+        
+        <td>&nbsp;</td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Nazad na početnu stranu</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      </table>
+</div>
+</body>
+</html>

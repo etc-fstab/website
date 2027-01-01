@@ -1,0 +1,214 @@
+﻿<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<meta name="keywords" content="linux, gazette, srpski jezik">
+<title> Skeneri Sigurnosti (Security Scanners)  </title>
+<link href="linjoe.css" rel="stylesheet" type="text/css" />
+</head>
+
+<body>
+<div align="center">
+<!-- HEADER: START -->
+  <table width="800" border="0" cellpadding="0" cellspacing="0">
+    <!--DWLayoutTable-->
+    <tr><td width="800" height="200" valign="top"><img src="_gfx/header-08.jpg" alt="Linux Gazette Prevodi" width="800" height="200" /></td>
+    </tr>
+  </table>
+<!-- HEADER: END -->
+</div>
+  <div align="center">
+    <table width="1000" border="0" cellpadding="0" cellspacing="0">
+      <!--DWLayoutTable-->
+      <tr>
+        <td width="10" height="10"></td>
+        <td width="250"></td>
+        <td width="730"></td>
+        <td width="10"></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Nazad na početnu stranu</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="458"></td>
+        <td colspan="2" valign="top" class="sadrzaj"><span class="author_title"> Skeneri Sigurnosti (Security Scanners)  </span> <br />
+	By Kapil Sharma (kapil@linux4biz.net)  <hr>        
+
+
+Skener je program koji automatski pronadje sigurnosni problem na drugoj ili lokalnoj mašini.  <br />
+Oni su važni za Internet jer otkrivaju problem u mreži. Sistem admin može poboljšati sigurnost mreže ako je skenira.  <br />
+ <br />
+Karakteristike skenera su: <br /> <br />
+
+1. Mogućnost da nadje mašinu na mreži  <br />
+2. Mogućnost da otkrije programe koji su aktivni na mašini (posle otkrivanja mašine) <br />
+3. Mogućnost testiranja programa na poznate probleme <br />
+ <br />
+Postoje razni alati za Linuks skeniranje i otkrivanje uljeza. Opisaću neke od njih. Podelio sam ih u 3 kategorije.  <br /> <br />
+
+1. Skeneri mašine <br />
+2. Skeneri mreže <br />
+3. Skeneri uljeza <br /> <br />
+
+<u>Skeneri mašina</u> su programi koji rade na lokalnoj mašini i traže probleme.  <br /> <br />
+
+1. <b> Cops </b>
+ <br /> <br />
+COPS je kolekcija alata koji pomažu ljudima da se otkriju greške u oblastima na koje se mnogo ne obraća pažnja. 
+ <br /> <br />
+
+2. <b> Tiger </b>
+ <br /> <br />
+Tigar je sigurnosni proverivač za Unix. Sastoji se od Bourne školjke, C koda i fajla sa podacima koji se koristi za proveru sigurnosti. 
+Skenira konfiguracione, sistemski i korisničke fajlove i pokazuje problem. 
+ <br /> <br />
+
+3. <b> Check.pl </b>
+ <br /> <br />
+Ovja Perl skript gleda ceo tvoj sistem (ili direktorijum ako mu kažeš) za suid, sgid, lepljive ili fajlove koji dozvoljavaju upisivanje. 
+Koristi ga kao redovan korisnik jednom sedmično. Daće ti listu fajlova na ekranu koju ti možeš da pošalješ u fajl. 
+ <br /> <br />
+
+<u>Skeneri mreže</u> sa jedne mašine dotiču druge i traže otvorene programe i usluge. 
+Ako ti nadješ otvore onda je šansa da će ih naći i napadač i neprijatelj. 
+ <br /> <br />
+
+1. <b> NSS (Network Security Scanner) </b> ili Mrežni Sigurnosni Skener
+ <br /> <br />
+NSS je Perl skript koji skenira drugu mašinu ili celu mrežu i traži jednostavne mrežne probleme. Baš je brz. Proverava:
+Sendmail, Anon FTP, NFS exports, TFTP, Hosts.equiv, xhost 
+ <br /> <br />
+
+2. <b> SATAN (Security Administrators Tool for Analyzing Networks) </b> ili Sigurnosni Alat za Analiziranje Mreže
+ <br /> <br />
+SATAN je automatski alat za pretragu i raportiranje koji je dobra osnova za proširenje. 
+Satan skenira drugu mašinu i traži poznate probleme kao što su
+FTPD problem i upisujuće direktorijume, NFS, NIS, RHS probleme, sendmail, X server probleme. 
+ <br /> <br />
+
+3. <b>Strobe </b>
+ <br /> <br />
+Ovo je TCP port istraživač. Pronalazi sve TCP portove na drugima mašinama koji slušaju. Jednostava je za korišćenje i vrlo brz.
+ <br /> <br />
+
+4. <b>Nmap </b>
+ <br /> <br />
+Ovo  je noviji program sa novim karakteristikama. 
+ <br /> <br />
+Naročito podržava 
+ <br />
+1. Vanila skeniranje TCP veze <br />
+2. TCP SYN skeniranje <br />
+3. TCP FIN, Xmas ili NULL skeniranje <br />
+4. TCP ftp proxy skeniranje <br />
+5. TCP ACK i Win skeniranje <br />
+6. UDP sirovi ICMP nedodirljivi port skeniranje <br />
+7. ICMP skeniranje itd <br />
+ <br /> 
+
+5. <b>Mrežni super skener </b>
+ <br /> <br />
+http://members.tripod.de/linux_progz/
+ <br /> <br />
+
+6. <b>Port skener </b>
+ <br /> <br />
+Port skener je posebno napravljen da skenira slušajuće TCP portove. Program je kompaktan sa obzirom koje sve opcije ima.
+ <br /> <br />
+
+7. <b>Queso </b>
+ <br /> <br />
+Ovaj program otkriva koji operativni sistem je na dalekoj mašini. Prilično je tačan. 
+Koristi razne ispravne i neispravne TCP pakete i u zavisnosti od odgovora procenjuje koji je OS. 
+ <br /> <br />
+
+<u>Skeneri uljeza</u>
+ <br /> <br />
+  
+Oni ti omogućavaju da otkriješ propuste na mašini i u nekim slučajevima čak i da ih zloupotrebiš. 
+ <br /> <br />
+1. <b>Nessus </b>
+ <br /> <br />
+Nessus je brz, pouzdan sa modularnom arhitekturom pa je dobar za svačije potrebe. Ovo je jedan od najboljih skenera uljeza. 
+Ima klijent-server arhitekturu, trenutno postoji server za Linux, FreeBSD, NetBSD i Solaris, a klijent  postoji za Linuks, Windows i postoji Java klijent. 
+Nessus podržava skeniranje portova na osnovu IP ili imena hosta. Takođe gleda kroz DNS rekorde i napada mašinu po želji. 
+Pogledaj http://www.nessus.org/.
+ <br /> <br />
+
+2. <b>Saint </b>
+ <br /> <br />
+Na Engleskom ovo je Security Administrators Integrated Network. 
+Saint takođe koristi klijent/server arhitekturu ali umesto klijenta koristi web. 
+
+Ako radi u prostom modu, skuplja što više informacija o drugoj mašini koristeći programe kao finger, NFS, NIS, ftp, tftp, rexd, statd i drugi.  
+Saint daje raport razumnog izgleda, problem su svrstani po prioritetu – ne baš uvek. 
+
+Nađi Saint ovde - http://www.saintcorporation.com/index.html
+ <br /> <br />
+3.  <b>Cheops </b>
+ <br /> <br />
+Ovo je dobro za nalaženje mašininog OS i ako radiš sa velikim brojem mašina odjedanput. On gradi sliku domena, IP adresa, šta je na mašinama, itd. 
+Koristan je za početno skeniranje jer možeš pronaći interesantne stvari – HP štampač, itd. 
+ <br /> <br />
+4. <b>Ftpcheck/Relaycheck </b>
+ <br /> <br />
+Ovo su 2 alata koja skeniraju ftp servere i mail servere koji dozvoljavaju prosleđivanje pošte. Nađi ih ovde http://david.weekly.org/code/
+ <br /> <br />
+5. <b>BASS </b>
+ <br /> <br />
+Na Engleskom ovo je Bulk Auditing Security Scanner. On skenira Internet i traži dobro poznate greške/propuste.  <br />
+Uzmi ga ovde http://www.securityfocus.com/data/tools/network/bass-1.0.7.tar.gz
+ <br /> <br />
+<u>Skeneri zaštitnih zidova</u> – firewall
+ <br /> <br />
+Postoje takođe program koji skeniraju zidove i izvršavaju probijajuće testove da bi provalili kako je zid konfigurisan. 
+ <br /> <br />
+1. <b>Firewalk </b>
+ <br /> <br />
+Ovaj alat koristi tehniku analize rute IP paketa da bi odredio listu kontrole pristupa – ACL i napravio mapu mreže. 
+ <br /> <br />
+<u>Zaključak</u>
+ <br /> <br />
+Sigurnost nije rešenje, to je deo života. Sistem administratori moraju stalno skenirati svoje sisteme i rešiti problem čim se otkriju. 
+Ovo poboljšava sigurnost sistema pa samit time smanjuje neprilike. 
+Ovo je kontinualni process koji nikada neće stati. Na kraju, preventiva je bolja nego lek. 
+
+
+<hr>
+Napomena prevodioca:<br /> 
+
+Ја sam 100% amater u prevođenju i veoma se dvoumim kada treba da prevedem neke reči karakteristične za oblast računara. <br />
+Biće mi drago ako ima onih koji su veštiji u prevođenju i voljni da razvijaju ovaj sajt.  
+        
+        <td>&nbsp;</td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Nazad na početnu stranu</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      </table>
+</div>
+</body>
+</html>

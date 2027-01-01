@@ -1,0 +1,294 @@
+﻿<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<meta name="keywords" content="linux, gazette, srpski jezik">
+<title> Trikovi MySQL-a  </title>
+<link href="linjoe.css" rel="stylesheet" type="text/css" />
+</head>
+
+<body>
+<div align="center">
+<!-- HEADER: START -->
+  <table width="800" border="0" cellpadding="0" cellspacing="0">
+    <!--DWLayoutTable-->
+    <tr><td width="800" height="200" valign="top"><img src="_gfx/header-09.jpg" alt="Linux Gazette Prevodi" width="800" height="200" /></td>
+    </tr>
+  </table>
+<!-- HEADER: END -->
+</div>
+  <div align="center">
+    <table width="1000" border="0" cellpadding="0" cellspacing="0">
+      <!--DWLayoutTable-->
+      <tr>
+        <td width="10" height="10"></td>
+        <td width="250"></td>
+        <td width="730"></td>
+        <td width="10"></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Nazad na početnu stranu</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="458"></td>
+        <td colspan="2" valign="top" class="sadrzaj"><span class="author_title"> Trikovi MySQL-a </span> <br />
+	Članak na Engleskom je ovde - http://linuxgazette.net/issue67/tag/16.html  <hr>        
+
+<u>Pitanje</u> – hteo bih videti članak o osnovnim komandama MySQL-a, nešto korisno.   <br /> 
+
+<u>Majkov odgovor</u> – evo nekih osnovnih komandi. Šta je za tebe korisno? <br /> <br />
+ 
+<u>Pitanje </u>– vidim da mnogi članci nemaju osnove korišćenja/administracije, pa bi bilo korisna kombinacija ovoga.   <br />
+
+<u>Majkov odgovor</u> – komanda *myslq* je trvoj prijatelj za pretragu baze, pravljenje i editovanje tabela, testiranje ideaj pre ugradnje u kod.  <br />
+Evo primera na data bazi *test* koja dolazi sa MySQL-om. 
+Prvo vidimo imena tabela, zatim strukturu TEAM tabele, pa brojimo koliko ima rekorda, i na kraju pokazujemo neka polja. 
+ <br />
+<pre id="boxie">
+$ <b>mysql test</b>
+Reading table information for completion of table and column names
+You can turn off this feature to get a quicker startup with -A
+
+Welcome to the MySQL monitor.  Commands end with ; or \g.
+Your MySQL connection id is 1325 to server version: 3.23.35-log
+
+Type 'help;' or '\h' for help. Type '\c' to clear the buffer
+
+mysql> show tables;
++------------------+
+| Tables_in_test   |
++------------------+
+| COLORS           |
+| TEAM             |
++------------------+
+2 rows in set (0.00 sec)
+
+mysql> <b>describe TEAM;</b>
++------------+---------------+------+-----+---------+----------------+
+| Field      | Type          | Null | Key | Default | Extra          |
++------------+---------------+------+-----+---------+----------------+
+| MEMBER_ID  | int(11)       |      | PRI | NULL    | auto_increment |
+| FIRST_NAME | varchar(32)   |      |     |         |                |
+| LAST_NAME  | varchar(32)   |      |     |         |                |
+| REMARK     | varchar(64)   |      |     |         |                |
+| FAV_COLOR  | varchar(32)   |      | MUL |         |                |
+| LAST_DATE  | timestamp(14) | YES  | MUL | NULL    |                |
+| OPEN_DATE  | timestamp(14) | YES  | MUL | NULL    |                |
++------------+---------------+------+-----+---------+----------------+
+7 rows in set (0.00 sec)
+
+mysql> <b>select count(*) from TEAM;</b>
++----------+
+| count(*) |
++----------+
+|        4 |
++----------+
+1 row in set (0.00 sec)
+
+mysql> <b>select MEMBER_ID, REMARK, LAST_DATE from TEAM;</b>
++-----------+-----------------+----------------+
+| MEMBER_ID | REMARK          | LAST_DATE      |
++-----------+-----------------+----------------+
+|         1 | Techno Needy    | 20000508105403 |
+|         2 | Meticulous Nick | 20000508105403 |
+|         3 | The Data Diva   | 20000508105403 |
+|         4 | The Logic Bunny | 20000508105403 |
++-----------+-----------------+----------------+
+4 rows in set (0.01 sec)
+</pre>
+
+Recimo da smo zaboravili puno ime Diva osobe.  
+<pre id="boxie">
+mysql> <b>select MEMBER_ID, FIRST_NAME, LAST_NAME, REMARK
+
+-> from TEAM
+-> where REMARK LIKE "%Diva%";</b>
+
++-----------+------------+-----------+---------------+
+| MEMBER_ID | FIRST_NAME | LAST_NAME | REMARK        |
++-----------+------------+-----------+---------------+
+|         3 | Brittney   | McChristy | The Data Diva |
++-----------+------------+-----------+---------------+
+1 row in set (0.01 sec)
+</pre>
+
+Šta ako Brittney McChristy promeni prezime u Spears? 
+<pre id="boxie">
+mysql> <b>update TEAM set LAST_NAME='Spears' WHERE MEMBER_ID=3;</b>
+Query OK, 1 row affected (0.01 sec)
+
+mysql> <b>select MEMBER_ID, FIRST_NAME, LAST_NAME, LAST_DATE from TEAM
+-> where MEMBER_ID=3;</b>
+
++-----------+------------+-----------+----------------+
+| MEMBER_ID | FIRST_NAME | LAST_NAME | LAST_DATE      |
++-----------+------------+-----------+----------------+
+|         3 | Brittney   | Spears    | 20010515134528 |
++-----------+------------+-----------+----------------+
+1 row in set (0.00 sec)
+</pre>
+
+Pošto je LAST_DATE prvi  TIMESTAMP polje u tabeli, automatski se promeni na tekuće vreme svaki put kada nešto izmeniš. 
+
+Pogledajmo sada sve igrače čija je omiljena boja plava, listajući prvo one koji su poslednji editovani.  
+
+<pre id="boxie">
+mysql> <b>select MEMBER_ID, FIRST_NAME, LAST_NAME, FAV_COLOR, LAST_DATE from TEAM
+
+-> where FAV_COLOR = 'blue'
+-> order by LAST_DATE desc;</b>
+
++-----------+------------+-----------+-----------+----------------+
+| MEMBER_ID | FIRST_NAME | LAST_NAME | FAV_COLOR | LAST_DATE      |
++-----------+------------+-----------+-----------+----------------+
+|         3 | Brittney   | Spears    | blue      | 20010515134528 |
+|         2 | Nick       | Borders   | blue      | 20000508105403 |
++-----------+------------+-----------+-----------+----------------+
+2 rows in set (0.00 sec)
+</pre>
+
+Sada napravimo tabelu TEAM2 slične strukture kao TEAM. 
+
+<pre id="boxie">
+mysql> <b>create table TEAM2 (
+
+-> MEMBER_ID int(11) not null auto_increment primary key,
+-> FIRST_NAME varchar(32) not null,
+-> LAST_NAME varchar(32) not null,
+-> REMARK varchar(64) not null,
+-> FAV_COLOR varchar(32) not null,
+-> LAST_DATE timestamp,
+-> OPEN_DATE timestamp);</b>
+Query OK, 0 rows affected (0.01 sec)
+
+mysql> <b>describe TEAM2;</b>
++------------+---------------+------+-----+---------+----------------+
+| Field      | Type          | Null | Key | Default | Extra          |
++------------+---------------+------+-----+---------+----------------+
+| MEMBER_ID  | int(11)       |      | PRI | NULL    | auto_increment |
+| FIRST_NAME | varchar(32)   |      |     |         |                |
+| LAST_NAME  | varchar(32)   |      |     |         |                |
+| REMARK     | varchar(64)   |      |     |         |                |
+| FAV_COLOR  | varchar(32)   |      |     |         |                |
+| LAST_DATE  | timestamp(14) | YES  |     | NULL    |                |
+| OPEN_DATE  | timestamp(14) | YES  |     | NULL    |                |
++------------+---------------+------+-----+---------+----------------+
+7 rows in set (0.00 sec)
+</pre>
+
+Uporedi ovo sa opisom tabele TEAM. Obe su iste (osim višestrukog indeksa koji nismo kreirali jer je ovo prost primer). 
+Na primer, vršimo pretragu u Python programu: 
+
+<pre id="boxie">
+$ python
+Python 1.6 (#1, Sep  5 2000, 17:46:48)  [GCC 2.7.2.3] on linux2
+Copyright (c) 1995-2000 Corporation for National Research Initiatives.
+All Rights Reserved.
+Copyright (c) 1991-1995 Stichting Mathematisch Centrum, Amsterdam.
+All Rights Reserved.
+>>> import MySQLdb
+>>> conn = MySQLdb.connect(host='localhost', user='me', passwd='mypw', db='test')
+>>> c = conn.cursor()
+>>> c.execute("select MEMBER_ID, FIRST_NAME, LAST_NAME from TEAM")
+4L
+>>> records = c.fetchall()
+>>> import pprint
+>>> pprint.pprint(records)
+((1L, 'Brad', 'Stec'),
+ (2L, 'Nick', 'Borders'),
+  (3L, 'Brittney', 'Spears'),
+   (4L, 'Fuzzy', 'Logic'))
+</pre>
+
+Možemo takodje da podesimo da Python ili shell skript piše SQL komande u fajl, pa onda 'mysql' komanda čita iz tog fajla. 
+Ili shell skript šalje komandu ka mysql: 
+
+<pre id="boxie">
+$ echo "select REMARK from TEAM" | mysql -t test
++-----------------+
+| REMARK          |
++-----------------+
+| Techno Needy    |
+| Meticulous Nick |
+| The Data Diva   |
+| The Logic Bunny |
++-----------------+
+</pre>
+
+( -t kaže MySQL da nacrta dekoraciju tabele iako je u *batch* modu. Dodaj tvoje MySQL korisničko ime i lozinku ako je potrebno.) 
+ <br /> <br />
+'mysqldump' štampa set SQL komandi koje kreiraju tabele. Ovo je jednostavan način za čuvanje ili povratak podataka.  
+
+<div id="boxie">
+$ mysqldump --opt -u Username -pPassword test TEAM >/backups/team.sql <br />
+$ mysql -u Username -pPassword test </backups/team.sql <br />
+</div>
+ <br />
+Ovo može biti korišćeno za zaštitu sistema ili pojedinačnu zaštitu dok menjaš neke stvari 
+(i spašavati život ako zaboraviš WHERE u UPDATE kombinaciji pa promeniš sve rekorde umesto samo jednog!) 
+ <br /> <br />
+Zaštita sistema je moguća i sa rsync ili tar celog /var/lib/mysql/ direktorijuma. 
+Ali postoji rizik da je tabla u pola editovanja kada se zaštita dešava.  <br />
+MySQL ima komandu *LOCK TABLES the_table READ*, ali nije zgodno ovo koristiti sa Python/Perl jezicima ili kao deo shell skripta bez upotrebe mysql kao ko-procesora.  
+ <br /> <br />
+Druga operacija održavanja je kreiranje korisnika i dozvoljavanje pristupa. 
+Studiraj "GRANT i REVOKE sintakse" (sekcija 7.25) u MySQL referentnom dokumentu. Ja uvek ovo čitam iz početka kada dodajem nove baze. 
+U principu treba ti komanda kao ova: 
+
+<pre id="boxie">
+mysql> grant SELECT, INSERT, DELETE, UPDATE on test.TEAM to somebody
+
+-> identified by 'her_password';
+Query OK, 0 rows affected (0.03 sec)
+</pre>
+
+Ovo omogućava "somebody" da vidi i promeni rekorde ali ne može da menja strukturu tabele. (ja uvek menja tabele kao MzSQL root korisnik.) 
+ <br /> <br />
+Koristi "on test.*" da bi video i modifikovao sve tekuće/buduće tabele u bazi 'test'. 
+Da dozvoliš korisniku pristup bez lozinke, izostavi "identified by 'her_password'" deo. 
+Da ograničiš pristup na osnovu klijentovog imena mašine, koristi 'to somebody@"%.mysite.com"'. 
+ <br /> <br />
+Zapamti da MySQL korisničko ime nije u vezi sa login korisničkim imenom.  
+ <br /> <br />
+Da zajedno spojiš više tabela (MySQL je relaciona DBMS pre svegal), pogledaj "SELECT syntax" (sekcija 7.11). 
+ <br /> <br />
+U stvari celo poglavlje 7 je dobro kao referenca. MySQL dokumentacija je ovde- http://www.mysql.com/doc/ 
+
+<hr>
+Napomena prevodioca:<br /> 
+
+Ја sam 100% amater u prevođenju i veoma se dvoumim kada treba da prevedem neke reči karakteristične za oblast računara. <br />
+Biće mi drago ako ima onih koji su veštiji u prevođenju i voljni da razvijaju ovaj sajt.  
+        
+        <td>&nbsp;</td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Nazad na početnu stranu</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      </table>
+</div>
+</body>
+</html>

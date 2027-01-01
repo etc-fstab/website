@@ -1,0 +1,290 @@
+﻿<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<meta name="keywords" content="linux, gazette, srpski jezik">
+<title>  Rešavanje Apache problema uz pomoć "strace"  </title>
+<link href="linjoe.css" rel="stylesheet" type="text/css" />
+</head>
+
+<body>
+<div align="center">
+<!-- HEADER: START -->
+  <table width="800" border="0" cellpadding="0" cellspacing="0">
+    <!--DWLayoutTable-->
+    <tr><td width="800" height="200" valign="top"><img src="_gfx/header-04.jpg" alt="Linux Gazette Prevodi" width="800" height="200" /></td>
+    </tr>
+  </table>
+<!-- HEADER: END -->
+</div>
+  <div align="center">
+    <table width="1000" border="0" cellpadding="0" cellspacing="0">
+      <!--DWLayoutTable-->
+      <tr>
+        <td width="10" height="10"></td>
+        <td width="250"></td>
+        <td width="730"></td>
+        <td width="10"></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Nazad na početnu stranu</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="458"></td>
+        <td colspan="2" valign="top" class="sadrzaj"><span class="author_title"> Rešavanje Apache problema uz pomoć "strace"  </span> <br />
+	By <a href="http://linuxgazette.net/authors/vishnu.html" target="_blank"> Vishnu Ram V </a>  <hr>        
+
+
+<b> Uvod  </b>
+
+<br /><br />
+Ponekad se sistem administratori nadju u situaciji gde standardni način rešavanja problema ne donosi rezultate. 
+Standardni načini su test skriptovi, gledanje log (dnevnik) fajlova, promena konfiguracije i slično. 
+U ovim slučajevima potrebno je zaći duboko u unutrašnje stvari servera. 
+Strace se pokazao kao koristan program u ovim situacijama. 
+<br /><br />
+
+Strace preseca i beleži pozive (koje prave procesi sistema) i signale (koje procesi primaju). 
+Ova strana pokazuje kako da koristiš "strace" pri rešavanju Apache problema iz stvarnosti.     
+Opisaću problem i početni pokušaj da se ispravi. 
+Opisaću kako Apache radi pre nego što pogledam "strace" rezultate. 
+Ostale opcije "strace" su previše za ovaj članak tako da pogledaj "man" (priručne) stranice. 
+<br /><br />
+
+<b> Opis problema </b>
+<br /><br />
+
+Problem: Ne mogućnost slanja mejla (pošte) sa web strane koristeći PHP 'mail()' funkciju. <br />
+OS: RedHat <br />
+SMTP Server: Sendmail <br />
+Web Server: Apache/1.3.22 - virtuelno okruženje, server ima više sajtova.  <br />
+PHP verzija: 4.0.6 
+<br /><br />
+
+<b> Početni pokušaj rešavanja problema  </b>
+<br /><br />
+
+Hajde prvo da simuliramo problem i vidimo greške. 
+Napraviću test skript, mail.php, koji koristi mail() funkciju za slanje pošte. <br /><br />
+
+<div id="boxie">
+
+<!-- comment: 
+&lt; will be shown in browser as <  
+-->
+
+&lt;?php  <br />
+error_reporting(E_ALL);  <br />
+$to = "Vishnu <we2cares@fastmail.fm>";  <br />
+$subject = "This is a test email";  <br />
+$message = "This is a test email, please ignore.";  <br />  <br />
+
+if (mail($to,$subject,$message))  <br />
+{  <br />
+echo "Thank you for sending email";  <br />
+}  <br />
+else  <br />
+{  <br />
+echo "Can't send email";  <br />
+}  <br />
+?>  <br />
+</div>
+  <br />
+
+Skript mail.php ide u web sekciju virtuelnog sajta, i pristupa mu se preko programa za gledanje veba (browser). 
+Rezultujuća strana pokazuje "Can't send email", nema poruke o PHP grešci. 
+Poštin log/dnevnik ne pokazuje tragove da je pošta poslata iz virtuelnog sajta. 
+Treba da provalim da li je problem specifičan za virtuelni sistem ili je problem celog servera. 
+Isti skript je korišćen u više virtuelnih sistema i uvek isti ishod. 
+Znači problem nije u virtuelnom sistemu, nego je problem celog sistema. 
+Izgleda da je veza Apache/PHP raskinuta. 
+<br /><br />
+
+Pogledaću da li je mail() funkcija onemogućena u php.ini fajlu korišćenjem "disable_functions".
+
+<pre id="boxie">
+[root@dns1 root]# grep disable_functions /etc/php.ini
+disable_functions =
+</pre>
+
+Ne, mail funkcija nije onemogućena. 
+<br /><br />
+
+Ja sam omogućio display_errors i display_startup_errors u php.ini tako da sve unutrašnje PHP greške se pokazuju na web strani, ali i ovo nije pomoglo.
+Test PHP strana ne pokazuje bilo koju grešku i nema poruka o greškama u Apache, Sendmail ili drugim dnevnicima. Šta je sledeće?
+<br /><br />
+
+[ Kada ispravljaš greške na sistemu koji je u stvarnom proizvodnom okruženje, onda je bolje da prvo probaš na test sistemu, koji treba 
+da je isti kao i proizvodni. Ako ovo nije moguće, obrati pažnju da se greške ne pokazuju u brouseru i pošalji ih u dnevnike/log fajlove. 
+Ovo je mnogo sigurnije i korisnici se ne dosadjuju porukama koje ne razumeju. -- René ]
+<br /><br />
+
+Kao što sam napomenuo ranije, "strace" je veoma koristan u otkrivanju šta se dešava na nivou procesa. 
+Pre upotrebe strace programa, daću kratko objašnjenje kako Apache posluje sa dolazećim zahtevima.  
+<br /><br />
+
+<b> Izlet u Apache </b>
+<br /><br />
+
+Apache se pokreće kreiranjem roditeljskog procesa sa root privilegijama. 
+Ovo je glavni proces, i odgovoran je za kreiranje i račvanje dece procesa i njihovo održavanje. 
+Glavni proces ne služi ni jedan zahtev, deca procesi služe i udovoljavaju zahtevima. 
+Broj besposlenih dečijih procesa u svakom vremenu je određen direktivama "MinSpareServers" i "MaxSpareServers" u httpd.conf fajlu.
+Kada novi zahtev dođe, preuzima ga i služi jedan od besposlenih dečijih procesa. 
+Ako nema besposlenih procesa, roditeljski proces napravi novi. 
+<br /><br />
+
+Gledajući rezultat "ps" komande, jasno je da je roditeljski proces broj PID 1861.
+Radi sa "root" privilegijama dok svi dečiji procesi rade kao korisnik "apache".
+
+<pre id="boxie">
+[root@haqmail ~]# ps aux | grep httpd
+USER       PID %CPU      %MEM           VSZ  RSS TTY      STAT        START   TIME     COMMAND
+root      1861  0.0      0.4           25680 1992 ?        Ss         Sep24   0:02     /usr/sbin/httpd
+apache    2295  0.0      0.4           25852 2024 ?        S          Sep24   0:00     /usr/sbin/httpd
+apache    2296  0.0      0.4           25852 2024 ?        S          Sep24   0:00     /usr/sbin/httpd
+apache    2297  0.0      0.4           25852 2024 ?        S          Sep24   0:00     /usr/sbin/httpd
+apache    2298  0.0      0.4           25852 2024 ?        S          Sep24   0:00     /usr/sbin/httpd
+apache    2299  0.0      0.4           25852 2024 ?        S          Sep24   0:00     /usr/sbin/httpd
+apache    2300  0.0      0.4           25852 2024 ?        S          Sep24   0:00     /usr/sbin/httpd
+apache    2301  0.0      0.4           25852 2024 ?        S          Sep24   0:00     /usr/sbin/httpd
+apache    2302  0.0      0.4           25852 2024 ?        S          Sep24   0:00     /usr/sbin/httpd
+</pre>
+
+Komanda "pstree" daje pregledniji izgled veze između procesa roditelja i dece. 
+
+<pre id="boxie">
+[root@haqmail ~]# pstree -p | grep httpd
+        +-httpd(1861)---httpd(2295)
+        |             +-httpd(2296)
+        |             +-httpd(2297)
+        |             +-httpd(2298)
+        |             +-httpd(2299)
+        |             +-httpd(2300)
+        |             +-httpd(2301)
+        |             +-httpd(2302)
+</pre>
+
+<b> Using strace </b>
+<br /><br />
+
+Sada znamo da je naš zahtev za mail.php služen od strane Apache dečijeg procesa i da "strace" može pomoći u nalaženju detalja šta se dešavalo, 
+ali tu je još jedan problem: koji dečiji proces je služio mail.php zahtev?
+<br /><br />
+
+Treba da znamo tačan identifikacioni broj dečijeg procesa ili tragamo za svim dečijim procesima i onda sortiramo rezultat "strace". 
+Pošto nije moguće znati u napred koji dečiji proces će služiti zahtev mail.php, onda moramo tragati za roditeljskim i svim dečijim procesima. 
+Opcija "-f" koju ima "strace" će pratiti sve dečije procese koji su kreirani od strane već praćenog procesa. 
+<br /><br />
+
+Evo kako to ide ...
+Prvo zaustavimo Apache pa ga ponovo pokrenemo sa "strace". 
+<br /><br />
+
+<div id="boxie">
+[root@dns1 root]# strace -f -o trace.txt /etc/rc.d/init.d/httpd start
+</div>
+
+<br />
+
+Opcija "-o" će sačuvati rezultat u "trace.txt" fajl. 
+Sada ponovo idi na test PHP stranu kroz brouser. 
+Stopiraj "strace" i resetuj Apache kao obično. 
+Možda je neophodno poslati SIGKILL signal to strace proces, pošto hvata neke signale kroz poslovanje terminala. 
+<br /><br />
+
+Hajde sada da pogledamo rezultate iz trace.txt fajla. 
+
+<pre id="boxie">
+[root@dns1 root]# grep mail.php trace.txt
+21837 read(7, "GET /mail.php HTTP/1.1\r\nUser-Age"..., 4096) = 472
+21837 stat64("/var/www/virtdomain/mail.php", {st_mode=S_IFREG|0644, st_size=587, ...}) = 0
+</pre>
+
+Jasno je da Apache dečiji proces sa PID 21837 služi naš mail.php zahtev. 
+Sada koristi "grep" komandu za 21837 na  trace.txt. 
+Sledi relevantni rezultat. 
+
+<pre id="boxie">
+21837 chdir("/var/www/virtdomaint") = 0
+21837 open("/var/www/virtdomain/mail.php", O_RDONLY) = 8
+.
+.
+.
+21837 fork() = 21844
+</pre>
+
+Poslednja linija pokazuje da dečiji proces se račva u novi proces sa PID 21844. 
+Ponovo koristi "grep" za 21844 na trace.txt i vidi šta radi. 
+<br /><br />
+
+<pre id="boxie">
+21844 execve("/bin/sh", ["sh", "-c", "/usr/sbin/sendmail -t -i"], [/* 21 vars */]) = -1 EACCES (Permission denied)
+</pre>
+
+Pa da, proces se koristi za slanje pošte koristeći /usr/sbin/sendmail, ali nema dovoljna ovlašćenja za to. 
+Sendmail ovlašćenja su dobra, ali provera /bin/sh pokazuje da ima 770 sa vlasnikom root.root. 
+Pošto korisnik "apache" pokreće Apache dečiji proces, on nema čitajuća i izvršna ovlašćenja na /bin/sh, pa otuda ovaj problem. 
+Promena /bin/sh ovlašćenja na 755 rešava problem. 
+
+<br /><br />
+
+
+[ Sklon sam pokađanju zašto su ovlašćenja pogrešna. Možda se neko igra sa tvojim sistemom. -- Steve Brown ]
+
+<br /><br />
+
+<b> Zaključak </b>
+<br /><br />
+
+
+Sa osnovnim znanjem Apache i koristeći strace, provalili smo šta je uzrok problema i rešili smo ga. 
+Strace je program za opštu upotrebu i može se koristiti za rešavanje problema bilo kog softvera. 
+Strace i GDB (GNU Debugger) su veoma korisni u rešavanju problema sistema. 
+<a href="http://www.ibm.com/developerworks/aix/library/au-unix-strace.html" target="_blank"> Ovde </a> je članka koji o tome govori. 
+
+
+
+
+
+
+
+
+<hr>
+Napomena prevodioca:<br /> 
+
+Ја sam 100% amater u prevođenju i veoma se dvoumim kada treba da prevedem neke reči karakteristične za oblast računara. <br />
+Biće mi drago ako ima onih koji su veštiji u prevođenju i voljni da razvijaju ovaj sajt.  
+        
+        <td>&nbsp;</td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td height="20"></td>
+        <td align="left" valign="middle" class="menu_title"><img src="_gfx/kuca.png" width="15" height="15" align="top" /><a href="index.html" target="_self">&nbsp;&lt; Nazad na početnu stranu</a></td>
+        <td> </td>
+        <td></td>
+      </tr>
+	<tr>
+        <td height="10"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+      </table>
+</div>
+</body>
+</html>
