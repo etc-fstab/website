@@ -1,0 +1,208 @@
+<!DOCTYPE HTML>
+<html lang="en">
+<head>
+    <title>etcfstab.com | Unix, Linux, Cloud, AI</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="etc, fstab, linux, unix, cloud, ai" />
+    <meta name="keywords" content="etc, fstab, linux, unix, cloud, ai" />
+    
+    <style>
+        /* Modern Terminal Aesthetic */
+        body {
+            background-color: #0f0f0f;
+            color: #d1d1d1;
+            font-family: "Courier New", Courier, monospace;
+            margin: 0;
+            padding: 20px;
+            line-height: 1.4;
+        }
+
+        a { color: #50fa7b; text-decoration: none; transition: 0.2s; }
+        a:hover { color: #fff; text-decoration: underline; background: #222; }
+
+        #wrapper { max-width: 1200px; margin: 0 auto; }
+
+        header {
+            border-bottom: 2px solid #333;
+            margin-bottom: 30px;
+            padding-bottom: 15px;
+        }
+        h1 { margin: 0; color: #8be9fd; font-size: 2.2rem; letter-spacing: -1px; }
+        .subtitle { font-size: 0.9rem; color: #6272a4; margin-top: 5px; }
+
+        /* Grid for your articles */
+        #reel {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 25px;
+        }
+
+        .item {
+            background: #161616;
+            border: 1px solid #282a36;
+            padding: 15px;
+            border-radius: 2px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .item h2 { font-size: 1rem; color: #ff79c6; margin: 0 0 10px 0; font-weight: bold; }
+        .item img { 
+            max-width: 100%; 
+            height: auto; 
+            border: 1px solid #333; 
+            margin-bottom: 10px;
+        }
+        .item p { font-size: 0.8rem; color: #999; margin: 0; min-height: 3em; }
+
+        /* Footer & Simple Search */
+        #footer {
+            margin-top: 60px;
+            padding: 30px;
+            border-top: 2px solid #333;
+            background: #111;
+            text-align: center;
+        }
+        
+        form { margin-bottom: 20px; }
+        input[type="text"] {
+            background: #000;
+            border: 1px solid #444;
+            color: #50fa7b;
+            padding: 10px;
+            width: 250px;
+            outline: none;
+        }
+        input[type="text"]:focus { border-color: #50fa7b; }
+        input[type="submit"] {
+            background: #444;
+            color: #fff;
+            border: none;
+            padding: 10px 20px;
+            cursor: pointer;
+            font-family: monospace;
+        }
+        input[type="submit"]:hover { background: #50fa7b; color: #000; }
+
+        .signature { font-size: 0.8rem; color: #444; }
+        .signature img { vertical-align: middle; height: 22px; margin: 0 3px; opacity: 0.8; }
+    </style>
+</head>
+<body>
+
+<div id="wrapper">
+    <header>
+        <h1>etcfstab</h1>
+    </header>
+
+    <main id="reel">
+        <article class="item">
+            <h2>AI</h2>
+            <a href="ai.html" target="_blank"><img src="images/thumbs/ai.png" alt="AI"></a>
+            <p>Generative AI work</p>
+        </article>
+
+        <article class="item">
+            <h2>Solaris</h2>
+            <a href="solaris.html" target="_blank"><img src="images/thumbs/solarislogo.jpg" alt="Solaris"></a>
+            <p>Solaris</p>
+        </article>
+
+        <article class="item">
+            <h2>OracleLinux / RHEL</h2>
+            <a href="oraclelinux.html" target="_blank"><img src="images/thumbs/oraclelinuxlogo.jpg" alt="Oracle Linux"></a>
+            <p>OracleLinux, RHEL and clones</p>
+        </article>
+
+        <article class="item">
+            <h2>Cloud</h2>
+            <a href="cloud.html" target="_blank"><img src="images/thumbs/cloud.jpg" alt="Cloud"></a>
+            <p>OCI mostly and cloud tools</p>
+        </article>
+
+        <article class="item">
+            <h2>Linux Debian</h2>
+            <a href="debian.html" target="_blank"><img src="images/thumbs/debianlogo.jpg" alt="Debian"></a>
+            <p>Debian and variants</p>
+        </article>
+
+        <article class="item">
+            <h2>Scripting</h2>
+            <a href="scripting.html" target="_blank"><img src="images/thumbs/scripting.jpg" alt="Scripting"></a>
+            <p>Shell, Python, Ansible and automation</p>
+        </article>
+
+        <article class="item">
+            <h2>Linux SuSE</h2>
+            <a href="suse.html" target="_blank"><img src="images/thumbs/suselogo.jpg" alt="SuSE"></a>
+            <p>Suse Enterprise & Leap</p>
+        </article>
+
+        <article class="item">
+            <h2>Networking</h2>
+            <a href="networking.html" target="_blank"><img src="images/thumbs/networking.jpg" alt="Networking"></a>
+            <p>Networking</p>
+        </article>
+
+        <article class="item">
+            <h2>HP-UX</h2>
+            <a href="hpux.html" target="_blank"><img src="images/thumbs/hpuxlogo.jpg" alt="HP-UX"></a>
+            <p>HP-UX</p>
+        </article>
+
+        <article class="item">
+            <h2>Storage</h2>
+            <a href="storage.html" target="_blank"><img src="images/thumbs/storage.jpg" alt="Storage"></a>
+            <p>External arrays</p>
+        </article>
+
+        <article class="item">
+            <h2>Tips</h2>
+            <a href="tips.html" target="_blank"><img src="images/thumbs/tips.jpg" alt="Tips"></a>
+            <p>SysAdmin tips</p>
+        </article>
+
+        <article class="item">
+            <h2>Misc</h2>
+            <a href="misc.html" target="_blank"><img src="images/thumbs/misc-logo.jpg" alt="Misc"></a>
+            <p>General misc notes</p>
+        </article>
+
+        <article class="item">
+            <h2>Database</h2>
+            <a href="database.html" target="_blank"><img src="images/thumbs/database.jpg" alt="Database"></a>
+            <p>Database</p>
+        </article>
+
+        <article class="item">
+            <h2>Monitoring</h2>
+            <a href="monitoring.html" target="_blank"><img src="images/thumbs/monitoring.jpg" alt="Monitoring"></a>
+            <p>Nagios and monitoring</p>
+        </article>
+    </main>
+
+    <footer id="footer">
+        <div class="subtitle">
+            <a href="disclaimer.html" target="_blank">root@etcfstab:~# cat disclaimer.txt</a>
+        </div>
+        <form method="get" action="http://www.google.com/search" target="_blank">
+            <input type="hidden" name="sitesearch" value="etcfstab.com" />
+            <input type="text" name="q" maxlength="255" placeholder="Search site..." />
+            <input type="submit" value="[ SEARCH ]" />
+        </form>
+        
+        <div class="signature">
+            ... by <img src="images/thumbs/z-slovo.jpg" alt="Z"><img src="images/thumbs/d-slovo.jpg" alt="D"> ... 
+            <a href="https://github.com/etc-fstab" target="_blank">
+                <img src="images/thumbs/github-logo.JPG" alt="GitHub">
+            </a>
+        </div>
+    </footer>
+</div>
+
+</body>
+</html>
+
